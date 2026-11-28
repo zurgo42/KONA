@@ -31,6 +31,10 @@ $pb_sortjs = function (string $id, ?int $startCol) {
         var richtung = {};
         <?php if ($startCol !== null) { echo 'richtung[' . (int)$startCol . '] = -1;'; } ?>
 
+        // Auswahl "Sortieren nach" für Smartphones (dort sind die Spaltenköpfe ausgeblendet)
+        var wahl = document.getElementById('<?php echo $id; ?>-sort'), umkehr = document.getElementById('<?php echo $id; ?>-dir');
+        if (wahl) wahl.addEventListener('change', function () { if (wahl.value !== '') ths[parseInt(wahl.value, 10)].click(); });
+        if (umkehr) umkehr.addEventListener('click', function () { if (wahl && wahl.value !== '') ths[parseInt(wahl.value, 10)].click(); });
         ths.forEach(function (th) {
             th.addEventListener('click', function () {
                 var col = parseInt(th.getAttribute('data-col'), 10), num = th.getAttribute('data-typ') === 'num';
@@ -57,9 +61,40 @@ $pb_sortjs = function (string $id, ?int $startCol) {
     </script>
 <?php
 };
+$pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
+?>
+<div class="pb-sortbar">
+    <label for="<?php echo $id; ?>-sort">Sortieren nach</label>
+    <select id="<?php echo $id; ?>-sort">
+        <option value="">– wählen –</option>
+        <?php foreach ($titel as $i => $t): ?><option value="<?php echo (int)$i; ?>"<?php echo $sel === $i ? ' selected' : ''; ?>><?php echo $pb_h($t); ?></option><?php endforeach; ?>
+    </select>
+    <button type="button" id="<?php echo $id; ?>-dir" title="Reihenfolge umkehren">⇅</button>
+</div>
+<?php
+};
 ?>
 
 <h2>📊 Projekte bewerten: Aufwand und Nutzen</h2>
+<style>
+.pb-sortbar { display: none; }
+@media (max-width: 700px) {
+    /* Tabellen als Karten: je Zeile ein Block, Spaltennamen vor den Werten */
+    table.pb-resp, table.pb-resp tbody, table.pb-resp tr, table.pb-resp td { display: block; width: 100%; box-sizing: border-box; }
+    table.pb-resp thead { display: none; }
+    table.pb-resp tr { margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px; overflow: hidden; background: #fff; }
+    table.pb-resp td { border: 0 !important; border-bottom: 1px solid #eee !important; text-align: left !important; white-space: normal !important; }
+    table.pb-resp td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: #555; }
+    table.pb-resp td.pb-half { display: inline-block; width: 50%; vertical-align: top; }
+    table.pb-resp td.pb-full[data-label]::before { display: block; }
+    table.pb-resp textarea, table.pb-resp input[type=text] { width: 100% !important; min-width: 0 !important; box-sizing: border-box; font-size: 16px; }
+    table.pb-resp select { font-size: 16px; min-width: 70px; padding: 4px; }
+    table.pb-resp tr.pb-gruppe { border: 0; margin: 14px 0 6px 0; }
+    .pb-sortbar { display: flex; gap: 8px; align-items: center; margin: 0 0 10px 0; flex-wrap: wrap; }
+    .pb-sortbar select { flex: 1; min-width: 140px; padding: 6px; font-size: 16px; }
+    .pb-sortbar button { padding: 6px 12px; font-size: 16px; }
+}
+</style>
 
 <?php if ($pb_msg === 'pb_gespeichert'): ?>
     <div class="message">✅ Deine Bewertung wurde gespeichert (<?php echo (int)($_GET['n'] ?? 0); ?> Projekte bewertet<?php echo (int)($_GET['v'] ?? 0) > 0 ? ', ' . (int)$_GET['v'] . ' neue(r) Vorschlag/Vorschläge angelegt' : ''; ?><?php echo (int)($_GET['ae'] ?? 0) > 0 ? ', ' . (int)$_GET['ae'] . ' Vorschlag/Vorschläge geändert' : ''; ?><?php echo (int)($_GET['lo'] ?? 0) > 0 ? ', ' . (int)$_GET['lo'] . ' Vorschlag/Vorschläge gelöscht' : ''; ?>). Du kannst sie bis zum <?php echo $pb_h(pb_stichtag_text()); ?> jederzeit ändern.</div>
@@ -98,9 +133,10 @@ $pb_sortjs = function (string $id, ?int $startCol) {
     <p style="color:#666;">Es sind noch keine Projekte eingelesen.</p>
 <?php elseif (($_GET['ansicht'] ?? '') === 'daten' && $pb_zugriff['admin']): ?>
     <?php $pb_daten = pb_einzeldaten($pdo); ?>
-    <p style="color:#555;">Alle Einzelbewertungen der Runde <?php echo (int)PB_RUNDE; ?> (<?php echo count($pb_daten); ?> Einträge), ohne Namen: Die Bewerter sind durch Kürzel (P01, P02 ...) ersetzt, dieselben wie in der CSV-Datei. Zum Sortieren auf eine Spaltenüberschrift klicken (erneut klicken: Reihenfolge umkehren).</p>
+    <p style="color:#555;">Alle Einzelbewertungen der Runde <?php echo (int)PB_RUNDE; ?> (<?php echo count($pb_daten); ?> Einträge), ohne Namen: Die Bewerter sind durch Kürzel (P01, P02 ...) ersetzt, dieselben wie in der CSV-Datei. Zum Sortieren auf eine Spaltenüberschrift klicken bzw. oben „Sortieren nach“ wählen (⇅ kehrt die Reihenfolge um).</p>
+    <?php $pb_sortbar('pb-einzeldaten', ['ID', 'Gruppe', 'Stichwort', 'Bewerter', 'Aufwand', 'Nutzen', 'Kommentar'], null); ?>
     <div style="overflow-x:auto;">
-    <table id="pb-einzeldaten" style="border-collapse:collapse;width:100%;background:#fff;font-size:14px;">
+    <table id="pb-einzeldaten" class="pb-resp" style="border-collapse:collapse;width:100%;background:#fff;font-size:14px;">
         <thead><tr style="background:#f0f0f0;text-align:left;">
             <?php foreach ([['ID', 'text'], ['Gruppe', 'text'], ['Stichwort', 'text'], ['Bewerter', 'text'], ['Aufwand', 'num'], ['Nutzen', 'num'], ['Kommentar', 'text']] as $i => [$tit, $typ]): ?>
                 <th data-typ="<?php echo $typ; ?>" data-col="<?php echo $i; ?>" style="padding:6px;border:1px solid #ddd;cursor:pointer;user-select:none;" title="Nach dieser Spalte sortieren"><?php echo $pb_h($tit); ?> <span class="pb-pfeil" style="color:#888;"></span></th>
@@ -109,13 +145,13 @@ $pb_sortjs = function (string $id, ?int $startCol) {
         <tbody>
         <?php foreach ($pb_daten as $r): ?>
             <tr>
-                <td data-v="<?php echo $pb_h($r['item_id']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo $pb_h($r['item_id']); ?></td>
-                <td data-v="<?php echo $pb_h($r['gruppe']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo $pb_h($r['gruppe']); ?></td>
-                <td data-v="<?php echo $pb_h($r['stichwort']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo $pb_h($r['stichwort']); ?></td>
-                <td data-v="<?php echo $pb_h($r['bewerter']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo $pb_h($r['bewerter']); ?></td>
-                <td data-v="<?php echo $pb_h($r['aufwand']); ?>" style="padding:5px 6px;border:1px solid #ddd;text-align:center;"><?php echo $pb_h($r['aufwand']); ?></td>
-                <td data-v="<?php echo $pb_h($r['nutzen']); ?>" style="padding:5px 6px;border:1px solid #ddd;text-align:center;"><?php echo $pb_h($r['nutzen']); ?></td>
-                <td data-v="<?php echo $pb_h($r['kommentar']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo nl2br($pb_h($r['kommentar'])); ?></td>
+                <td data-label="ID" data-v="<?php echo $pb_h($r['item_id']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo $pb_h($r['item_id']); ?></td>
+                <td data-label="Gruppe" data-v="<?php echo $pb_h($r['gruppe']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo $pb_h($r['gruppe']); ?></td>
+                <td data-label="Stichwort" data-v="<?php echo $pb_h($r['stichwort']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo $pb_h($r['stichwort']); ?></td>
+                <td data-label="Bewerter" data-v="<?php echo $pb_h($r['bewerter']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo $pb_h($r['bewerter']); ?></td>
+                <td data-label="Aufwand" data-v="<?php echo $pb_h($r['aufwand']); ?>" style="padding:5px 6px;border:1px solid #ddd;text-align:center;"><?php echo $pb_h($r['aufwand']); ?></td>
+                <td data-label="Nutzen" data-v="<?php echo $pb_h($r['nutzen']); ?>" style="padding:5px 6px;border:1px solid #ddd;text-align:center;"><?php echo $pb_h($r['nutzen']); ?></td>
+                <td data-label="Kommentar" data-v="<?php echo $pb_h($r['kommentar']); ?>" style="padding:5px 6px;border:1px solid #ddd;"><?php echo nl2br($pb_h($r['kommentar'])); ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
@@ -125,9 +161,10 @@ $pb_sortjs = function (string $id, ?int $startCol) {
 <?php elseif ($pb_ergebnis): ?>
     <?php $pb_erg = pb_auswertung($pdo); ?>
     <p style="color:#555;">Ergebnis der Runde <?php echo (int)PB_RUNDE; ?>: Mittelwerte der Einschätzungen (Skala 1 bis 7), sortiert nach <strong>Nutzen minus Aufwand</strong> (höchster Wert zuerst).</p>
-    <p style="color:#666;font-size:13px;margin:0 0 6px 0;">Zum Sortieren auf eine Spaltenüberschrift klicken (erneut klicken: Reihenfolge umkehren).</p>
+    <p style="color:#666;font-size:13px;margin:0 0 6px 0;">Zum Sortieren auf eine Spaltenüberschrift klicken bzw. oben „Sortieren nach“ wählen (⇅ kehrt die Reihenfolge um).</p>
+    <?php $pb_sortbar('pb-ergebnis', ['ID', 'Gruppe', 'Stichwort', 'Aufwand Ø', 'Nutzen Ø', 'Nutzen − Aufwand', 'Anzahl'], 5); ?>
     <div style="overflow-x:auto;">
-    <table id="pb-ergebnis" style="border-collapse:collapse;width:100%;background:#fff;">
+    <table id="pb-ergebnis" class="pb-resp" style="border-collapse:collapse;width:100%;background:#fff;">
         <thead><tr style="background:#f0f0f0;text-align:left;">
             <?php foreach ([['ID', 'text', ''], ['Gruppe', 'text', ''], ['Stichwort', 'text', ''], ['Aufwand Ø', 'num', 'right'], ['Nutzen Ø', 'num', 'right'], ['Nutzen − Aufwand', 'num', 'right'], ['Anzahl', 'num', 'right']] as $i => [$tit, $typ, $al]): ?>
                 <th data-typ="<?php echo $typ; ?>" data-col="<?php echo $i; ?>" style="padding:8px;border:1px solid #ddd;cursor:pointer;user-select:none;<?php echo $al ? 'text-align:right;' : ''; ?>" title="Nach dieser Spalte sortieren"><?php echo $pb_h($tit); ?> <span class="pb-pfeil" style="color:#888;"><?php echo $i === 5 ? '▼' : ''; ?></span></th>
@@ -136,13 +173,13 @@ $pb_sortjs = function (string $id, ?int $startCol) {
         <tbody>
         <?php foreach ($pb_erg as $r): ?>
             <tr>
-                <td data-v="<?php echo $pb_h($r['item_id']); ?>" style="padding:6px 8px;border:1px solid #ddd;"><?php echo $pb_h($r['item_id']); ?></td>
-                <td data-v="<?php echo $pb_h($r['gruppe']); ?>" style="padding:6px 8px;border:1px solid #ddd;"><?php echo $pb_h($r['gruppe']); ?></td>
-                <td data-v="<?php echo $pb_h($r['stichwort']); ?>" style="padding:6px 8px;border:1px solid #ddd;" title="<?php echo $pb_h($r['beschreibung']); ?>"><?php echo $pb_h($r['stichwort']); ?><?php if ($r['gruppe'] === PB_GRUPPE_VORSCHLAG): ?> <span style="color:#888;font-size:12px;">(Vorschlag von <?php echo $pb_h($r['verfasser'] !== '' ? $r['verfasser'] : 'unbekannt'); ?>)</span><?php endif; ?></td>
-                <td data-v="<?php echo $r['aufwand'] === null ? '' : $r['aufwand']; ?>" style="padding:6px 8px;border:1px solid #ddd;text-align:right;"><?php echo $r['aufwand'] === null ? '–' : number_format($r['aufwand'], 2, ',', ''); ?></td>
-                <td data-v="<?php echo $r['nutzen'] === null ? '' : $r['nutzen']; ?>" style="padding:6px 8px;border:1px solid #ddd;text-align:right;"><?php echo $r['nutzen'] === null ? '–' : number_format($r['nutzen'], 2, ',', ''); ?></td>
-                <td data-v="<?php echo $r['diff'] === null ? '' : $r['diff']; ?>" style="padding:6px 8px;border:1px solid #ddd;text-align:right;font-weight:600;"><?php echo $r['diff'] === null ? '–' : number_format($r['diff'], 2, ',', ''); ?></td>
-                <td data-v="<?php echo max($r['anzahl_a'], $r['anzahl_n']); ?>" style="padding:6px 8px;border:1px solid #ddd;text-align:right;color:#666;"><?php echo max($r['anzahl_a'], $r['anzahl_n']); ?></td>
+                <td data-label="ID" data-v="<?php echo $pb_h($r['item_id']); ?>" style="padding:6px 8px;border:1px solid #ddd;"><?php echo $pb_h($r['item_id']); ?></td>
+                <td data-label="Gruppe" data-v="<?php echo $pb_h($r['gruppe']); ?>" style="padding:6px 8px;border:1px solid #ddd;"><?php echo $pb_h($r['gruppe']); ?></td>
+                <td data-label="Stichwort" data-v="<?php echo $pb_h($r['stichwort']); ?>" style="padding:6px 8px;border:1px solid #ddd;" title="<?php echo $pb_h($r['beschreibung']); ?>"><?php echo $pb_h($r['stichwort']); ?><?php if ($r['gruppe'] === PB_GRUPPE_VORSCHLAG): ?> <span style="color:#888;font-size:12px;">(Vorschlag von <?php echo $pb_h($r['verfasser'] !== '' ? $r['verfasser'] : 'unbekannt'); ?>)</span><?php endif; ?></td>
+                <td data-label="Aufwand Ø" data-v="<?php echo $r['aufwand'] === null ? '' : $r['aufwand']; ?>" style="padding:6px 8px;border:1px solid #ddd;text-align:right;"><?php echo $r['aufwand'] === null ? '–' : number_format($r['aufwand'], 2, ',', ''); ?></td>
+                <td data-label="Nutzen Ø" data-v="<?php echo $r['nutzen'] === null ? '' : $r['nutzen']; ?>" style="padding:6px 8px;border:1px solid #ddd;text-align:right;"><?php echo $r['nutzen'] === null ? '–' : number_format($r['nutzen'], 2, ',', ''); ?></td>
+                <td data-label="Nutzen − Aufwand" data-v="<?php echo $r['diff'] === null ? '' : $r['diff']; ?>" style="padding:6px 8px;border:1px solid #ddd;text-align:right;font-weight:600;"><?php echo $r['diff'] === null ? '–' : number_format($r['diff'], 2, ',', ''); ?></td>
+                <td data-label="Anzahl" data-v="<?php echo max($r['anzahl_a'], $r['anzahl_n']); ?>" style="padding:6px 8px;border:1px solid #ddd;text-align:right;color:#666;"><?php echo max($r['anzahl_a'], $r['anzahl_n']); ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
@@ -167,7 +204,7 @@ $pb_sortjs = function (string $id, ?int $startCol) {
         };
         ?>
         <div style="overflow-x:auto;">
-        <table style="border-collapse:collapse;width:100%;background:#fff;">
+        <table class="pb-resp" style="border-collapse:collapse;width:100%;background:#fff;">
             <thead><tr style="background:#f0f0f0;text-align:left;position:sticky;top:0;">
                 <th style="padding:8px;border:1px solid #ddd;">ID</th>
                 <th style="padding:8px;border:1px solid #ddd;">Projekt</th>
@@ -179,10 +216,10 @@ $pb_sortjs = function (string $id, ?int $startCol) {
             <?php foreach ($pb_items as $it):
                 $m = $pb_meine[$it['item_id']] ?? ['aufwand' => null, 'nutzen' => null, 'kommentar' => ''];
                 if ($it['gruppe'] !== $pb_gruppe): $pb_gruppe = $it['gruppe']; ?>
-                    <tr><td colspan="5" style="padding:8px;background:#667eea;color:#fff;font-weight:600;border:1px solid #667eea;"><?php echo $pb_h($pb_gruppe !== '' ? $pb_gruppe : 'Ohne Gruppe'); ?></td></tr>
+                    <tr class="pb-gruppe"><td colspan="5" style="padding:8px;background:#667eea;color:#fff;font-weight:600;border:1px solid #667eea;"><?php echo $pb_h($pb_gruppe !== '' ? $pb_gruppe : 'Ohne Gruppe'); ?></td></tr>
                 <?php endif; ?>
                 <tr>
-                    <td style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;white-space:nowrap;"><?php echo $pb_h($it['item_id']); ?></td>
+                    <td data-label="ID" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;white-space:nowrap;"><?php echo $pb_h($it['item_id']); ?></td>
                     <td style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;">
                         <?php if (pb_darf_vorschlag_aendern($it, $current_user)): ?>
                             <input type="text" name="edit_titel[<?php echo $pb_h($it['item_id']); ?>]" value="<?php echo $pb_h($it['stichwort']); ?>" maxlength="300" style="width:100%;font-weight:600;padding:4px;border:1px solid #ccc;border-radius:4px;">
@@ -194,13 +231,13 @@ $pb_sortjs = function (string $id, ?int $startCol) {
                         <?php endif; ?>
                         <?php if ($it['gruppe'] === PB_GRUPPE_VORSCHLAG): ?><div style="color:#888;font-size:12px;margin-top:2px;">Vorschlag von <?php echo $pb_h($it['verfasser'] !== '' ? $it['verfasser'] : 'unbekannt'); ?></div><?php endif; ?>
                     </td>
-                    <td style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="aufwand[<?php echo $pb_h($it['item_id']); ?>]"><?php echo $pb_opt($m['aufwand']); ?></select></td>
-                    <td style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="nutzen[<?php echo $pb_h($it['item_id']); ?>]"><?php echo $pb_opt($m['nutzen']); ?></select></td>
-                    <td style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><textarea name="kommentar[<?php echo $pb_h($it['item_id']); ?>]" rows="2" style="width:100%;min-width:200px;"><?php echo $pb_h($m['kommentar']); ?></textarea></td>
+                    <td class="pb-half" data-label="Aufwand" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="aufwand[<?php echo $pb_h($it['item_id']); ?>]"><?php echo $pb_opt($m['aufwand']); ?></select></td>
+                    <td class="pb-half" data-label="Nutzen" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="nutzen[<?php echo $pb_h($it['item_id']); ?>]"><?php echo $pb_opt($m['nutzen']); ?></select></td>
+                    <td class="pb-full" data-label="Kommentar" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><textarea name="kommentar[<?php echo $pb_h($it['item_id']); ?>]" rows="2" style="width:100%;min-width:200px;"><?php echo $pb_h($m['kommentar']); ?></textarea></td>
                 </tr>
             <?php endforeach; ?>
             <?php if ($pb_gruppe !== PB_GRUPPE_VORSCHLAG): ?>
-                <tr><td colspan="5" style="padding:8px;background:#667eea;color:#fff;font-weight:600;border:1px solid #667eea;"><?php echo $pb_h(PB_GRUPPE_VORSCHLAG); ?></td></tr>
+                <tr class="pb-gruppe"><td colspan="5" style="padding:8px;background:#667eea;color:#fff;font-weight:600;border:1px solid #667eea;"><?php echo $pb_h(PB_GRUPPE_VORSCHLAG); ?></td></tr>
             <?php endif; ?>
                 <tr><td colspan="5" style="padding:10px;background:#f4f6ff;border:1px solid #ddd;">
                     <strong>➕ Weitere Vorschläge hinzufügen</strong>
