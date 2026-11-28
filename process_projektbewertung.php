@@ -20,6 +20,20 @@ if (isset($_GET['csv']) && $pb_zugriff['admin']) {
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
 
+// Automatisches Speichern eines einzelnen Projekts (Ajax, Antwort als JSON)
+if (isset($_POST['pb_auto'])) {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!PB_AUTOSAVE || !pb_eingabe_offen()) { echo json_encode(['ok' => false, 'fehler' => 'Eingabe nicht möglich']); exit; }
+    try {
+        $r = pb_einzel_speichern($pdo, (int)$current_user['member_id'], (string)($_POST['item'] ?? ''), $_POST['aufwand'] ?? '', $_POST['nutzen'] ?? '', $_POST['kommentar'] ?? '');
+        echo json_encode(['ok' => $r !== 'unbekannt', 'status' => $r]);
+    } catch (Throwable $e) {
+        error_log('Projektbewertung Autosave: ' . $e->getMessage());
+        echo json_encode(['ok' => false, 'fehler' => 'Speichern fehlgeschlagen']);
+    }
+    exit;
+}
+
 // Bewertungen speichern
 if (isset($_POST['pb_speichern'])) {
     if (!pb_eingabe_offen()) {

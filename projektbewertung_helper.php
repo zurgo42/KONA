@@ -12,12 +12,14 @@
  *   PB_FREIGABE_ALLE    true = für alle mit aktiv > PB_MIN_AKTIV sichtbar, false = nur Testpersonen
  *   PB_MIN_AKTIV        Mindestwert aktiv (11 = aktiv > 11)
  *   PB_TESTPERSONEN     Mitgliedsnummern der Testpersonen/Verantwortlichen (Import, CSV)
+ *   PB_AUTOSAVE         true = Aufwand, Nutzen und Kommentar werden sofort beim Ändern gespeichert (Anzeige "✓ gespeichert"), false = nur über den Button
  *   PB_FARBEN           true = ausgefüllte Aufwand-/Nutzen-Felder farbig markieren (Aufwand rot, Nutzen grün; 1 hell ... 7 dunkel), false = aus
  */
 if (!defined('PB_RUNDE'))         define('PB_RUNDE', 1);
 if (!defined('PB_STICHTAG'))      define('PB_STICHTAG', '2026-12-04');
 if (!defined('PB_FREIGABE_ALLE')) define('PB_FREIGABE_ALLE', false);
 if (!defined('PB_MIN_AKTIV'))     define('PB_MIN_AKTIV', 11);
+if (!defined('PB_AUTOSAVE'))      define('PB_AUTOSAVE', true);
 if (!defined('PB_FARBEN'))        define('PB_FARBEN', true);
 if (!defined('PB_TESTPERSONEN'))  define('PB_TESTPERSONEN', '0495018,0493993,049635');   // Testphase + Export/Import
 
@@ -174,23 +176,36 @@ function pb_vorschlaege_aendern(PDO $pdo, array $post, array $user): array {
 function pb_bewertungen_speichern(PDO $pdo, int $member_id, array $post): array {
     $items = array_column(pb_items($pdo), 'item_id');
     $gespeichert = 0; $geloescht = 0;
-    $now = date('Y-m-d H:i:s');
-    $del = $pdo->prepare("DELETE FROM svprojekt_ratings WHERE runde = ? AND item_id = ? AND member_id = ?");
-    $rep = $pdo->prepare("REPLACE INTO svprojekt_ratings (runde, item_id, member_id, aufwand, nutzen, kommentar, updated_at) VALUES (?,?,?,?,?,?,?)");
     foreach ($items as $iid) {
-        $a = pb_wert($post['aufwand'][$iid] ?? '');
-        $n = pb_wert($post['nutzen'][$iid] ?? '');
-        $k = trim((string)($post['kommentar'][$iid] ?? ''));
-        if ($k !== '' && mb_strlen($k) > 4000) $k = mb_substr($k, 0, 4000);
-        if ($a === null && $n === null && $k === '') {
-            $del->execute([PB_RUNDE, $iid, $member_id]);
-            $geloescht += $del->rowCount();
-        } else {
-            $rep->execute([PB_RUNDE, $iid, $member_id, $a, $n, $k === '' ? null : $k, $now]);
-            $gespeichert++;
-        }
+        $r = pb_einzel_speichern($pdo, $member_id, (string)$iid, $post['aufwand'][$iid] ?? '', $post['nutzen'][$iid] ?? '', $post['kommentar'][$iid] ?? '', false);
+        if ($r === 'gespeichert') $gespeichert++; elseif ($r === 'geloescht') $geloescht++;
     }
     return [$gespeichert, $geloescht];
+}
+
+/**
+ * Bewertung eines einzelnen Projekts speichern (auch für das automatische Speichern beim Ändern).
+ * Leer (kein Aufwand, kein Nutzen, kein Kommentar) = nicht gewertet: vorhandene Zeile wird entfernt.
+ * Liefert 'gespeichert', 'geloescht', 'leer' oder 'unbekannt' (Projekt existiert nicht).
+ */
+function pb_einzel_speichern(PDO $pdo, int $member_id, string $item_id, $aufwand, $nutzen, $kommentar, bool $pruefen = true): string {
+    if ($pruefen) {
+        $c = $pdo->prepare("SELECT COUNT(*) FROM svprojekt_items WHERE item_id = ?");
+        $c->execute([$item_id]);
+        if (!$c->fetchColumn()) return 'unbekannt';
+    }
+    $a = pb_wert($aufwand);
+    $n = pb_wert($nutzen);
+    $k = trim((string)$kommentar);
+    if ($k !== '' && mb_strlen($k) > 4000) $k = mb_substr($k, 0, 4000);
+    if ($a === null && $n === null && $k === '') {
+        $del = $pdo->prepare("DELETE FROM svprojekt_ratings WHERE runde = ? AND item_id = ? AND member_id = ?");
+        $del->execute([PB_RUNDE, $item_id, $member_id]);
+        return $del->rowCount() > 0 ? 'geloescht' : 'leer';
+    }
+    $rep = $pdo->prepare("REPLACE INTO svprojekt_ratings (runde, item_id, member_id, aufwand, nutzen, kommentar, updated_at) VALUES (?,?,?,?,?,?,?)");
+    $rep->execute([PB_RUNDE, $item_id, $member_id, $a, $n, $k === '' ? null : $k, date('Y-m-d H:i:s')]);
+    return 'gespeichert';
 }
 
 /** '1'..'7' -> int, sonst null */

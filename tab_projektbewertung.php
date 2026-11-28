@@ -246,7 +246,7 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
                 if ($it['gruppe'] !== $pb_gruppe): $pb_gruppe = $it['gruppe']; ?>
                     <?php $pb_gruppenzeile($pb_h($pb_gruppe !== '' ? $pb_gruppe : 'Ohne Gruppe')); ?>
                 <?php endif; ?>
-                <tr>
+                <tr class="pb-zeile" data-item="<?php echo $pb_h($it['item_id']); ?>">
                     <td data-label="ID" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;white-space:nowrap;"><?php echo $pb_h($it['item_id']); ?></td>
                     <td style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;">
                         <?php if (pb_darf_vorschlag_aendern($it, $current_user)): ?>
@@ -261,7 +261,7 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
                     </td>
                     <td class="pb-half" data-label="Aufwand" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="aufwand[<?php echo $pb_h($it['item_id']); ?>]"<?php echo PB_FARBEN ? ' data-f="fa" class="' . ($m['aufwand'] ? 'pb-fa' . (int)$m['aufwand'] : '') . '" onchange="pbFarbe(this)"' : ''; ?>><?php echo $pb_opt($m['aufwand']); ?></select></td>
                     <td class="pb-half" data-label="Nutzen" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="nutzen[<?php echo $pb_h($it['item_id']); ?>]"<?php echo PB_FARBEN ? ' data-f="fn" class="' . ($m['nutzen'] ? 'pb-fn' . (int)$m['nutzen'] : '') . '" onchange="pbFarbe(this)"' : ''; ?>><?php echo $pb_opt($m['nutzen']); ?></select></td>
-                    <td class="pb-full" data-label="Kommentar" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><textarea name="kommentar[<?php echo $pb_h($it['item_id']); ?>]" rows="2" style="width:100%;min-width:200px;"><?php echo $pb_h($m['kommentar']); ?></textarea></td>
+                    <td class="pb-full" data-label="Kommentar" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><textarea name="kommentar[<?php echo $pb_h($it['item_id']); ?>]" rows="2" style="width:100%;min-width:200px;"><?php echo $pb_h($m['kommentar']); ?></textarea><?php if (PB_AUTOSAVE): ?><div class="pb-status" style="font-size:12px;min-height:16px;margin-top:2px;color:#2e7d32;"></div><?php endif; ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php if ($pb_gruppe !== PB_GRUPPE_VORSCHLAG): ?>
@@ -283,9 +283,44 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
         function pbFarbe(el) { el.className = el.value ? 'pb-' + el.getAttribute('data-f') + el.value : ''; }
         </script>
         <?php endif; ?>
-        <div style="position:sticky;bottom:0;background:#fff;padding:12px 0;border-top:2px solid #667eea;margin-top:10px;">
-            <button type="submit" name="pb_speichern" value="1" style="padding:10px 24px;background:#4caf50;color:#fff;border:0;border-radius:4px;font-weight:600;cursor:pointer;">💾 Bewertung speichern</button>
-            <span style="color:#666;margin-left:10px;">Eingabe möglich bis <?php echo $pb_h(pb_stichtag_text()); ?></span>
+        <div style="position:sticky;bottom:0;background:#fff;padding:10px 0 12px 0;border-top:2px solid #667eea;margin-top:10px;">
+            <button type="submit" name="pb_speichern" value="1" style="display:block;width:100%;padding:18px 24px;font-size:20px;background:#4caf50;color:#fff;border:0;border-radius:6px;font-weight:700;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.25);">💾 Bewertung speichern</button>
+            <div style="color:#555;font-size:13px;margin-top:6px;text-align:center;">
+                <?php if (PB_AUTOSAVE): ?>Aufwand, Nutzen und Kommentar werden beim Ändern automatisch gespeichert („✓ gespeichert“ beim Projekt). Neue und geänderte Vorschläge erst mit diesem Button. <?php else: ?>Die Farben zeigen nur deine Auswahl – gespeichert wird erst mit diesem Button. <?php endif; ?>Eingabe möglich bis <?php echo $pb_h(pb_stichtag_text()); ?>.
+            </div>
         </div>
+    <?php if (PB_AUTOSAVE): ?>
+    <script>
+    (function () {
+        var zeilen = document.querySelectorAll('tr.pb-zeile');
+        var zaehler = 0;
+        function senden(tr) {
+            var id = tr.getAttribute('data-item');
+            var st = tr.querySelector('.pb-status');
+            var fd = new FormData();
+            fd.append('pb_auto', '1');
+            fd.append('item', id);
+            fd.append('aufwand', tr.querySelector('select[name^="aufwand["]').value);
+            fd.append('nutzen', tr.querySelector('select[name^="nutzen["]').value);
+            fd.append('kommentar', tr.querySelector('textarea[name^="kommentar["]').value);
+            var nr = ++zaehler; tr.setAttribute('data-nr', nr);
+            if (st) { st.style.color = '#666'; st.textContent = 'speichert …'; }
+            fetch('?tab=projekte', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (j) {
+                    if (tr.getAttribute('data-nr') != nr || !st) return;   // inzwischen neuere Änderung
+                    if (j && j.ok) { st.style.color = '#2e7d32'; st.textContent = j.status === 'gespeichert' ? '✓ gespeichert' : '✓ (leer, nicht gewertet)'; }
+                    else { st.style.color = '#c62828'; st.textContent = '⚠ nicht gespeichert – bitte „Bewertung speichern“ drücken'; }
+                })
+                .catch(function () { if (st) { st.style.color = '#c62828'; st.textContent = '⚠ nicht gespeichert – bitte „Bewertung speichern“ drücken'; } });
+        }
+        zeilen.forEach(function (tr) {
+            tr.querySelectorAll('select').forEach(function (el) { el.addEventListener('change', function () { senden(tr); }); });
+            var ta = tr.querySelector('textarea[name^="kommentar["]');
+            if (ta) ta.addEventListener('change', function () { senden(tr); });   // change = beim Verlassen des Feldes
+        });
+    })();
+    </script>
+    <?php endif; ?>
     </form>
 <?php endif; ?>
