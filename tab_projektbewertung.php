@@ -61,6 +61,11 @@ $pb_sortjs = function (string $id, ?int $startCol) {
     </script>
 <?php
 };
+$pb_gruppenzeile = function (string $name) use ($pb_h) {
+    $td = 'padding:8px;background:#667eea;color:#fff;font-weight:600;border:1px solid #667eea;';
+    echo '<tr class="pb-gruppe"><td colspan="2" style="' . $td . '">' . $pb_h($name) . '</td>'
+       . '<td class="pb-gh" style="' . $td . '">Aufwand</td><td class="pb-gh" style="' . $td . '">Nutzen</td><td class="pb-gh" style="' . $td . '">Kommentar</td></tr>';
+};
 $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
 ?>
 <div class="pb-sortbar">
@@ -91,6 +96,8 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
     table.pb-resp textarea, table.pb-resp input[type=text] { width: 100% !important; min-width: 0 !important; box-sizing: border-box; font-size: 16px; }
     table.pb-resp select { font-size: 16px; min-width: 70px; padding: 4px; }
     table.pb-resp tr.pb-gruppe { border: 0; margin: 14px 0 6px 0; }
+    table.pb-resp tr.pb-gruppe td.pb-gh { display: none; }
+    table.pb-resp tr.pb-gruppe td:first-child { border: 0 !important; }
     .pb-neu { flex-direction: column; }
     .pb-neu > * { flex: none !important; width: 100% !important; min-width: 0 !important; }
     .pb-sortbar { display: flex; gap: 8px; align-items: center; margin: 0 0 10px 0; flex-wrap: wrap; }
@@ -219,7 +226,7 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
             <?php foreach ($pb_items as $it):
                 $m = $pb_meine[$it['item_id']] ?? ['aufwand' => null, 'nutzen' => null, 'kommentar' => ''];
                 if ($it['gruppe'] !== $pb_gruppe): $pb_gruppe = $it['gruppe']; ?>
-                    <tr class="pb-gruppe"><td colspan="5" style="padding:8px;background:#667eea;color:#fff;font-weight:600;border:1px solid #667eea;"><?php echo $pb_h($pb_gruppe !== '' ? $pb_gruppe : 'Ohne Gruppe'); ?></td></tr>
+                    <?php $pb_gruppenzeile($pb_h($pb_gruppe !== '' ? $pb_gruppe : 'Ohne Gruppe')); ?>
                 <?php endif; ?>
                 <tr>
                     <td data-label="ID" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;white-space:nowrap;"><?php echo $pb_h($it['item_id']); ?></td>
@@ -240,7 +247,7 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
                 </tr>
             <?php endforeach; ?>
             <?php if ($pb_gruppe !== PB_GRUPPE_VORSCHLAG): ?>
-                <tr class="pb-gruppe"><td colspan="5" style="padding:8px;background:#667eea;color:#fff;font-weight:600;border:1px solid #667eea;"><?php echo $pb_h(PB_GRUPPE_VORSCHLAG); ?></td></tr>
+                <?php $pb_gruppenzeile($pb_h(PB_GRUPPE_VORSCHLAG)); ?>
             <?php endif; ?>
                 <tr><td colspan="5" style="padding:10px;background:#f4f6ff;border:1px solid #ddd;">
                     <strong>➕ Weitere Vorschläge hinzufügen</strong>
