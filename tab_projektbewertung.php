@@ -85,11 +85,14 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
     table.pb-resp tr { margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px; overflow: hidden; background: #fff; }
     table.pb-resp td { border: 0 !important; border-bottom: 1px solid #eee !important; text-align: left !important; white-space: normal !important; }
     table.pb-resp td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: #555; }
-    table.pb-resp td.pb-half { display: inline-block; width: 50%; vertical-align: top; }
+    table.pb-resp tr { display: flex; flex-wrap: wrap; }
+    table.pb-resp td.pb-half { flex: 0 0 50%; width: 50%; }
     table.pb-resp td.pb-full[data-label]::before { display: block; }
     table.pb-resp textarea, table.pb-resp input[type=text] { width: 100% !important; min-width: 0 !important; box-sizing: border-box; font-size: 16px; }
     table.pb-resp select { font-size: 16px; min-width: 70px; padding: 4px; }
     table.pb-resp tr.pb-gruppe { border: 0; margin: 14px 0 6px 0; }
+    .pb-neu { flex-direction: column; }
+    .pb-neu > * { flex: none !important; width: 100% !important; min-width: 0 !important; }
     .pb-sortbar { display: flex; gap: 8px; align-items: center; margin: 0 0 10px 0; flex-wrap: wrap; }
     .pb-sortbar select { flex: 1; min-width: 140px; padding: 6px; font-size: 16px; }
     .pb-sortbar button { padding: 6px 12px; font-size: 16px; }
@@ -242,7 +245,7 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
                 <tr><td colspan="5" style="padding:10px;background:#f4f6ff;border:1px solid #ddd;">
                     <strong>➕ Weitere Vorschläge hinzufügen</strong>
                     <div style="color:#555;font-size:13px;margin:2px 0 8px 0;">Fehlt ein Projekt? Überschrift und Beschreibung eintragen und unten speichern. Der Vorschlag erscheint danach für alle in dieser Liste und kann bewertet werden. Weitere Vorschläge können nacheinander eingetragen werden: nach dem Speichern steht das Feld wieder leer bereit.</div>
-                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <div class="pb-neu" style="display:flex;gap:10px;flex-wrap:wrap;">
                         <input type="text" name="neu_titel[]" maxlength="300" placeholder="Überschrift" style="flex:1;min-width:200px;padding:6px;border:1px solid #ccc;border-radius:4px;">
                         <textarea name="neu_beschr[]" rows="2" placeholder="Beschreibung" style="flex:2;min-width:240px;padding:6px;border:1px solid #ccc;border-radius:4px;"></textarea>
                     </div>
