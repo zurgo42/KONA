@@ -12,11 +12,13 @@
  *   PB_FREIGABE_ALLE    true = für alle mit aktiv > PB_MIN_AKTIV sichtbar, false = nur Testpersonen
  *   PB_MIN_AKTIV        Mindestwert aktiv (11 = aktiv > 11)
  *   PB_TESTPERSONEN     Mitgliedsnummern der Testpersonen/Verantwortlichen (Import, CSV)
+ *   PB_FARBEN           true = ausgefüllte Aufwand-/Nutzen-Felder farbig markieren (Aufwand rot, Nutzen grün; 1 hell ... 7 dunkel), false = aus
  */
 if (!defined('PB_RUNDE'))         define('PB_RUNDE', 1);
 if (!defined('PB_STICHTAG'))      define('PB_STICHTAG', '2026-12-04');
 if (!defined('PB_FREIGABE_ALLE')) define('PB_FREIGABE_ALLE', false);
 if (!defined('PB_MIN_AKTIV'))     define('PB_MIN_AKTIV', 11);
+if (!defined('PB_FARBEN'))        define('PB_FARBEN', true);
 if (!defined('PB_TESTPERSONEN'))  define('PB_TESTPERSONEN', '0495018,0493993,049635');   // Testphase + Export/Import
 
 const PB_GRUPPE_VORSCHLAG = 'Weitere Vorschläge';   // Gruppe der von Teilnehmern ergänzten Projekte (ID W-1, W-2 ...)

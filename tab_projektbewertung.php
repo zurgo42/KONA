@@ -105,6 +105,24 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
     .pb-sortbar button { padding: 6px 12px; font-size: 16px; }
 }
 </style>
+<?php if (PB_FARBEN): ?>
+<style>
+.pb-fa1 { background: #ffe3df !important; color: #222; }
+.pb-fn1 { background: #e0f4dd !important; color: #222; }
+.pb-fa2 { background: #f0c1bd !important; color: #222; }
+.pb-fn2 { background: #bfddbf !important; color: #222; }
+.pb-fa3 { background: #e09e9c !important; color: #222; }
+.pb-fn3 { background: #9ec6a1 !important; color: #222; }
+.pb-fa4 { background: #d17c7a !important; color: #222; }
+.pb-fn4 { background: #7eb084 !important; color: #222; }
+.pb-fa5 { background: #c25a58 !important; color: #fff; }
+.pb-fn5 { background: #5d9966 !important; color: #fff; }
+.pb-fa6 { background: #b23737 !important; color: #fff; }
+.pb-fn6 { background: #3c8248 !important; color: #fff; }
+.pb-fa7 { background: #a31515 !important; color: #fff; }
+.pb-fn7 { background: #1b6b2a !important; color: #fff; }
+</style>
+<?php endif; ?>
 
 <?php if ($pb_msg === 'pb_gespeichert'): ?>
     <div class="message">✅ Deine Bewertung wurde gespeichert (<?php echo (int)($_GET['n'] ?? 0); ?> Projekte bewertet<?php echo (int)($_GET['v'] ?? 0) > 0 ? ', ' . (int)$_GET['v'] . ' neue(r) Vorschlag/Vorschläge angelegt' : ''; ?><?php echo (int)($_GET['ae'] ?? 0) > 0 ? ', ' . (int)$_GET['ae'] . ' Vorschlag/Vorschläge geändert' : ''; ?><?php echo (int)($_GET['lo'] ?? 0) > 0 ? ', ' . (int)$_GET['lo'] . ' Vorschlag/Vorschläge gelöscht' : ''; ?>). Du kannst sie bis zum <?php echo $pb_h(pb_stichtag_text()); ?> jederzeit ändern.</div>
@@ -241,8 +259,8 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
                         <?php endif; ?>
                         <?php if ($it['gruppe'] === PB_GRUPPE_VORSCHLAG): ?><div style="color:#888;font-size:12px;margin-top:2px;">Vorschlag von <?php echo $pb_h($it['verfasser'] !== '' ? $it['verfasser'] : 'unbekannt'); ?></div><?php endif; ?>
                     </td>
-                    <td class="pb-half" data-label="Aufwand" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="aufwand[<?php echo $pb_h($it['item_id']); ?>]"><?php echo $pb_opt($m['aufwand']); ?></select></td>
-                    <td class="pb-half" data-label="Nutzen" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="nutzen[<?php echo $pb_h($it['item_id']); ?>]"><?php echo $pb_opt($m['nutzen']); ?></select></td>
+                    <td class="pb-half" data-label="Aufwand" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="aufwand[<?php echo $pb_h($it['item_id']); ?>]"<?php echo PB_FARBEN ? ' data-f="fa" class="' . ($m['aufwand'] ? 'pb-fa' . (int)$m['aufwand'] : '') . '" onchange="pbFarbe(this)"' : ''; ?>><?php echo $pb_opt($m['aufwand']); ?></select></td>
+                    <td class="pb-half" data-label="Nutzen" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><select name="nutzen[<?php echo $pb_h($it['item_id']); ?>]"<?php echo PB_FARBEN ? ' data-f="fn" class="' . ($m['nutzen'] ? 'pb-fn' . (int)$m['nutzen'] : '') . '" onchange="pbFarbe(this)"' : ''; ?>><?php echo $pb_opt($m['nutzen']); ?></select></td>
                     <td class="pb-full" data-label="Kommentar" style="padding:6px 8px;border:1px solid #ddd;vertical-align:top;"><textarea name="kommentar[<?php echo $pb_h($it['item_id']); ?>]" rows="2" style="width:100%;min-width:200px;"><?php echo $pb_h($m['kommentar']); ?></textarea></td>
                 </tr>
             <?php endforeach; ?>
@@ -260,6 +278,11 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
             </tbody>
         </table>
         </div>
+        <?php if (PB_FARBEN): ?>
+        <script>
+        function pbFarbe(el) { el.className = el.value ? 'pb-' + el.getAttribute('data-f') + el.value : ''; }
+        </script>
+        <?php endif; ?>
         <div style="position:sticky;bottom:0;background:#fff;padding:12px 0;border-top:2px solid #667eea;margin-top:10px;">
             <button type="submit" name="pb_speichern" value="1" style="padding:10px 24px;background:#4caf50;color:#fff;border:0;border-radius:4px;font-weight:600;cursor:pointer;">💾 Bewertung speichern</button>
             <span style="color:#666;margin-left:10px;">Eingabe möglich bis <?php echo $pb_h(pb_stichtag_text()); ?></span>
