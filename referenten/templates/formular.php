@@ -1,29 +1,17 @@
 <?php $navAktiv = 'eingabe'; include __DIR__ . '/header.php'; ?>
 
-<div class="form-container">
-    <div class="form-sidebar">
-        <h2>Vorträge und Diskussionen ...</h2>
-        <p>... sind eine Bereicherung des regionalen/lokalen Mensa-Lebens.</p>
+<?php include __DIR__ . '/_intro.php'; ?>
 
-        <div class="info-box">
-            <p>Die Referentenliste (derzeit <strong><?= (int)$anzaktive ?></strong> Einträge):</p>
-            <a href="referenten.php?steuer=4" class="btn btn-primary">Zur Referentenliste</a>
-        </div>
-
+<div class="form-seite">
+    <div class="form-main flach">
         <div class="info-text">
-            <p>Es gibt viele Mensa-Mitglieder mit hochinteressanten Berufen, Hobbys und speziellen Fertigkeiten und Kenntnissen. Gehörst du auch dazu und hättest Lust, andere Ms daran teilhaben zu lassen?</p>
-
             <p>Mit dem Formular kannst du dich als Referent eintragen und später jederzeit deine Angebote verändern, erweitern oder auch deaktivieren.</p>
-
-            <p>Die Liste ist vereinsintern - nur Mensa-Mitglieder können sie abrufen und dich hier als Referenten finden.</p>
 
             <p><strong>Hinweis:</strong> Kommerzielle Angebote, Versuche zur Akquisition von Neukunden und dergleichen gehören bitte nicht in diese Liste.</p>
 
             <p>Für M2M-Vorträge sind übrigens keine Honorare vorgesehen. Wenn du eine längere Anreise hast, kannst du mit dem Einladenden sprechen, ob es für einen Zuschuss zu den Reisekosten ein Budget gibt.</p>
         </div>
-    </div>
 
-    <div class="form-main">
         <?php if (!$hatDaten): ?>
             <!-- Erstes Mal: persönliche Daten und erstes Angebot in einem Formular -->
             <h2>Referentenformular</h2>

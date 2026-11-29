@@ -4,11 +4,14 @@ $zeigeEntf = !empty($entfernungen);
 $csrf = Security::escape($csrfToken);
 ?>
 
+<?php include __DIR__ . '/_intro.php'; ?>
+
 <div class="list-container">
     <div class="list-header">
         <h2>MinD-Referentenliste</h2>
         <p class="list-description">
             <strong><?= count($vortraege) ?></strong> Vortragsthemen von Mitgliedern, die für Vorträge/Referate/Workshops etc. zur Verfügung stehen.
+            Die Liste ist vereinsintern - nur Mensa-Mitglieder können sie abrufen und dich hier als Referenten finden.
             <span class="hint-pc">Klick auf eine Spaltenüberschrift sortiert auf-/abwärts, "Details" zeigt das ganze Angebot.</span>
         </p>
         <?php if (!$meinePLZ): ?>

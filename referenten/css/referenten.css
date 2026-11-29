@@ -1329,6 +1329,43 @@ html.dark-mode .akkordeon > summary { color: #8ECAF6; }
 html.dark-mode .btn-danger { background-color: #b71c1c; }
 html.dark-mode .table-controls .suche { background: #2d2d2d; color: #e0e0e0; border-color: #555; }
 
+/* Hell unterlegter Kasten oben (Meine Angebote / Referentenliste) */
+.intro-box {
+    background: var(--primary-lighter);
+    border-radius: 8px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+}
+
+.intro-box h2 {
+    color: #005596;
+    font-size: 1.2rem;
+    margin-bottom: 4px;
+}
+
+.intro-box p {
+    margin: 0;
+}
+
+.form-main.flach {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+}
+
+.form-main.flach .info-text {
+    margin-top: 0;
+    margin-bottom: 14px;
+}
+
+.form-main.flach .info-text p {
+    margin-bottom: 8px;
+}
+
+html.dark-mode .intro-box { color: #e0e0e0; }
+html.dark-mode .intro-box h2 { color: #8ECAF6; }
+
 /* Print Styles */
 @media print {
     .header,
