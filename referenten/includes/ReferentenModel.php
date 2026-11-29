@@ -178,6 +178,16 @@ class ReferentenModel {
         return $stmt->execute([$aktiv ? 1 : 0, $id]);
     }
 
+    /** Administrator: Person nur löschen, wenn sie kein Angebot (mehr) hat. Liefert true, wenn gelöscht. */
+    public function deletePersonOhneAngebote($mNr) {
+        $stmt = $this->db->prepare("
+            DELETE FROM " . refTabelle('Refname') . "
+            WHERE MNr = ? AND NOT EXISTS (SELECT 1 FROM " . refTabelle('Refpool') . " p WHERE p.MNr = ?)
+        ");
+        $stmt->execute([$mNr, $mNr]);
+        return $stmt->rowCount() > 0;
+    }
+
     /** Administrator: Angebot endgültig löschen */
     public function deleteVortrag($id) {
         $stmt = $this->db->prepare("DELETE FROM " . refTabelle('Refpool') . " WHERE ID = ?");

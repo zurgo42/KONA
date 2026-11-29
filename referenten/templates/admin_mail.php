@@ -66,6 +66,9 @@
 
         <div class="form-actions">
             <button type="submit" class="btn btn-primary" id="mailSenden">Mail an die Ausgewählten senden</button>
+            <?php if (in_array('ohne', $mailFilter, true)): ?>
+                <button type="submit" name="aktion" value="loeschen" class="btn btn-danger" id="personLoeschen">Ausgewählte Referenten ohne Vorträge löschen</button>
+            <?php endif; ?>
             <span class="help-text" id="mailGewaehlt"></span>
         </div>
         <?php if (REF_MAIL_FROM === ''): ?>

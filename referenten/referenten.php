@@ -241,7 +241,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mailBetreff = Security::cleanInput($_POST['betreff'] ?? '');
             $mailText = trim(str_replace("\r", '', (string)($_POST['text'] ?? '')));
             $gewaehlt = array_map('strval', (array)($_POST['empf'] ?? []));
-            if (REF_MAIL_FROM === '') {
+            if (($_POST['aktion'] ?? '') === 'loeschen') {
+                // Referenten ohne Angebot löschen (Personen mit Angebot werden nie gelöscht)
+                $geloescht = 0;
+                foreach ($gewaehlt as $m) {
+                    if ($model->deletePersonOhneAngebote($m)) {
+                        $geloescht++;
+                        Security::logAccess($mNr, 'referenten_admin_delete_person_' . $m);
+                    }
+                }
+                $messages[] = $geloescht . " Referent(en) ohne Angebot gelöscht.";
+                if ($geloescht < count($gewaehlt)) {
+                    $errors[] = (count($gewaehlt) - $geloescht) . " Auswahl(en) nicht gelöscht (Person hat noch Angebote oder existiert nicht mehr).";
+                }
+            } elseif (REF_MAIL_FROM === '') {
                 $errors[] = "Kein Absender: REF_MAIL_FROM in config.php eintragen.";
             } elseif ($mailBetreff === '' || $mailText === '' || !$gewaehlt) {
                 $errors[] = "Bitte Betreff, Text und mindestens einen Empfänger angeben.";

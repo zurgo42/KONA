@@ -389,6 +389,10 @@
             this.form.addEventListener('submit', (e) => {
                 const n = boxen().filter(b => b.checked).length;
                 if (n === 0) { e.preventDefault(); alert('Bitte mindestens einen Empfänger auswählen.'); return; }
+                if (e.submitter && e.submitter.value === 'loeschen') {
+                    if (!confirm(n + ' Referent(en) ohne Vorträge endgültig löschen? (Personen mit Vorträgen werden nicht gelöscht.)')) e.preventDefault();
+                    return;
+                }
                 if (!confirm('Mail an ' + n + ' Referent(en) wirklich senden?')) e.preventDefault();
             });
         }
