@@ -19,6 +19,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/).
 - Referentenliste: Angebote aktive zuerst, dann deaktivierte, jeweils alphabetisch; "Meine Angebote"/"Meine Daten"; Hinweistext hinter "Neues Angebot"; Schrift der Listeneinleitung angeglichen; Fußzeile "Diese Seiten sind ..." (2026-11-29).
 - Referentenliste: Betreff und Text der Rundmail stehen als `REF_MAIL_BETREFF`/`REF_MAIL_TEXT` in der `config.php` (ohne Eintrag gilt die Vorgabe; im Formular weiter änderbar) (2026-11-29).
 - Referentenliste: Hinweis auf der Rundmail-Seite, dass der Standardtext in `config.php` angepasst wird; deaktivierte Themen rot statt durchgestrichen; `setup.php` prüft vorhandene Tabellen auf fehlende Spalten und ergänzt sie auf Wunsch (für bestehende Tabellen `Refname`/`Refpool` mit `REF_TABLE_PREFIX` leer) (2026-11-29).
+- Referentenliste: Admin-Filter "Aktive / Deaktivierte / Alle" (Deaktivierte = nur aktiv=0); Angebote ohne passenden Eintrag in Refname bleiben in der Liste sichtbar (LEFT/RIGHT JOIN); `setup.php` mit Datenprüfung (Verteilung aktiv, Angebote ohne Referent) (2026-11-29).
 - Getestet mit MariaDB 10.11 und PHP 8.3: Einrichtung, neues Angebot, Bearbeiten, Liste, Detailansicht.
 
 #### Projektbewertung nach Aufwand und Nutzen (2026-11-22, temporäres Feature)

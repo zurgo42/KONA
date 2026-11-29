@@ -92,6 +92,10 @@ if ($steuer === 17) {
     if ($id > 0) {
         $vortrag = $model->getVortrag($id);
         $person = $model->getPersonData($requestMNr);
+        if ($vortrag && !$person) {
+            // Angebot ohne Eintrag in Refname: Detail trotzdem anzeigen
+            $person = ['MNr' => $vortrag['MNr'], 'Titel' => '', 'Vorname' => '', 'Name' => '(keine Personendaten)', 'PLZ' => '', 'Ort' => '', 'Beruf' => '', 'Telefon' => '', 'eMail' => ''];
+        }
 
         if ($vortrag && $person) {
             include __DIR__ . '/templates/vortrag_detail.php';
@@ -281,8 +285,11 @@ $pageTitle = "MinD-Referentenliste";
 // Template einbinden
 if ($steuer === 4) {
     // Liste anzeigen
-    $alleAnzeigen = $istAdmin && !empty($_GET['alle'] ?? $_POST['alle'] ?? '');
-    $vortraege = $model->getAllActiveVortraege($alleAnzeigen);
+    $zeige = (string)($_GET['zeige'] ?? $_POST['zeige'] ?? 'aktiv');
+    if (!$istAdmin || !in_array($zeige, ['inaktiv', 'alle'], true)) {
+        $zeige = 'aktiv';
+    }
+    $vortraege = $model->getAllActiveVortraege($zeige);
     $meinePLZ = $personDaten['PLZ'] ?? '';
     $entfernungen = [];
     if ($meinePLZ !== '') {
@@ -301,8 +308,8 @@ if ($steuer === 4) {
         include __DIR__ . '/templates/admin_edit.php';
     } else {
         $errors[] = "Angebot nicht gefunden.";
-        $vortraege = $model->getAllActiveVortraege(false);
-        $meinePLZ = ''; $entfernungen = []; $alleAnzeigen = false;
+        $vortraege = $model->getAllActiveVortraege('aktiv');
+        $meinePLZ = ''; $entfernungen = []; $zeige = 'aktiv';
         include __DIR__ . '/templates/liste.php';
     }
 } elseif ($istAdmin && $steuer === 30) {

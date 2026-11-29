@@ -84,9 +84,11 @@ class ReferentenModel {
 
     /**
      * Lädt Vorträge mit Referenten-Informationen (Sortierung und Suche erfolgen im Browser).
-     * $auchInaktive: auch deaktivierte Angebote (nur für Administratoren)
+     * $modus: 'aktiv' (Standard), 'inaktiv' (nur deaktivierte, Admin) oder 'alle' (Admin).
+     * LEFT JOIN: Angebote ohne passenden Eintrag in Refname bleiben sichtbar (Name leer).
      */
-    public function getAllActiveVortraege($auchInaktive = false) {
+    public function getAllActiveVortraege($modus = 'aktiv') {
+        $where = $modus === 'alle' ? '' : ($modus === 'inaktiv' ? 'WHERE Refpool.aktiv = 0' : 'WHERE Refpool.aktiv = 1');
         $stmt = $this->db->prepare("
             SELECT
                 Refpool.Kategorie AS Kategorie,
@@ -102,12 +104,12 @@ class ReferentenModel {
                 Refpool.ID AS ID,
                 Refpool.aktiv AS aktiv,
                 Refpool.MNr AS PoolMNR,
-                Refname.MNr AS PersMNr,
+                Refpool.MNr AS PersMNr,
                 Refname.eMail AS eMail,
                 Refname.Ort AS Ort
             FROM " . refTabelle('Refname') . " AS Refname
-            INNER JOIN " . refTabelle('Refpool') . " AS Refpool ON Refpool.MNr = Refname.MNr
-            " . ($auchInaktive ? "" : "WHERE Refpool.aktiv = 1") . "
+            RIGHT JOIN " . refTabelle('Refpool') . " AS Refpool ON Refpool.MNr = Refname.MNr
+            $where
             ORDER BY Refpool.Kategorie, Refname.Name, Refpool.Thema ASC
         ");
         $stmt->execute();

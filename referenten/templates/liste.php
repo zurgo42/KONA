@@ -37,9 +37,11 @@ $csrf = Security::escape($csrfToken);
             <button type="button" id="sortMobilRichtung" class="btn btn-small btn-secondary" title="Auf-/absteigend">▲</button>
         </label>
         <?php if ($istAdmin): ?>
-            <a class="btn btn-small btn-secondary" href="referenten.php?steuer=4<?= $alleAnzeigen ? '' : '&amp;alle=1' ?>">
-                <?= $alleAnzeigen ? 'Nur aktive anzeigen' : 'Auch deaktivierte anzeigen' ?>
-            </a>
+            <span class="zeige-filter">Anzeigen:
+                <a class="btn btn-small <?= $zeige === 'aktiv' ? 'btn-primary' : 'btn-secondary' ?>" href="referenten.php?steuer=4">Aktive</a>
+                <a class="btn btn-small <?= $zeige === 'inaktiv' ? 'btn-primary' : 'btn-secondary' ?>" href="referenten.php?steuer=4&amp;zeige=inaktiv">Deaktivierte</a>
+                <a class="btn btn-small <?= $zeige === 'alle' ? 'btn-primary' : 'btn-secondary' ?>" href="referenten.php?steuer=4&amp;zeige=alle">Alle</a>
+            </span>
         <?php endif; ?>
     </div>
 
@@ -60,6 +62,7 @@ $csrf = Security::escape($csrfToken);
             <?php foreach ($vortraege as $vortrag):
                 $vid = (int)$vortrag['ID'];
                 $refName = trim($vortrag['Titel'] . ' ' . $vortrag['Vorname'] . ' ' . $vortrag['Name']);
+                if ($refName === '') { $refName = 'MNr ' . $vortrag['PersMNr'] . ' (keine Personendaten)'; }
                 $ent = $entfernungen[$vid] ?? null;
                 $distanceClass = $ent === null ? '' : ($ent < 100 ? 'distance-near' : ($ent < 300 ? 'distance-medium' : 'distance-far'));
                 $suchtext = (function_exists('mb_strtolower') ? 'mb_strtolower' : 'strtolower')(implode(' ', [$vortrag['Kategorie'], $refName, $vortrag['PLZ'], $vortrag['Ort'], $vortrag['Thema'], $vortrag['Inhalt'], $vortrag['Wo'], $vortrag['Was']]));
@@ -89,7 +92,7 @@ $csrf = Security::escape($csrfToken);
                                     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
                                     <input type="hidden" name="steuer" value="23">
                                     <input type="hidden" name="ID" value="<?= $vid ?>">
-                                    <input type="hidden" name="alle" value="<?= $alleAnzeigen ? '1' : '' ?>">
+                                    <input type="hidden" name="zeige" value="<?= Security::escape($zeige) ?>">
                                     <button type="submit" class="btn btn-small btn-secondary"><?= $vortrag['aktiv'] ? 'Deaktivieren' : 'Aktivieren' ?></button>
                                 </form>
                                 <form method="post" action="referenten.php" class="inline-form"
@@ -97,7 +100,7 @@ $csrf = Security::escape($csrfToken);
                                     <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
                                     <input type="hidden" name="steuer" value="24">
                                     <input type="hidden" name="ID" value="<?= $vid ?>">
-                                    <input type="hidden" name="alle" value="<?= $alleAnzeigen ? '1' : '' ?>">
+                                    <input type="hidden" name="zeige" value="<?= Security::escape($zeige) ?>">
                                     <button type="submit" class="btn btn-small btn-danger">Löschen</button>
                                 </form>
                             </span>

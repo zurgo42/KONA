@@ -117,3 +117,25 @@ if (!$offen) {
     foreach ($offen as $tabelle => $felder) echo '<li>' . h($tabelle) . ': ' . h(implode(', ', array_keys($felder))) . '</li>';
     echo '</ul><form method="post"><button name="spalten" value="1" style="padding:8px 16px">Fehlende Spalten ergänzen</button></form>';
 }
+
+// 5. Datenprüfung: passen Refpool und Refname zusammen?
+if ($pdo->query("SHOW TABLES LIKE " . $pdo->quote($t['Refpool']))->fetchColumn() && $pdo->query("SHOW TABLES LIKE " . $pdo->quote($t['Refname']))->fetchColumn()) {
+    echo '<h3>5. Datenprüfung</h3>';
+    $rp = $t['Refpool']; $rn = $t['Refname'];
+    echo '<p>Angebote nach <code>aktiv</code>: ';
+    foreach ($pdo->query("SELECT aktiv, COUNT(*) AS n FROM `$rp` GROUP BY aktiv ORDER BY aktiv")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        echo 'aktiv=' . h(var_export($r['aktiv'], true)) . ': <b>' . (int)$r['n'] . '</b> &nbsp; ';
+    }
+    echo '</p>';
+    $ohne = $pdo->query("SELECT COUNT(*) FROM `$rp` p LEFT JOIN `$rn` n ON n.MNr = p.MNr WHERE n.MNr IS NULL")->fetchColumn();
+    echo '<p>Angebote ohne passenden Eintrag in ' . h($rn) . ' (Mitgliedsnummer stimmt nicht überein): <b>' . (int)$ohne . '</b></p>';
+    if ($ohne > 0) {
+        echo '<p>Beispiele (Mitgliedsnummer im Angebot, Länge) – zum Vergleich daneben Beispiele aus ' . h($rn) . ':</p><table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>' . h($rp) . '.MNr</th><th>Länge</th><th>' . h($rn) . '.MNr</th><th>Länge</th></tr>';
+        $a = $pdo->query("SELECT DISTINCT p.MNr FROM `$rp` p LEFT JOIN `$rn` n ON n.MNr = p.MNr WHERE n.MNr IS NULL LIMIT 5")->fetchAll(PDO::FETCH_COLUMN);
+        $b = $pdo->query("SELECT MNr FROM `$rn` LIMIT 5")->fetchAll(PDO::FETCH_COLUMN);
+        for ($i = 0; $i < max(count($a), count($b)); $i++) {
+            echo '<tr><td>[' . h($a[$i] ?? '') . ']</td><td>' . (isset($a[$i]) ? strlen($a[$i]) : '') . '</td><td>[' . h($b[$i] ?? '') . ']</td><td>' . (isset($b[$i]) ? strlen($b[$i]) : '') . '</td></tr>';
+        }
+        echo '</table>';
+    }
+}

@@ -1059,6 +1059,13 @@ html.dark-mode .footer a { color: #8ECAF6; }
     color: var(--text-color);
 }
 
+.zeige-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+
 .such-zaehler {
     font-size: 13px;
     color: var(--gray-600);
