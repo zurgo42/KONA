@@ -28,6 +28,11 @@ if (isset($_POST['pb_auto'])) {
     header('Content-Type: application/json; charset=utf-8');
     if (!PB_AUTOSAVE || !pb_eingabe_offen()) { echo json_encode(['ok' => false, 'fehler' => 'Eingabe nicht möglich']); exit; }
     try {
+        if (isset($_POST['gesamt'])) {   // Gesamtkommentar zur Umfrage
+            pb_gesamt_speichern($pdo, (int)$current_user['member_id'], $_POST['gesamt']);
+            echo json_encode(['ok' => true, 'status' => 'gespeichert']);
+            exit;
+        }
         $r = pb_einzel_speichern($pdo, (int)$current_user['member_id'], (string)($_POST['item'] ?? ''), $_POST['aufwand'] ?? '', $_POST['nutzen'] ?? '', $_POST['kommentar'] ?? '');
         echo json_encode(['ok' => $r !== 'unbekannt', 'status' => $r]);
     } catch (Throwable $e) {
@@ -44,6 +49,7 @@ if (isset($_POST['pb_speichern'])) {
         exit;
     }
     try {
+        if (isset($_POST['gesamt_kommentar'])) pb_gesamt_speichern($pdo, (int)$current_user['member_id'], $_POST['gesamt_kommentar']);
         [$ae, $lo] = pb_vorschlaege_aendern($pdo, $_POST, $current_user);
         $v = pb_vorschlaege_speichern($pdo, $_POST, (int)$current_user['member_id']);
         [$n, $d] = pb_bewertungen_speichern($pdo, (int)$current_user['member_id'], $_POST);

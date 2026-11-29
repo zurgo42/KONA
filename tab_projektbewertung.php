@@ -191,6 +191,13 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
     </table>
     </div>
     <?php $pb_sortjs('pb-einzeldaten', null); ?>
+    <?php $pb_gk = pb_gesamtkommentare($pdo); ?>
+    <h3 style="margin:24px 0 8px 0;">💬 Kommentare zur gesamten Umfrage (<?php echo count($pb_gk); ?>)</h3>
+    <?php if (!$pb_gk): ?><p style="color:#666;">Keine Gesamtkommentare vorhanden.</p><?php else: ?>
+        <?php foreach ($pb_gk as $g): ?>
+            <div style="background:#fff;border:1px solid #ddd;border-radius:6px;padding:8px 10px;margin-bottom:8px;"><strong><?php echo $pb_h($g['bewerter']); ?>:</strong> <?php echo nl2br($pb_h($g['kommentar'])); ?></div>
+        <?php endforeach; ?>
+    <?php endif; ?>
 <?php elseif ($pb_ergebnis): ?>
     <?php $pb_erg = pb_auswertung($pdo); ?>
     <p style="color:#555;">Ergebnis der Runde <?php echo (int)PB_RUNDE; ?>: Mittelwerte der Einschätzungen (Skala 1 bis 7), sortiert nach <strong>Nutzen minus Aufwand</strong> (höchster Wert zuerst).</p>
@@ -283,6 +290,12 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
             </tbody>
         </table>
         </div>
+        <div style="margin:16px 0 4px 0;padding:12px;background:#f4f6ff;border:1px solid #ddd;border-radius:6px;">
+            <label for="pb-gesamt" style="display:block;font-weight:600;margin-bottom:4px;">💬 Kommentar zur gesamten Umfrage</label>
+            <div style="color:#555;font-size:13px;margin-bottom:6px;">Allgemeine Anmerkungen, die zu keinem einzelnen Projekt passen (optional).</div>
+            <textarea id="pb-gesamt" name="gesamt_kommentar" rows="4" style="width:100%;box-sizing:border-box;padding:6px;border:1px solid #ccc;border-radius:4px;font-size:16px;"><?php echo $pb_h(pb_gesamt_laden($pdo, (int)$current_user['member_id'])); ?></textarea>
+            <?php if (PB_AUTOSAVE): ?><div id="pb-gesamt-status" style="font-size:12px;min-height:16px;margin-top:2px;color:#2e7d32;"></div><?php endif; ?>
+        </div>
         <?php if (PB_FARBEN): ?>
         <script>
         function pbFarbe(el) { el.className = el.value ? 'pb-' + el.getAttribute('data-f') + el.value : ''; }
@@ -319,6 +332,15 @@ $pb_sortbar = function (string $id, array $titel, ?int $sel) use ($pb_h) {
                 })
                 .catch(function () { if (st) { st.style.color = '#c62828'; st.textContent = '⚠ nicht gespeichert – bitte „Bewertung speichern“ drücken'; } });
         }
+        var gesamt = document.getElementById('pb-gesamt'), gst = document.getElementById('pb-gesamt-status');
+        if (gesamt && gst) gesamt.addEventListener('change', function () {
+            var fd = new FormData(); fd.append('pb_auto', '1'); fd.append('gesamt', gesamt.value);
+            gst.style.color = '#666'; gst.textContent = 'speichert …';
+            fetch('?tab=projekte', { method: 'POST', body: fd, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (j) { if (j && j.ok) { gst.style.color = '#2e7d32'; gst.textContent = '✓ gespeichert'; } else { gst.style.color = '#c62828'; gst.textContent = '⚠ nicht gespeichert – bitte „Bewertung speichern“ drücken'; } })
+                .catch(function () { gst.style.color = '#c62828'; gst.textContent = '⚠ nicht gespeichert – bitte „Bewertung speichern“ drücken'; });
+        });
         zeilen.forEach(function (tr) {
             tr.querySelectorAll('select').forEach(function (el) { el.addEventListener('change', function () { senden(tr); }); });
             var ta = tr.querySelector('textarea[name^="kommentar["]');

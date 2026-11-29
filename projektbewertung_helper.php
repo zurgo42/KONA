@@ -55,6 +55,13 @@ function pb_tabellen_sicherstellen(PDO $pdo): void {
         nr        INT NOT NULL,
         PRIMARY KEY (runde, member_id)
     )$ext");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS svprojekt_gesamt (
+        runde      INT         NOT NULL,
+        member_id  INT         NOT NULL,
+        kommentar  TEXT        NULL,
+        updated_at VARCHAR(19) NULL,
+        PRIMARY KEY (runde, member_id)
+    )$ext");
     // Verfasser bei ergänzten Vorschlägen (nachträglich hinzugefügte Spalte)
     try { $pdo->query("SELECT erstellt_von FROM svprojekt_items LIMIT 1"); }
     catch (Throwable $e) { $pdo->exec("ALTER TABLE svprojekt_items ADD COLUMN erstellt_von INT NULL"); }
@@ -206,6 +213,36 @@ function pb_einzel_speichern(PDO $pdo, int $member_id, string $item_id, $aufwand
     $rep = $pdo->prepare("REPLACE INTO svprojekt_ratings (runde, item_id, member_id, aufwand, nutzen, kommentar, updated_at) VALUES (?,?,?,?,?,?,?)");
     $rep->execute([PB_RUNDE, $item_id, $member_id, $a, $n, $k === '' ? null : $k, date('Y-m-d H:i:s')]);
     return 'gespeichert';
+}
+
+/** Gesamtkommentar zur Umfrage (ein Kommentar je Person und Runde); leer = wird entfernt */
+function pb_gesamt_speichern(PDO $pdo, int $member_id, $text): void {
+    $t = trim((string)$text);
+    if (mb_strlen($t) > 8000) $t = mb_substr($t, 0, 8000);
+    if ($t === '') {
+        $pdo->prepare("DELETE FROM svprojekt_gesamt WHERE runde = ? AND member_id = ?")->execute([PB_RUNDE, $member_id]);
+        return;
+    }
+    $pdo->prepare("REPLACE INTO svprojekt_gesamt (runde, member_id, kommentar, updated_at) VALUES (?,?,?,?)")
+        ->execute([PB_RUNDE, $member_id, $t, date('Y-m-d H:i:s')]);
+}
+
+function pb_gesamt_laden(PDO $pdo, int $member_id): string {
+    $st = $pdo->prepare("SELECT kommentar FROM svprojekt_gesamt WHERE runde = ? AND member_id = ?");
+    $st->execute([PB_RUNDE, $member_id]);
+    return (string)$st->fetchColumn();
+}
+
+/** Alle Gesamtkommentare der Runde, mit Bewerter-Kürzel (ohne Namen), nach Kürzel sortiert */
+function pb_gesamtkommentare(PDO $pdo): array {
+    $st = $pdo->prepare("SELECT member_id, kommentar FROM svprojekt_gesamt WHERE runde = ?");
+    $st->execute([PB_RUNDE]);
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    $pseudo = pb_pseudonyme($pdo, array_column($rows, 'member_id'));
+    $out = [];
+    foreach ($rows as $r) $out[] = ['bewerter' => $pseudo[(int)$r['member_id']], 'kommentar' => $r['kommentar']];
+    usort($out, function ($a, $b) { return strcmp($a['bewerter'], $b['bewerter']); });
+    return $out;
 }
 
 /** '1'..'7' -> int, sonst null */
