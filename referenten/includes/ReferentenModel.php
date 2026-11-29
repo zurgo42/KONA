@@ -76,7 +76,7 @@ class ReferentenModel {
         $stmt = $this->db->prepare("
             SELECT * FROM " . refTabelle('Refpool') . "
             WHERE MNr = ?
-            ORDER BY datum DESC, aktiv DESC, ID ASC
+            ORDER BY aktiv DESC, Thema ASC, ID ASC
         ");
         $stmt->execute([$mNr]);
         return $stmt->fetchAll();

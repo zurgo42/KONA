@@ -7,9 +7,6 @@
         <div class="info-text">
             <p>Mit dem Formular kannst du dich als Referent eintragen und später jederzeit deine Angebote verändern, erweitern oder auch deaktivieren.</p>
 
-            <p><strong>Hinweis:</strong> Kommerzielle Angebote, Versuche zur Akquisition von Neukunden und dergleichen gehören bitte nicht in diese Liste.</p>
-
-            <p>Für M2M-Vorträge sind übrigens keine Honorare vorgesehen. Wenn du eine längere Anreise hast, kannst du mit dem Einladenden sprechen, ob es für einen Zuschuss zu den Reisekosten ein Budget gibt.</p>
         </div>
 
         <?php if (!$hatDaten): ?>
@@ -33,8 +30,13 @@
                     <button type="submit" class="btn btn-primary">In die Liste eintragen</button>
                 </div>
             </form>
+            <div class="info-text info-text-unten">
+            <p><strong>Hinweis:</strong> Kommerzielle Angebote, Versuche zur Akquisition von Neukunden und dergleichen gehören bitte nicht in diese Liste.</p>
+
+            <p>Für M2M-Vorträge sind übrigens keine Honorare vorgesehen. Wenn du eine längere Anreise hast, kannst du mit dem Einladenden sprechen, ob es für einen Zuschuss zu den Reisekosten ein Budget gibt.</p>
+            </div>
         <?php else: ?>
-            <h2>Deine Angebote</h2>
+            <h2>Meine Angebote</h2>
 
             <?php foreach ($meineVortraege as $vortrag):
                 $vid = (int)$vortrag['ID']; ?>
@@ -68,8 +70,14 @@
                 </form>
             </details>
 
+            <div class="info-text info-text-unten">
+            <p><strong>Hinweis:</strong> Kommerzielle Angebote, Versuche zur Akquisition von Neukunden und dergleichen gehören bitte nicht in diese Liste.</p>
+
+            <p>Für M2M-Vorträge sind übrigens keine Honorare vorgesehen. Wenn du eine längere Anreise hast, kannst du mit dem Einladenden sprechen, ob es für einen Zuschuss zu den Reisekosten ein Budget gibt.</p>
+            </div>
+
             <details class="akkordeon" <?= $offenerBereich === 'daten' ? 'open' : '' ?>>
-                <summary><span class="akk-titel">Deine Daten</span></summary>
+                <summary><span class="akk-titel">Meine Daten</span></summary>
                 <form action="referenten.php" method="post" class="referenten-form akk-body">
                     <input type="hidden" name="csrf_token" value="<?= Security::escape($csrfToken) ?>">
                     <input type="hidden" name="steuer" value="16">

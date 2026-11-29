@@ -1330,6 +1330,14 @@ html.dark-mode .btn-danger { background-color: #b71c1c; }
 html.dark-mode .table-controls .suche { background: #2d2d2d; color: #e0e0e0; border-color: #555; }
 
 /* Hell unterlegter Kasten oben (Meine Angebote / Referentenliste) */
+.list-container .list-description {
+    font-size: 14px;
+}
+
+.info-text-unten {
+    margin: 14px 0;
+}
+
 .intro-box {
     background: var(--primary-lighter);
     border-radius: 8px;
