@@ -1,0 +1,27 @@
+<?php
+/**
+ * Konfiguration der MinD-Referentenliste (eigenständige Anwendung)
+ *
+ * Diese Datei nach "config.php" kopieren und die Werte anpassen.
+ * config.php enthält Zugangsdaten und wird nicht in Git eingecheckt (.gitignore).
+ */
+
+// --- Datenbank -------------------------------------------------------------
+define('REF_DB_HOST', 'localhost');
+define('REF_DB_PORT', '');                 // leer = Standardport
+define('REF_DB_NAME', 'datenbankname');
+define('REF_DB_USER', 'benutzer');
+define('REF_DB_PASS', 'passwort');
+
+// Präfix der Tabellen: 'sv' ergibt svRefname, svRefpool, svPLZ ('' = Refname, Refpool, PLZ)
+define('REF_TABLE_PREFIX', 'sv');
+
+// --- Anmeldung ---------------------------------------------------------------
+// 'remote_user': Die Mitgliedsnummer liefert der Webserver (Apache-Anmeldung, $_SERVER['REMOTE_USER']).
+// 'test':        feste Mitgliedsnummer REF_TEST_MNR - NUR zum lokalen Ausprobieren, nie im Echtbetrieb!
+define('REF_AUTH_MODE', 'remote_user');
+define('REF_TEST_MNR', '');
+
+// --- Einrichtungsseite (setup.php) ------------------------------------------
+// Passwort für setup.php (Verbindungstest, Tabellen anlegen). Leer = setup.php ist gesperrt.
+define('REF_SETUP_PASSWORD', '');

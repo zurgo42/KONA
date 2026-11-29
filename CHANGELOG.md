@@ -8,6 +8,12 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/).
 
 ### Added (Neu)
 
+#### Referentenliste als eigenständige Anwendung wieder im Repository (2026-11-29)
+
+- Das Verzeichnis `referenten/` (MinD-Referentenliste, Mensa-spezifisch, gehört nicht zu KONA) wurde aus der Git-Geschichte (Stand vor dem Entfernen am 30.11.2025) wiederhergestellt und als **Standalone-Anwendung** eingerichtet: eigene `config.php` (Vorlage `config.php.example`, nicht in Git), `includes/bootstrap.php`, Einrichtungsseite `setup.php` (Verbindungstest, Tabellen anlegen), Tabellenpräfix und Anmeldeart über die Konfiguration; keine Abhängigkeit von einer config.php außerhalb des Ordners.
+- Behobene Fehler, die den Start verhinderten: Konfigurationsdatei `../../config.php` existierte nicht; SQL der Referentenliste verwendete Tabellenalias `Refpool`/`Refname` ohne Alias (SQL-Fehler); das Formular sandte `steuer=0` statt 11 (Speichern passierte nie); neue Angebote wurden mit `aktiv=0` gespeichert (kamen nie in die Liste); `.htaccess` mit `php_flag` und Apache-2.2-Syntax (HTTP 500 bei PHP-FPM/Apache 2.4) vereinfacht; ohne Mitgliedsnummer jetzt klare Meldung statt Datenbankfehler.
+- Getestet mit MariaDB 10.11 und PHP 8.3: Einrichtung, neues Angebot, Bearbeiten, Liste, Detailansicht.
+
 #### Projektbewertung nach Aufwand und Nutzen (2026-11-22, temporäres Feature)
 
 - Neu: Tab „📊 Projekte bewerten“ (`tab_projektbewertung.php`, `process_projektbewertung.php`, `projektbewertung_helper.php`). Pro Projekt (ID, Gruppe, Stichwort, Beschreibung) bewertet jede freigeschaltete Person Aufwand und Nutzen auf einer Skala 1 bis 7 und kann kommentieren; leere Felder werden nicht gewertet, Eingaben sind bis zum Stichtag (4.12.) änderbar. Danach zeigt der Tab statt der Eingabemaske eine Ergebnistabelle (Mittelwerte, Nutzen − Aufwand, absteigend sortiert).
