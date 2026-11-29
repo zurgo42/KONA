@@ -9,7 +9,9 @@ $pb_zugriff = pb_zugriff($current_user);
 if (!$pb_zugriff['sehen']) {
     echo '<div style="max-width:600px;margin:40px auto;padding:30px;background:#fff3cd;border-left:4px solid #ffc107;border-radius:8px;">'
        . '<h3 style="color:#856404;margin:0 0 12px 0;">🔒 Zugriff nicht möglich</h3>'
-       . '<p style="color:#856404;margin:0;">Diese Seite ist derzeit nicht freigeschaltet.</p></div>';
+       . '<p style="color:#856404;margin:0;">Diese Seite ist für dich derzeit nicht freigeschaltet.</p>'
+       . '<p style="color:#a08040;margin:8px 0 0 0;font-size:12px;">Hinweis für die Fehlersuche: dein Zugriffslevel (aktiv) = ' . (int)($current_user['aktiv'] ?? 0)
+       . ', benötigt wird mehr als ' . (int)PB_MIN_AKTIV . '; Freigabe für alle: ' . (PB_FREIGABE_ALLE ? 'ja' : 'nein') . '.</p></div>';
     return;
 }
 
