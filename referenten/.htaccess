@@ -3,6 +3,9 @@
 # Falls die Anmeldung (AuthType/AuthLDAP... bzw. Session) bei den anderen Projekten in dieser Datei
 # steht und nicht in der Server-Konfiguration, dort uebernehmen und VOR diesen Block setzen.
 
+# Session on (Pflicht: ohne diese Zeile bleibt die SSO-Anmeldung in der Schleife haengen)
+Session on
+
 <RequireAny>
     Require ldap-group cn=auch ohne ANB: MinD-MIGS,ou=auch_ohne_anb,ou=login,ou=groups,dc=mensa,dc=de
     Require ldap-group cn=auch ohne ANB: MIGS-Gast,ou=auch_ohne_anb,ou=login,ou=groups,dc=mensa,dc=de

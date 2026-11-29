@@ -13,8 +13,13 @@
     <div class="container">
         <header class="header">
             <div class="header-content">
-                <h1>MinD-Referentenliste</h1>
-                <p class="header-subtitle">Vortragsthemen und Referenten</p>
+                <div>
+                    <h1>MinD-Referentenliste</h1>
+                    <p class="header-subtitle">Vortragsthemen und Referenten</p>
+                </div>
+                <?php if (!empty($mNr)): ?>
+                    <span class="user-badge">MNr <?= Security::escape($mNr) ?></span>
+                <?php endif; ?>
             </div>
         </header>
 
