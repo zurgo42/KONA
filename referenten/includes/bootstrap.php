@@ -18,6 +18,19 @@ if (!defined('REF_CONFIG_GELADEN')) {
     ] as $name => $wert) {
         if (!defined($name)) define($name, $wert);
     }
+    if (!defined('REF_MAIL_BETREFF')) define('REF_MAIL_BETREFF', 'Dein Eintrag in die MinD Referentenliste');
+    if (!defined('REF_MAIL_TEXT')) define('REF_MAIL_TEXT', <<<'TXT'
+Hallo {VORNAME},
+
+In der Referentenliste bist du als Referent gelistet mit:
+{THEMEN}
+
+Dein Eintrag ist nun schon eine Weile her, er ist deaktiviert - erscheint also nicht in der Gesamtliste. Wir wollen die Liste nun aktualisieren und bitten dich daher nachzuschauen, ob du das (oder etwas Anderes) noch/wieder anbieten und in einer bundesweiten (nur für Ms sichtbaren) Referentenliste erscheinen möchtest.
+Alle deine Angaben findest du unter {URL}
+
+Schau dort gern mal rein - vielleicht gelingt es uns gemeinsam, den MitMs wieder etwas mehr "geistige Kost" anzubieten.
+TXT
+    );
 }
 
 /** Tabellenname mit Präfix: refTabelle('Refname') => svRefname */

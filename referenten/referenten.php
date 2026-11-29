@@ -311,15 +311,10 @@ if ($steuer === 4) {
     }
     $mailReferenten = $model->getReferentenFuerMail($mailFilter);
     if ($mailBetreff === '') {
-        $mailBetreff = 'Dein Eintrag in die MinD Referentenliste';
+        $mailBetreff = REF_MAIL_BETREFF;
     }
     if ($mailText === '') {
-        $mailText = "Hallo {VORNAME},\n\nIn der Referentenliste bist du als Referent gelistet mit:\n{THEMEN}\n\n"
-            . "Dein Eintrag ist nun schon eine Weile her, er ist deaktiviert - erscheint also nicht in der Gesamtliste. "
-            . "Wir wollen die Liste nun aktualisieren und bitten dich daher nachzuschauen, ob du das (oder etwas Anderes) noch/wieder anbieten "
-            . "und in einer bundesweiten (nur für Ms sichtbaren) Referentenliste erscheinen möchtest.\n"
-            . "Alle deine Angaben findest du unter {URL}\n\n"
-            . "Schau dort gern mal rein - vielleicht gelingt es uns gemeinsam, den MitMs wieder etwas mehr \"geistige Kost\" anzubieten.";
+        $mailText = REF_MAIL_TEXT;
     }
     include __DIR__ . '/templates/admin_mail.php';
 } else {
