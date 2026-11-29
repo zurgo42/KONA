@@ -250,7 +250,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 foreach ($model->getReferentenFuerMail($mailFilter) as $r) {
                     if (!in_array((string)$r['MNr'], $gewaehlt, true)) continue;
                     $liste = '';
-                    foreach ($r['themen'] as $t) { $liste .= '- ' . $t['Thema'] . "\n"; }
+                    foreach ($r['mail_themen'] as $t) { $liste .= '- ' . $t['Thema'] . "\n"; }
                     if ($liste === '') { $liste = "- (derzeit kein Angebot eingetragen)\n"; }
                     $text = strtr($mailText, [
                         '{THEMEN}' => rtrim($liste),

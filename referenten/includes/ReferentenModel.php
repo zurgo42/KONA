@@ -186,8 +186,12 @@ class ReferentenModel {
 
     /**
      * Referenten für die Rundmail.
-     * $filter: Teilmenge von 'aktiv' (mind. ein aktives Angebot), 'deaktiviert' (Angebote, aber keines aktiv),
-     * 'ohne' (kein Angebot)
+     * $filter: Teilmenge von
+     *  'aktiv'       = mindestens ein aktives Angebot (aktiv = 1)
+     *  'deaktiviert' = mindestens ein deaktiviertes Angebot (aktiv = 0)
+     *  'ohne'        = kein Angebot
+     * Ein Referent erscheint einmal, auch wenn er mehrere Kriterien erfüllt.
+     * 'themen' = alle Angebote (Anzeige), 'mail_themen' = die zum Filter passenden Angebote (für den Mailtext).
      */
     public function getReferentenFuerMail(array $filter) {
         $personen = $this->db->query("
@@ -196,7 +200,7 @@ class ReferentenModel {
         ")->fetchAll();
 
         $themen = [];
-        $rows = $this->db->query("SELECT MNr, Thema, aktiv FROM " . refTabelle('Refpool') . " ORDER BY aktiv DESC, ID ASC")->fetchAll();
+        $rows = $this->db->query("SELECT MNr, Thema, aktiv FROM " . refTabelle('Refpool') . " ORDER BY aktiv DESC, Thema ASC, ID ASC")->fetchAll();
         foreach ($rows as $r) {
             $themen[$r['MNr']][] = $r;
         }
@@ -204,13 +208,16 @@ class ReferentenModel {
         $ergebnis = [];
         foreach ($personen as $p) {
             $liste = $themen[$p['MNr']] ?? [];
-            $nAktiv = 0;
-            foreach ($liste as $t) { if ($t['aktiv']) $nAktiv++; }
-            $art = !$liste ? 'ohne' : ($nAktiv > 0 ? 'aktiv' : 'deaktiviert');
-            if (!in_array($art, $filter, true)) continue;
-            $p['art'] = $art;
+            $mailThemen = [];
+            foreach ($liste as $t) {
+                if (($t['aktiv'] && in_array('aktiv', $filter, true)) || (!$t['aktiv'] && in_array('deaktiviert', $filter, true))) {
+                    $mailThemen[] = $t;
+                }
+            }
+            $ohne = !$liste && in_array('ohne', $filter, true);
+            if (!$mailThemen && !$ohne) continue;
             $p['themen'] = $liste;
-            $p['n_aktiv'] = $nAktiv;
+            $p['mail_themen'] = $mailThemen;
             $ergebnis[] = $p;
         }
         return $ergebnis;
