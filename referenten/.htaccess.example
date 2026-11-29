@@ -1,0 +1,15 @@
+# MinD-Referentenliste - SSO-Anmeldung per Apache
+#
+# Diese Datei in ".htaccess" umbenennen und den Auth-Block aus der .htaccess
+# der anderen Projekte (VTool/MTool/Sitzungsverwaltung) auf dem Server
+# UNVERAENDERT uebernehmen. Nur diese Zeilen sind noetig:
+# referenten.php liest den Benutzer aus REMOTE_USER (= Mitgliedsnummer).
+#
+# Bewusst nichts anderes enthalten (Options, Header, php_flag usw.): Auf
+# aktive.mensa.de fuehrten solche Anweisungen zu HTTP 500.
+
+# --- Auth-Block hier aus dem bestehenden Projekt einfuegen, z.B.: ---
+# AuthType Basic
+# AuthName "..."
+# AuthBasicProvider ...
+# Require valid-user
