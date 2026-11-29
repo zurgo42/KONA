@@ -5,14 +5,19 @@
                 <p>
                     <a href="http://aktive.mensa.de/index.php">Im Überblick: Online Angebote im Verein</a>
                 </p>
-                <p class="footer-info">
-                    Kurz-URL: <a href="http://j.mp/MinDRef">http://j.mp/MinDRef</a>
-                </p>
                 <p class="footer-note">
                     Diese Liste ist vereinsintern - nur Mensa-Mitglieder können sie abrufen.
                 </p>
             </div>
         </footer>
+    </div>
+
+    <!-- Modal für Vortragsdetails -->
+    <div id="detailModal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close">&times;</span>
+            <div id="modalBody"></div>
+        </div>
     </div>
 
     <script src="js/referenten.js"></script>

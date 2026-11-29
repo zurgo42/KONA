@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex,nofollow">
     <meta name="description" content="MinD-Referentenliste - Vortragsthemen und Referenten">
     <title><?= Security::escape($pageTitle ?? 'MinD-Referentenliste') ?></title>
-    <link rel="shortcut icon" href="/MinD.ico" type="image/x-icon">
+    <link rel="icon" href="<?= Security::escape(REF_LOGO) ?>">
     <script>
         // Dark Mode früh setzen (verhindert Aufblitzen)
         (function () {
@@ -23,9 +23,14 @@
     <div class="container">
         <header class="header">
             <div class="header-content">
-                <div>
-                    <h1>MinD-Referentenliste</h1>
-                    <p class="header-subtitle">Vortragsthemen und Referenten</p>
+                <div class="header-title">
+                    <?php if (REF_LOGO !== ''): ?>
+                        <img src="<?= Security::escape(REF_LOGO) ?>" alt="" class="header-logo">
+                    <?php endif; ?>
+                    <div>
+                        <h1>MinD-Referentenliste</h1>
+                        <p class="header-subtitle">Vortragsthemen und Referenten</p>
+                    </div>
                 </div>
                 <div class="header-tools">
                     <?php if (!empty($mNr)): ?>
@@ -35,6 +40,17 @@
                 </div>
             </div>
         </header>
+
+        <?php
+        $navAktiv = $navAktiv ?? '';
+        ?>
+        <nav class="ref-nav">
+            <a href="referenten.php" class="<?= $navAktiv === 'eingabe' ? 'active' : '' ?>">Meine Angebote</a>
+            <a href="referenten.php?steuer=4" class="<?= $navAktiv === 'liste' ? 'active' : '' ?>">Referentenliste</a>
+            <?php if (!empty($istAdmin)): ?>
+                <a href="referenten.php?steuer=30" class="<?= $navAktiv === 'mail' ? 'active' : '' ?>">Rundmail (Admin)</a>
+            <?php endif; ?>
+        </nav>
 
         <main class="main-content">
             <?php if (!empty($errors)): ?>

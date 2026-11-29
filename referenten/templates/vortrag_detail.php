@@ -82,5 +82,8 @@ es geht um dein Angebot: ' . $vortrag['Was'] . ' - ' . $vortrag['Thema'] . '
             class="btn btn-primary">
             E-Mail senden
         </a>
+        <?php if (!empty($istAdmin)): ?>
+            <a href="referenten.php?steuer=20&amp;ID=<?= (int)$vortrag['ID'] ?>" class="btn btn-secondary">Bearbeiten (Admin)</a>
+        <?php endif; ?>
     </div>
 </div>

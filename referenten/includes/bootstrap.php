@@ -13,6 +13,8 @@ if (!defined('REF_CONFIG_GELADEN')) {
     foreach ([
         'REF_DB_HOST' => 'localhost', 'REF_DB_PORT' => '', 'REF_DB_NAME' => '', 'REF_DB_USER' => '', 'REF_DB_PASS' => '',
         'REF_TABLE_PREFIX' => 'sv', 'REF_AUTH_MODE' => 'remote_user', 'REF_TEST_MNR' => '', 'REF_SETUP_PASSWORD' => '',
+        'REF_ADMINS' => '', 'REF_MAIL_FROM' => '', 'REF_MAIL_FROM_NAME' => 'MinD-Referentenliste',
+        'REF_URL' => 'https://aktive.mensa.de/referenten', 'REF_LOGO' => 'img/logo.svg',
     ] as $name => $wert) {
         if (!defined($name)) define($name, $wert);
     }
@@ -21,4 +23,15 @@ if (!defined('REF_CONFIG_GELADEN')) {
 /** Tabellenname mit Präfix: refTabelle('Refname') => svRefname */
 function refTabelle(string $name): string {
     return preg_replace('/[^A-Za-z0-9_]/', '', REF_TABLE_PREFIX . $name);
+}
+
+/** Ist die Mitgliedsnummer als Administrator der Referentenliste eingetragen (REF_ADMINS in config.php, kommagetrennt)? */
+function refIstAdmin($mNr): bool {
+    $norm = function ($v) { $v = ltrim(trim((string)$v), '0'); return $v; };
+    $mNr = $norm($mNr);
+    if ($mNr === '') return false;
+    foreach (preg_split('/[\s,;]+/', (string)REF_ADMINS, -1, PREG_SPLIT_NO_EMPTY) as $a) {
+        if ($norm($a) === $mNr) return true;
+    }
+    return false;
 }

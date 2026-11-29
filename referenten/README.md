@@ -339,3 +339,22 @@ Dieses Projekt ist Teil der MinD-Infrastruktur.
 - **Original-Entwicklung**: Dr. Hermann Meier (2013)
 - **Modernisierung**: 2025
 - **Framework**: Vanilla PHP, CSS, JavaScript (kein Framework erforderlich)
+
+
+## Administration und Rundmail
+
+In `config.php` eintragen:
+
+- `REF_ADMINS`: Mitgliedsnummern der Administratoren (kommagetrennt, z. B. `'0495018, 0493993'`).
+- `REF_MAIL_FROM` (Absenderadresse, Pflicht für den Versand), `REF_MAIL_FROM_NAME`, `REF_URL` (Link in der Mail).
+- `REF_LOGO`: Logo in der Titelleiste (Standard `img/logo.svg`, Datei einfach ersetzen).
+
+Administratoren sehen in der Liste je Angebot die Schaltflächen *Bearbeiten*, *Deaktivieren/Aktivieren*, *Löschen*
+(optional auch deaktivierte Angebote anzeigen) sowie im Menü *Rundmail (Admin)*: Auswahl der Referenten mit aktiven,
+deaktivierten oder ohne Vorträge(n), Empfänger per Häkchen wählen, Betreff/Text anpassen
+(Platzhalter `{VORNAME}`, `{NAME}`, `{THEMEN}`, `{URL}`). Versand per PHP `mail()`.
+
+## Anmeldung per Apache (SSO)
+
+Die Anmeldung erfolgt über den Webserver (`REMOTE_USER` = Mitgliedsnummer). Dafür braucht der Ordner eine `.htaccess` mit
+`Session on` und der Zugriffsregel (`<RequireAny>`/`Require ldap-group …`), wie bei den anderen Projekten.

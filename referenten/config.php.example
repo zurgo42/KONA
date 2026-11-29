@@ -25,3 +25,18 @@ define('REF_TEST_MNR', '');
 // --- Einrichtungsseite (setup.php) ------------------------------------------
 // Passwort für setup.php (Verbindungstest, Tabellen anlegen). Leer = setup.php ist gesperrt.
 define('REF_SETUP_PASSWORD', '');
+
+// --- Administratoren -----------------------------------------------------------
+// Mitgliedsnummern (kommagetrennt), die Angebote aller bearbeiten, deaktivieren, löschen
+// und Rundmails an Referenten senden dürfen. Beispiel: '0495018, 0493993'
+define('REF_ADMINS', '');
+
+// --- Rundmail an Referenten ---------------------------------------------------
+// Absenderadresse (Pflicht für den Versand), Absendername und Adresse der Referentenliste (Link in der Mail)
+define('REF_MAIL_FROM', '');
+define('REF_MAIL_FROM_NAME', 'MinD-Referentenliste');
+define('REF_URL', 'https://aktive.mensa.de/referenten');
+
+// --- Aussehen ------------------------------------------------------------------
+// Logo in der Titelleiste (relativ zum Ordner referenten oder volle URL)
+define('REF_LOGO', 'img/logo.svg');

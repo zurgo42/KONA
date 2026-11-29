@@ -1,120 +1,110 @@
-<?php include __DIR__ . '/header.php'; ?>
+<?php $navAktiv = 'liste'; include __DIR__ . '/header.php'; ?>
+<?php
+$zeigeEntf = !empty($entfernungen);
+$csrf = Security::escape($csrfToken);
+?>
 
 <div class="list-container">
     <div class="list-header">
         <h2>MinD-Referentenliste</h2>
         <p class="list-description">
-            Hier findest du <strong><?= $anzaktive ?></strong> Vortragsthemen von Mitgliedern,
-            die für Vorträge/Referate/Workshops etc. zur Verfügung stehen.
+            <strong><?= count($vortraege) ?></strong> Vortragsthemen von Mitgliedern, die für Vorträge/Referate/Workshops etc. zur Verfügung stehen.
+            <span class="hint-pc">Klick auf eine Spaltenüberschrift sortiert auf-/abwärts, "Details" zeigt das ganze Angebot.</span>
         </p>
-        <p class="list-hint">
-            Klicke auf eine Spaltenüberschrift zum Sortieren.
-            Details zum Angebot erscheinen beim Klick auf "Details".
-        </p>
-        <?php if ($meinePLZ): ?>
-            <p class="plz-info">
-                Entfernungen werden ab deiner PLZ <strong><?= Security::escape($meinePLZ) ?></strong> berechnet.
-            </p>
-        <?php else: ?>
+        <?php if (!$meinePLZ): ?>
             <p class="plz-warning">
-                Trage deine PLZ im <a href="referenten.php">Eingabeformular</a> ein,
+                Trage deine PLZ unter <a href="referenten.php">Meine Angebote</a> ("Deine Daten") ein,
                 um Entfernungen angezeigt zu bekommen.
             </p>
         <?php endif; ?>
     </div>
 
     <div class="table-controls">
-        <form action="referenten.php" method="post" class="sort-form">
-            <input type="hidden" name="csrf_token" value="<?= Security::escape($csrfToken) ?>">
-            <input type="hidden" name="steuer" value="4">
-            <label for="sort-select">Sortieren nach:</label>
-            <select id="sort-select" name="weiter" onchange="this.form.submit()">
-                <option value="Kategorie" <?= $sortBy === 'Kategorie' ? 'selected' : '' ?>>Kategorie</option>
-                <option value="Name" <?= $sortBy === 'Name' ? 'selected' : '' ?>>Name</option>
-                <option value="PLZ" <?= $sortBy === 'PLZ' ? 'selected' : '' ?>>PLZ</option>
-                <option value="Thema" <?= $sortBy === 'Thema' ? 'selected' : '' ?>>Thema</option>
-                <option value="Wo" <?= $sortBy === 'Wo' ? 'selected' : '' ?>>Region</option>
-                <option value="Was" <?= $sortBy === 'Was' ? 'selected' : '' ?>>Art</option>
+        <input type="search" id="listeSuche" class="suche" placeholder="Stichwortsuche (Thema, Inhalt, Name, Kategorie ...)" autocomplete="off">
+        <span class="such-zaehler" id="suchZaehler"></span>
+        <label class="sort-mobil">Sortieren:
+            <select id="sortMobil">
+                <option value="0">Kategorie</option>
+                <option value="1">Referent/in</option>
+                <option value="2">PLZ</option>
+                <option value="3">Thema</option>
+                <option value="4">Region</option>
+                <?php if ($zeigeEntf): ?><option value="6">Entfernung</option><?php endif; ?>
             </select>
-        </form>
+            <button type="button" id="sortMobilRichtung" class="btn btn-small btn-secondary" title="Auf-/absteigend">▲</button>
+        </label>
+        <?php if ($istAdmin): ?>
+            <a class="btn btn-small btn-secondary" href="referenten.php?steuer=4<?= $alleAnzeigen ? '' : '&amp;alle=1' ?>">
+                <?= $alleAnzeigen ? 'Nur aktive anzeigen' : 'Auch deaktivierte anzeigen' ?>
+            </a>
+        <?php endif; ?>
     </div>
 
-    <div class="table-responsive">
-        <table class="referenten-table">
-            <thead>
-                <tr>
-                    <th>Kategorie</th>
-                    <th>Referent/in</th>
-                    <th>PLZ</th>
-                    <th>Thema</th>
-                    <th>Region</th>
-                    <th>Art</th>
-                    <?php if ($meinePLZ): ?>
-                        <th>Entfernung</th>
+    <table class="referenten-table" id="refTabelle">
+        <thead>
+            <tr>
+                <th data-sort="text">Kategorie</th>
+                <th data-sort="text">Referent/in</th>
+                <th data-sort="num">PLZ</th>
+                <th data-sort="text">Thema</th>
+                <th data-sort="text">Region</th>
+                <th data-sort="text">Art</th>
+                <?php if ($zeigeEntf): ?><th data-sort="num" class="num">Entf.</th><?php endif; ?>
+                <th class="nosort"></th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($vortraege as $vortrag):
+                $vid = (int)$vortrag['ID'];
+                $refName = trim($vortrag['Titel'] . ' ' . $vortrag['Vorname'] . ' ' . $vortrag['Name']);
+                $ent = $entfernungen[$vid] ?? null;
+                $distanceClass = $ent === null ? '' : ($ent < 100 ? 'distance-near' : ($ent < 300 ? 'distance-medium' : 'distance-far'));
+                $suchtext = mb_strtolower(implode(' ', [$vortrag['Kategorie'], $refName, $vortrag['PLZ'], $vortrag['Ort'], $vortrag['Thema'], $vortrag['Inhalt'], $vortrag['Wo'], $vortrag['Was']]), 'UTF-8');
+                ?>
+                <tr class="<?= $vortrag['aktiv'] ? '' : 'inaktiv' ?>" data-suche="<?= Security::escape($suchtext) ?>">
+                    <td class="c-kat" data-label="Kategorie"><?= Security::escape($vortrag['Kategorie']) ?></td>
+                    <td class="c-ref" data-label="Referent/in"><?= Security::escape($refName) ?></td>
+                    <td class="c-plz" data-label="PLZ"><?= Security::escape($vortrag['PLZ']) ?></td>
+                    <td class="c-thema thema-cell" data-label="Thema">
+                        <strong><?= Security::escape($vortrag['Thema']) ?></strong>
+                        <?php if (!$vortrag['aktiv']): ?><span class="badge badge-inactive">deaktiviert</span><?php endif; ?>
+                    </td>
+                    <td class="c-region" data-label="Region"><?= Security::escape($vortrag['Wo']) ?></td>
+                    <td class="c-art" data-label="Art"><?= Security::escape($vortrag['Was']) ?></td>
+                    <?php if ($zeigeEntf): ?>
+                        <td class="c-entf num <?= $distanceClass ?>" data-label="Entf." data-wert="<?= $ent === null ? '' : (int)$ent ?>">
+                            <?= $ent === null ? '–' : (int)$ent . ' km' ?>
+                        </td>
                     <?php endif; ?>
-                    <th>Aktionen</th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($vortraege as $vortrag): ?>
-                    <tr>
-                        <td data-label="Kategorie"><?= Security::escape($vortrag['Kategorie']) ?></td>
-                        <td data-label="Referent/in">
-                            <?= Security::escape($vortrag['Titel']) ?>
-                            <?= Security::escape($vortrag['Vorname']) ?>
-                            <?= Security::escape($vortrag['Name']) ?>
-                        </td>
-                        <td data-label="PLZ"><?= Security::escape($vortrag['PLZ']) ?></td>
-                        <td data-label="Thema" class="thema-cell">
-                            <strong><?= Security::escape($vortrag['Thema']) ?></strong>
-                        </td>
-                        <td data-label="Region"><?= Security::escape($vortrag['Wo']) ?></td>
-                        <td data-label="Art"><?= Security::escape($vortrag['Was']) ?></td>
-                        <?php if ($meinePLZ): ?>
-                            <?php
-                            $entfernung = $model->calculateDistance($meinePLZ, $vortrag['PLZ']);
-                            $distanceClass = $entfernung < 100 ? 'distance-near' : ($entfernung < 300 ? 'distance-medium' : 'distance-far');
-                            ?>
-                            <td data-label="Entfernung" class="<?= $distanceClass ?>">
-                                <?= $entfernung ?> km
-                            </td>
+                    <td class="c-act action-cell">
+                        <button type="button" class="btn btn-small btn-info details-btn"
+                            data-id="<?= $vid ?>" data-mnr="<?= Security::escape($vortrag['PersMNr']) ?>">Details</button>
+                        <?php if ($istAdmin): ?>
+                            <span class="admin-aktionen">
+                                <a class="btn btn-small btn-secondary" href="referenten.php?steuer=20&amp;ID=<?= $vid ?>">Bearbeiten</a>
+                                <form method="post" action="referenten.php" class="inline-form">
+                                    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                                    <input type="hidden" name="steuer" value="23">
+                                    <input type="hidden" name="ID" value="<?= $vid ?>">
+                                    <input type="hidden" name="alle" value="<?= $alleAnzeigen ? '1' : '' ?>">
+                                    <button type="submit" class="btn btn-small btn-secondary"><?= $vortrag['aktiv'] ? 'Deaktivieren' : 'Aktivieren' ?></button>
+                                </form>
+                                <form method="post" action="referenten.php" class="inline-form"
+                                    onsubmit="return confirm('Angebot wirklich endgültig löschen?');">
+                                    <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
+                                    <input type="hidden" name="steuer" value="24">
+                                    <input type="hidden" name="ID" value="<?= $vid ?>">
+                                    <input type="hidden" name="alle" value="<?= $alleAnzeigen ? '1' : '' ?>">
+                                    <button type="submit" class="btn btn-small btn-danger">Löschen</button>
+                                </form>
+                            </span>
                         <?php endif; ?>
-                        <td data-label="Aktionen" class="action-cell">
-                            <button class="btn btn-small btn-info details-btn"
-                                data-id="<?= $vortrag['ID'] ?>"
-                                data-mnr="<?= Security::escape($vortrag['PersMNr']) ?>">
-                                Details
-                            </button>
-                            <a href="mailto:<?= Security::escape($vortrag['eMail']) ?>?subject=<?= urlencode('Anfrage aus der MinD-Vortragsliste') ?>&body=<?= urlencode('Hallo ' . $vortrag['Vorname'] . ',
-
-es geht um dein Angebot: ' . $vortrag['Was'] . ' - ' . $vortrag['Thema'] . '
-
-') ?>"
-                                class="btn btn-small btn-primary">
-                                E-Mail
-                            </a>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-
-    <div class="list-footer">
-        <form action="referenten.php" method="post">
-            <input type="hidden" name="csrf_token" value="<?= Security::escape($csrfToken) ?>">
-            <input type="hidden" name="steuer" value="0">
-            <button type="submit" class="btn btn-secondary">Zum Eingabe-Formular</button>
-        </form>
-    </div>
-</div>
-
-<!-- Modal für Vortragsdetails -->
-<div id="detailModal" class="modal">
-    <div class="modal-content">
-        <span class="modal-close">&times;</span>
-        <div id="modalBody"></div>
-    </div>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </tbody>
+    </table>
+    <p class="keine-treffer" id="keineTreffer" hidden>Keine Treffer.</p>
 </div>
 
 <?php include __DIR__ . '/footer.php'; ?>

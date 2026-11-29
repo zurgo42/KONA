@@ -173,13 +173,13 @@
             }
 
             // PLZ-Validierung
-            if (field.id === 'PLZ' && value && !/^\d{5}$/.test(value)) {
+            if (field.name === 'PLZ' && value && !/^\d{5}$/.test(value)) {
                 isValid = false;
                 message = 'PLZ muss 5-stellig sein.';
             }
 
             // Geburtsjahr-Validierung
-            if (field.id === 'Gebj' && value && !/^\d{4}$/.test(value)) {
+            if (field.name === 'Gebj' && value && !/^\d{4}$/.test(value)) {
                 isValid = false;
                 message = 'Bitte ein 4-stelliges Jahr eingeben.';
             }
@@ -276,52 +276,121 @@
     }
 
     /**
-     * Tabellen-Sortierung (erweitert)
+     * Tabelle: Sortierung per Klick auf die Überschrift (auf-/abwärts), Stichwortsuche
      */
     class TableSort {
         constructor() {
+            this.table = document.getElementById('refTabelle');
+            if (!this.table) return;
+            this.tbody = this.table.querySelector('tbody');
+            this.col = -1;
+            this.dir = 1;
             this.init();
         }
 
         init() {
-            const table = document.querySelector('.referenten-table');
-            if (!table) return;
-
-            const headers = table.querySelectorAll('th');
-            headers.forEach((header, index) => {
-                if (header.textContent.trim() === 'Aktionen') return;
-
-                header.style.cursor = 'pointer';
-                header.title = 'Klicken zum Sortieren';
-
-                header.addEventListener('click', () => {
-                    this.sortTable(table, index);
-                });
+            const headers = this.table.querySelectorAll('thead th');
+            headers.forEach((th, index) => {
+                if (th.classList.contains('nosort')) return;
+                th.classList.add('sortierbar');
+                th.title = 'Klicken zum Sortieren (auf-/absteigend)';
+                th.addEventListener('click', () => this.sortBy(index, this.col === index ? -this.dir : 1));
             });
+
+            // Mobile Sortierung (Überschriftenzeile ist dort ausgeblendet)
+            const sel = document.getElementById('sortMobil');
+            const dirBtn = document.getElementById('sortMobilRichtung');
+            if (sel) sel.addEventListener('change', () => this.sortBy(parseInt(sel.value, 10), this.dir));
+            if (dirBtn) dirBtn.addEventListener('click', () => {
+                const c = this.col >= 0 ? this.col : parseInt(sel.value, 10);
+                this.sortBy(c, -this.dir);
+            });
+
+            // Suche
+            const suche = document.getElementById('listeSuche');
+            if (suche) {
+                suche.addEventListener('input', () => this.filter(suche.value));
+                this.filter('');
+            }
         }
 
-        sortTable(table, columnIndex) {
-            const tbody = table.querySelector('tbody');
-            const rows = Array.from(tbody.querySelectorAll('tr'));
+        wert(row, index) {
+            const cell = row.children[index];
+            if (!cell) return '';
+            if (cell.dataset.wert !== undefined) {
+                return cell.dataset.wert === '' ? null : parseFloat(cell.dataset.wert);
+            }
+            return cell.textContent.trim();
+        }
 
-            const sortedRows = rows.sort((a, b) => {
-                const aText = a.children[columnIndex]?.textContent.trim() || '';
-                const bText = b.children[columnIndex]?.textContent.trim() || '';
+        sortBy(index, dir) {
+            this.col = index;
+            this.dir = dir;
+            const rows = Array.from(this.tbody.querySelectorAll('tr'));
+            const numerisch = this.table.querySelectorAll('thead th')[index]?.dataset.sort === 'num';
 
-                // Versuche numerisch zu sortieren
-                const aNum = parseFloat(aText.replace(/[^\d.-]/g, ''));
-                const bNum = parseFloat(bText.replace(/[^\d.-]/g, ''));
-
-                if (!isNaN(aNum) && !isNaN(bNum)) {
-                    return aNum - bNum;
+            rows.sort((a, b) => {
+                let x = this.wert(a, index);
+                let y = this.wert(b, index);
+                if (numerisch) {
+                    // Leere Werte (z. B. unbekannte Entfernung) stets ans Ende
+                    if (x === null || x === '' || (typeof x === 'string' && isNaN(parseFloat(x)))) return 1;
+                    if (y === null || y === '' || (typeof y === 'string' && isNaN(parseFloat(y)))) return -1;
+                    return (parseFloat(x) - parseFloat(y)) * dir;
                 }
-
-                // Alphabetisch sortieren
-                return aText.localeCompare(bText, 'de');
+                return String(x).localeCompare(String(y), 'de') * dir;
             });
+            rows.forEach(row => this.tbody.appendChild(row));
 
-            // Zeilen neu einfügen
-            sortedRows.forEach(row => tbody.appendChild(row));
+            this.table.querySelectorAll('thead th').forEach((th, i) => {
+                th.classList.remove('sort-auf', 'sort-ab');
+                if (i === index) th.classList.add(dir === 1 ? 'sort-auf' : 'sort-ab');
+            });
+            const dirBtn = document.getElementById('sortMobilRichtung');
+            if (dirBtn) dirBtn.textContent = dir === 1 ? '▲' : '▼';
+            const sel = document.getElementById('sortMobil');
+            if (sel && sel.querySelector('option[value="' + index + '"]')) sel.value = String(index);
+        }
+
+        filter(text) {
+            const worte = text.toLowerCase().split(/\s+/).filter(Boolean);
+            let sichtbar = 0;
+            const rows = this.tbody.querySelectorAll('tr');
+            rows.forEach(row => {
+                const hay = row.dataset.suche || row.textContent.toLowerCase();
+                const treffer = worte.every(w => hay.includes(w));
+                row.hidden = !treffer;
+                if (treffer) sichtbar++;
+            });
+            const z = document.getElementById('suchZaehler');
+            if (z) z.textContent = worte.length ? sichtbar + ' von ' + rows.length : '';
+            const k = document.getElementById('keineTreffer');
+            if (k) k.hidden = sichtbar !== 0;
+        }
+    }
+
+    /**
+     * Rundmail: Auswahl, Zähler, Sicherheitsabfrage
+     */
+    class MailAuswahl {
+        constructor() {
+            this.form = document.getElementById('mailForm');
+            if (!this.form) return;
+            const alle = document.getElementById('alleWaehlen');
+            const boxen = () => Array.from(this.form.querySelectorAll('.empf:not(:disabled)'));
+            const zaehle = () => {
+                const n = boxen().filter(b => b.checked).length;
+                const z = document.getElementById('mailGewaehlt');
+                if (z) z.textContent = n + ' ausgewählt';
+            };
+            if (alle) alle.addEventListener('change', () => { boxen().forEach(b => b.checked = alle.checked); zaehle(); });
+            this.form.addEventListener('change', zaehle);
+            zaehle();
+            this.form.addEventListener('submit', (e) => {
+                const n = boxen().filter(b => b.checked).length;
+                if (n === 0) { e.preventDefault(); alert('Bitte mindestens einen Empfänger auswählen.'); return; }
+                if (!confirm('Mail an ' + n + ' Referent(en) wirklich senden?')) e.preventDefault();
+            });
         }
     }
 
@@ -425,6 +494,7 @@
         const characterCounter = new CharacterCounter();
         const smoothScroll = new SmoothScroll();
         const tableSort = new TableSort();
+        const mailAuswahl = new MailAuswahl();
         // Auto-Save optional aktivieren
         // const formAutoSave = new FormAutoSave();
 

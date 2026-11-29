@@ -83,14 +83,10 @@ class ReferentenModel {
     }
 
     /**
-     * Lädt alle aktiven Vorträge mit Referenten-Informationen
+     * Lädt Vorträge mit Referenten-Informationen (Sortierung und Suche erfolgen im Browser).
+     * $auchInaktive: auch deaktivierte Angebote (nur für Administratoren)
      */
-    public function getAllActiveVortraege($sortBy = 'PLZ') {
-        $allowedSorts = ['Kategorie', 'Name', 'Vorname', 'PLZ', 'Thema', 'Wo', 'Was'];
-        if (!in_array($sortBy, $allowedSorts)) {
-            $sortBy = 'PLZ';
-        }
-
+    public function getAllActiveVortraege($auchInaktive = false) {
         $stmt = $this->db->prepare("
             SELECT
                 Refpool.Kategorie AS Kategorie,
@@ -99,18 +95,20 @@ class ReferentenModel {
                 Refname.Titel AS Titel,
                 Refname.PLZ AS PLZ,
                 Refpool.Thema AS Thema,
+                Refpool.Inhalt AS Inhalt,
                 Refpool.Wo AS Wo,
                 Refpool.Entf AS Entf,
                 Refpool.Was AS Was,
                 Refpool.ID AS ID,
+                Refpool.aktiv AS aktiv,
                 Refpool.MNr AS PoolMNR,
                 Refname.MNr AS PersMNr,
                 Refname.eMail AS eMail,
                 Refname.Ort AS Ort
             FROM " . refTabelle('Refname') . " AS Refname
             INNER JOIN " . refTabelle('Refpool') . " AS Refpool ON Refpool.MNr = Refname.MNr
-            WHERE Refpool.aktiv = 1
-            ORDER BY $sortBy, Name, Thema ASC
+            " . ($auchInaktive ? "" : "WHERE Refpool.aktiv = 1") . "
+            ORDER BY Refpool.Kategorie, Refname.Name, Refpool.Thema ASC
         ");
         $stmt->execute();
         return $stmt->fetchAll();
@@ -155,6 +153,67 @@ class ReferentenModel {
         ]);
     }
 
+    /** Administrator: Angebot ohne Prüfung der Mitgliedsnummer ändern */
+    public function updateVortragAdmin($id, $data) {
+        $stmt = $this->db->prepare("
+            UPDATE " . refTabelle('Refpool') . " SET
+                Was = ?, Wo = ?, Entf = ?, Thema = ?, Inhalt = ?,
+                Kategorie = ?, Equipment = ?, Dauer = ?, Kompetenz = ?,
+                Bemerkung = ?, aktiv = ?, IP = ?, datum = NOW()
+            WHERE ID = ?
+        ");
+        return $stmt->execute([
+            $data['Was'], $data['Wo'], $data['Entf'], $data['Thema'],
+            $data['Inhalt'], $data['Kategorie'], $data['Equipment'],
+            $data['Dauer'], $data['Kompetenz'], $data['Bemerkung'],
+            $data['aktiv'], $data['IP'], $id
+        ]);
+    }
+
+    /** Administrator: Angebot (de)aktivieren */
+    public function setAktiv($id, $aktiv) {
+        $stmt = $this->db->prepare("UPDATE " . refTabelle('Refpool') . " SET aktiv = ? WHERE ID = ?");
+        return $stmt->execute([$aktiv ? 1 : 0, $id]);
+    }
+
+    /** Administrator: Angebot endgültig löschen */
+    public function deleteVortrag($id) {
+        $stmt = $this->db->prepare("DELETE FROM " . refTabelle('Refpool') . " WHERE ID = ?");
+        return $stmt->execute([$id]);
+    }
+
+    /**
+     * Referenten für die Rundmail.
+     * $filter: Teilmenge von 'aktiv' (mind. ein aktives Angebot), 'deaktiviert' (Angebote, aber keines aktiv),
+     * 'ohne' (kein Angebot)
+     */
+    public function getReferentenFuerMail(array $filter) {
+        $personen = $this->db->query("
+            SELECT MNr, Vorname, Name, Titel, PLZ, Ort, eMail, datum
+            FROM " . refTabelle('Refname') . " ORDER BY Name, Vorname
+        ")->fetchAll();
+
+        $themen = [];
+        $rows = $this->db->query("SELECT MNr, Thema, aktiv FROM " . refTabelle('Refpool') . " ORDER BY aktiv DESC, ID ASC")->fetchAll();
+        foreach ($rows as $r) {
+            $themen[$r['MNr']][] = $r;
+        }
+
+        $ergebnis = [];
+        foreach ($personen as $p) {
+            $liste = $themen[$p['MNr']] ?? [];
+            $nAktiv = 0;
+            foreach ($liste as $t) { if ($t['aktiv']) $nAktiv++; }
+            $art = !$liste ? 'ohne' : ($nAktiv > 0 ? 'aktiv' : 'deaktiviert');
+            if (!in_array($art, $filter, true)) continue;
+            $p['art'] = $art;
+            $p['themen'] = $liste;
+            $p['n_aktiv'] = $nAktiv;
+            $ergebnis[] = $p;
+        }
+        return $ergebnis;
+    }
+
     /**
      * Zählt aktive Vorträge
      */
@@ -163,24 +222,33 @@ class ReferentenModel {
         return $stmt->fetchColumn();
     }
 
+    private $koordCache = [];
+
     /**
      * Berechnet Koordinaten einer PLZ
      */
     public function getKoordinaten($plz) {
-        $stmt = $this->db->prepare("SELECT lon, lat, Ort FROM " . refTabelle('PLZ') . " WHERE plz LIKE ?");
-        $stmt->execute([$plz . '%']);
-        return $stmt->fetch();
+        if (!array_key_exists($plz, $this->koordCache)) {
+            try {
+                $stmt = $this->db->prepare("SELECT lon, lat, Ort FROM " . refTabelle('PLZ') . " WHERE plz LIKE ?");
+                $stmt->execute([$plz . '%']);
+                $this->koordCache[$plz] = $stmt->fetch();
+            } catch (Throwable $e) {
+                $this->koordCache[$plz] = false;
+            }
+        }
+        return $this->koordCache[$plz];
     }
 
     /**
-     * Berechnet Entfernung zwischen zwei PLZ
+     * Berechnet Entfernung zwischen zwei PLZ (null, wenn nicht ermittelbar)
      */
     public function calculateDistance($plz1, $plz2) {
-        $coords1 = $this->getKoordinatenRecursive($plz1);
-        $coords2 = $this->getKoordinatenRecursive($plz2);
+        $coords1 = $this->getKoordinatenRecursive((string)$plz1);
+        $coords2 = $this->getKoordinatenRecursive((string)$plz2);
 
         if (!$coords1 || !$coords2) {
-            return 0;
+            return null;
         }
 
         $lat1 = deg2rad($coords1['lat']);
@@ -188,8 +256,9 @@ class ReferentenModel {
         $lat2 = deg2rad($coords2['lat']);
         $lon2 = deg2rad($coords2['lon']);
 
-        $distance = acos(sin($lat2) * sin($lat1) + cos($lat2) * cos($lat1) * cos($lon2 - $lon1)) * 6380;
-        return round($distance, 0);
+        $x = sin($lat2) * sin($lat1) + cos($lat2) * cos($lat1) * cos($lon2 - $lon1);
+        $distance = acos(max(-1, min(1, $x))) * 6380;
+        return (int)round($distance, 0);
     }
 
     /**
