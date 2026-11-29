@@ -432,3 +432,14 @@
     });
 
 })();
+
+
+// Dark-Mode-Umschalter
+document.addEventListener('DOMContentLoaded', function () {
+    var btn = document.getElementById('themeToggle');
+    if (!btn) { return; }
+    btn.addEventListener('click', function () {
+        var an = document.documentElement.classList.toggle('dark-mode');
+        try { localStorage.setItem('refDarkMode', an ? '1' : '0'); } catch (e) {}
+    });
+});
