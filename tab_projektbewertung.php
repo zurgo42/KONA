@@ -3,6 +3,9 @@
  * tab_projektbewertung.php - Projektbewertung nach Aufwand und Nutzen (temporäres Feature)
  */
 require_once __DIR__ . '/projektbewertung_helper.php';
+// Fehlen neuere Einstellungen in einer älteren projektbewertung_helper.php, gelten diese Standardwerte
+if (!defined('PB_FARBEN'))    define('PB_FARBEN', true);
+if (!defined('PB_AUTOSAVE'))  define('PB_AUTOSAVE', true);
 pb_tabellen_sicherstellen($pdo);
 $pb_zugriff = pb_zugriff($current_user);
 

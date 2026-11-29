@@ -3,6 +3,9 @@
  * process_projektbewertung.php - Verarbeitung (Speichern, Import, CSV-Export) - wird VOR der HTML-Ausgabe geladen
  */
 require_once __DIR__ . '/projektbewertung_helper.php';
+// Fehlen neuere Einstellungen in einer älteren projektbewertung_helper.php, gelten diese Standardwerte
+if (!defined('PB_FARBEN'))    define('PB_FARBEN', true);
+if (!defined('PB_AUTOSAVE'))  define('PB_AUTOSAVE', true);
 pb_tabellen_sicherstellen($pdo);
 $pb_zugriff = pb_zugriff($current_user);
 $pb_redirect = 'index.php?tab=projekte';
