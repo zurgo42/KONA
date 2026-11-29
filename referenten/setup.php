@@ -46,6 +46,17 @@ $ddl = [
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 ];
 
+$spalten = [
+    $t['Refname'] => ['Vorname' => 'VARCHAR(50) NULL', 'Name' => 'VARCHAR(50) NULL', 'Titel' => 'VARCHAR(20) NULL', 'PLZ' => 'VARCHAR(5) NULL',
+        'Ort' => 'VARCHAR(50) NULL', 'Gebj' => 'VARCHAR(4) NULL', 'Beruf' => 'VARCHAR(100) NULL', 'Telefon' => 'VARCHAR(30) NULL',
+        'eMail' => 'VARCHAR(100) NULL', 'datum' => 'DATETIME NULL'],
+    $t['Refpool'] => ['MNr' => 'VARCHAR(10) NULL', 'Was' => 'VARCHAR(50) NULL', 'Wo' => 'VARCHAR(100) NULL', 'Entf' => 'INT NULL DEFAULT 0',
+        'Thema' => 'VARCHAR(100) NULL', 'Inhalt' => 'TEXT NULL', 'Kategorie' => 'VARCHAR(50) NULL', 'Equipment' => 'VARCHAR(100) NULL',
+        'Dauer' => 'VARCHAR(10) NULL', 'Kompetenz' => 'TEXT NULL', 'Bemerkung' => 'TEXT NULL', 'aktiv' => 'TINYINT(1) NULL DEFAULT 1',
+        'IP' => 'VARCHAR(45) NULL', 'datum' => 'DATETIME NULL'],
+    $t['PLZ'] => ['Ort' => 'VARCHAR(100) NULL', 'lon' => 'DECIMAL(10,7) NULL', 'lat' => 'DECIMAL(10,7) NULL'],
+];
+
 echo '<h3>1. Konfiguration</h3><ul>';
 echo '<li>Datenbank: ' . h(REF_DB_NAME) . ' auf ' . h(REF_DB_HOST) . ' (Benutzer ' . h(REF_DB_USER) . ')</li>';
 echo '<li>Tabellenpräfix: „' . h(REF_TABLE_PREFIX) . '“ → ' . h(implode(', ', array_keys($ddl))) . '</li>';
@@ -79,3 +90,30 @@ echo '</table>';
 if ($fehlt) echo '<form method="post" style="margin-top:12px"><button name="anlegen" value="1" style="padding:8px 16px">Fehlende Tabellen anlegen</button></form>';
 else echo '<p style="color:green;margin-top:12px">✅ Alles vorhanden. Die Referentenliste ist startklar: <a href="referenten.php">zur Anwendung</a>. Bitte danach <code>REF_SETUP_PASSWORD</code> in config.php leeren.</p>';
 echo '<p style="color:#666;font-size:13px">Hinweis: Die Tabelle ' . h($t['PLZ']) . ' (Postleitzahlen mit Koordinaten) ist für die Entfernungsanzeige nötig und muss separat befüllt werden (siehe schema.sql).</p>';
+
+// 4. Spaltenprüfung vorhandener Tabellen (z. B. bei bereits bestehenden Tabellen ohne Präfix)
+$fehlendeSpalten = [];
+foreach ($spalten as $tabelle => $felder) {
+    if (!$pdo->query("SHOW TABLES LIKE " . $pdo->quote($tabelle))->fetchColumn()) continue;
+    $vorhanden = array_map('strtolower', $pdo->query("SHOW COLUMNS FROM `$tabelle`")->fetchAll(PDO::FETCH_COLUMN));
+    foreach ($felder as $feld => $def) {
+        if (!in_array(strtolower($feld), $vorhanden, true)) $fehlendeSpalten[$tabelle][$feld] = $def;
+    }
+}
+if (isset($_POST['spalten'])) {
+    foreach ($fehlendeSpalten as $tabelle => $felder) {
+        foreach ($felder as $feld => $def) {
+            try { $pdo->exec("ALTER TABLE `$tabelle` ADD COLUMN `$feld` $def"); echo '<p style="color:green">✅ ' . h($tabelle . '.' . $feld) . ' ergänzt.</p>'; unset($fehlendeSpalten[$tabelle][$feld]); }
+            catch (Throwable $e) { echo '<p style="color:#c00">❌ ' . h($tabelle . '.' . $feld) . ': ' . h($e->getMessage()) . '</p>'; }
+        }
+    }
+}
+echo '<h3>4. Spalten</h3>';
+$offen = array_filter($fehlendeSpalten);
+if (!$offen) {
+    echo '<p style="color:green">✅ Alle benötigten Spalten sind vorhanden.</p>';
+} else {
+    echo '<p style="color:#c00">Es fehlen Spalten:</p><ul>';
+    foreach ($offen as $tabelle => $felder) echo '<li>' . h($tabelle) . ': ' . h(implode(', ', array_keys($felder))) . '</li>';
+    echo '</ul><form method="post"><button name="spalten" value="1" style="padding:8px 16px">Fehlende Spalten ergänzen</button></form>';
+}

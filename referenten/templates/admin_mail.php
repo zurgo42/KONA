@@ -52,6 +52,9 @@
         </div>
 
         <h3>Nachricht</h3>
+        <p class="hinweis-box"><strong>Hinweis:</strong> Betreff und Text sind der <strong>Standardtext aus der Datei <code>config.php</code></strong>
+            (<code>REF_MAIL_BETREFF</code> und <code>REF_MAIL_TEXT</code>) und können dort dauerhaft angepasst werden.
+            Änderungen hier im Formular gelten nur für diesen einen Versand.</p>
         <div class="form-group full-width">
             <label for="betreff">Betreff</label>
             <input type="text" id="betreff" name="betreff" value="<?= Security::escape($mailBetreff) ?>" required>

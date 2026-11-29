@@ -353,6 +353,7 @@ Administratoren sehen in der Liste je Angebot die Schaltflächen *Bearbeiten*, *
 (optional auch deaktivierte Angebote anzeigen) sowie im Menü *Rundmail (Admin)*: Auswahl der Referenten mit aktiven,
 deaktivierten oder ohne Vorträge(n), Empfänger per Häkchen wählen, Betreff/Text anpassen
 (Platzhalter `{VORNAME}`, `{NAME}`, `{THEMEN}`, `{URL}`). Versand per PHP `mail()`.
+Der **Standardtext** (`REF_MAIL_BETREFF`, `REF_MAIL_TEXT`) steht in `config.php` und wird dort angepasst.
 
 ## Anmeldung per Apache (SSO)
 

@@ -1154,8 +1154,23 @@ html.dark-mode .footer a { color: #8ECAF6; }
 }
 
 .inaktiv-text {
-    color: var(--gray-500);
-    text-decoration: line-through;
+    color: #d32f2f;
+}
+
+html.dark-mode .inaktiv-text {
+    color: #ff7b7b;
+}
+
+.hinweis-box {
+    background: var(--primary-lighter);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    font-size: 13px;
+}
+
+html.dark-mode .hinweis-box {
+    color: #e0e0e0;
 }
 
 /* Rundmail */
