@@ -59,7 +59,7 @@ $csrf = Security::escape($csrfToken);
                 $refName = trim($vortrag['Titel'] . ' ' . $vortrag['Vorname'] . ' ' . $vortrag['Name']);
                 $ent = $entfernungen[$vid] ?? null;
                 $distanceClass = $ent === null ? '' : ($ent < 100 ? 'distance-near' : ($ent < 300 ? 'distance-medium' : 'distance-far'));
-                $suchtext = mb_strtolower(implode(' ', [$vortrag['Kategorie'], $refName, $vortrag['PLZ'], $vortrag['Ort'], $vortrag['Thema'], $vortrag['Inhalt'], $vortrag['Wo'], $vortrag['Was']]), 'UTF-8');
+                $suchtext = (function_exists('mb_strtolower') ? 'mb_strtolower' : 'strtolower')(implode(' ', [$vortrag['Kategorie'], $refName, $vortrag['PLZ'], $vortrag['Ort'], $vortrag['Thema'], $vortrag['Inhalt'], $vortrag['Wo'], $vortrag['Was']]));
                 ?>
                 <tr class="<?= $vortrag['aktiv'] ? '' : 'inaktiv' ?>" data-suche="<?= Security::escape($suchtext) ?>">
                     <td class="c-kat" data-label="Kategorie"><?= Security::escape($vortrag['Kategorie']) ?></td>
