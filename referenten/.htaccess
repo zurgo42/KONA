@@ -1,0 +1,13 @@
+# MinD-Referentenliste - Zugriff nur fuer angemeldete Mitglieder (SSO wie bei den anderen Projekten)
+# Bewusst nur die Zugriffsregel, keine Options/Header/php_flag-Zeilen (loesten auf dem Zielserver HTTP 500 aus).
+# Falls die Anmeldung (AuthType/AuthLDAP... bzw. Session) bei den anderen Projekten in dieser Datei
+# steht und nicht in der Server-Konfiguration, dort uebernehmen und VOR diesen Block setzen.
+
+<RequireAny>
+    Require ldap-group cn=auch ohne ANB: MinD-MIGS,ou=auch_ohne_anb,ou=login,ou=groups,dc=mensa,dc=de
+    Require ldap-group cn=auch ohne ANB: MIGS-Gast,ou=auch_ohne_anb,ou=login,ou=groups,dc=mensa,dc=de
+    Require ldap-group cn=auch ohne ANB: Z_Aktive_mit_NDA,ou=auch_ohne_anb,ou=login,ou=groups,dc=mensa,dc=de
+    # Die Rechteverwaltung ist im Skript differenziert
+    # für cron-Job, vgl. IT-1335:
+    Require ldap-dn uid=MinD-LIT-Delivery,ou=applications,dc=mensa,dc=de
+</RequireAny>
