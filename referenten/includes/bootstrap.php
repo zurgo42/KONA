@@ -15,6 +15,7 @@ if (!defined('REF_CONFIG_GELADEN')) {
         'REF_TABLE_PREFIX' => 'sv', 'REF_AUTH_MODE' => 'remote_user', 'REF_TEST_MNR' => '', 'REF_SETUP_PASSWORD' => '',
         'REF_ADMINS' => '', 'REF_MAIL_FROM' => '', 'REF_MAIL_FROM_NAME' => 'MinD-Referentenliste',
         'REF_URL' => 'https://aktive.mensa.de/referenten', 'REF_LOGO' => 'img/logo.svg',
+        'REF_FOOTER_COPYRIGHT' => '', 'REF_FOOTER_IMPRESSUM_URL' => '', 'REF_FOOTER_DATENSCHUTZ_URL' => '',
     ] as $name => $wert) {
         if (!defined($name)) define($name, $wert);
     }

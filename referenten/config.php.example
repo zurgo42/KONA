@@ -54,6 +54,13 @@ Schau dort gern mal rein - vielleicht gelingt es uns gemeinsam, den MitMs wieder
 TXT
 );
 
+// Fußzeile (wie in KONA: Copyright-/Kontaktzeile mit Links zu Impressum und Datenschutz).
+// Am einfachsten die drei Werte FOOTER_COPYRIGHT, FOOTER_IMPRESSUM_URL, FOOTER_DATENSCHUTZ_URL aus der config.php von KONA übernehmen.
+// Die Copyright-Zeile darf HTML enthalten (z. B. &copy;). Leer lassen = Teil entfällt, ganz leer = keine Fußzeile.
+define('REF_FOOTER_COPYRIGHT', '&copy; Name, Straße, Ort, Telefon, E-Mail');
+define('REF_FOOTER_IMPRESSUM_URL', 'https://example.org/impressum');
+define('REF_FOOTER_DATENSCHUTZ_URL', 'https://example.org/datenschutz');
+
 // --- Aussehen ------------------------------------------------------------------
 // Logo in der Titelleiste (relativ zum Ordner referenten oder volle URL)
 define('REF_LOGO', 'img/logo.svg');

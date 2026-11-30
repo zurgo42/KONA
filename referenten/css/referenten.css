@@ -1396,6 +1396,36 @@ html.dark-mode .table-controls .suche { background: #2d2d2d; color: #e0e0e0; bor
 html.dark-mode .intro-box { color: #e0e0e0; }
 html.dark-mode .intro-box h2 { color: #8ECAF6; }
 
+/* Fußzeile wie in KONA */
+.page-footer {
+    background: linear-gradient(135deg, #005596 0%, #004477 100%);
+    color: white;
+    padding: 12px 20px;
+    text-align: center;
+    font-size: 12px;
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 -2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+}
+
+.page-footer a {
+    color: white;
+    text-decoration: none;
+    margin: 0 6px;
+}
+
+.page-footer a:hover {
+    text-decoration: underline;
+}
+
+.main-content:has(+ .page-footer) {
+    border-radius: 0;
+}
+
+html.dark-mode .page-footer {
+    background: linear-gradient(135deg, #003a66 0%, #002a4d 100%);
+}
+
 /* Print Styles */
 @media print {
     .header,

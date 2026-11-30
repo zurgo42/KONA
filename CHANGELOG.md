@@ -22,6 +22,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/).
 - Referentenliste: Admin-Filter "Aktive / Deaktivierte / Alle" (Deaktivierte = nur aktiv=0); Angebote ohne passenden Eintrag in Refname bleiben in der Liste sichtbar (LEFT/RIGHT JOIN); `setup.php` mit Datenprüfung (Verteilung aktiv, Angebote ohne Referent) (2026-11-29).
 - Referentenliste, Rundmail: "deaktivierte Vorträge" = Referenten mit mindestens einem Angebot mit aktiv=0 (vorher nur Referenten, bei denen alle Angebote deaktiviert waren); "aktive" entsprechend; der Mailtext {THEMEN} listet die zum Filter passenden Angebote (2026-11-30).
 - Referentenliste, Rundmail: Referenten ohne Vorträge können in der Auswahl gelöscht werden (nur Personen ohne Angebot, mit Rückfrage; Personen mit Angeboten werden nie gelöscht) (2026-11-30).
+- Referentenliste: Fußzeile wie in KONA (Copyright-Zeile, Impressum, Datenschutz) über `REF_FOOTER_COPYRIGHT`, `REF_FOOTER_IMPRESSUM_URL`, `REF_FOOTER_DATENSCHUTZ_URL` in `config.php`; bisherige Fußzeilentexte entfernt (2026-11-30).
 - Getestet mit MariaDB 10.11 und PHP 8.3: Einrichtung, neues Angebot, Bearbeiten, Liste, Detailansicht.
 
 #### Projektbewertung nach Aufwand und Nutzen (2026-11-22, temporäres Feature)
