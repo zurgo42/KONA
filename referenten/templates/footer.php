@@ -1,14 +1,8 @@
         </main>
 
-        <?php if (REF_FOOTER_COPYRIGHT !== '' || REF_FOOTER_IMPRESSUM_URL !== '' || REF_FOOTER_DATENSCHUTZ_URL !== ''): ?>
+        <?php if (REF_FOOTER_HTML !== ''): ?>
         <footer class="page-footer">
-            <?= REF_FOOTER_COPYRIGHT ?>
-            <?php if (REF_FOOTER_IMPRESSUM_URL !== ''): ?>
-                <?= REF_FOOTER_COPYRIGHT !== '' ? '|' : '' ?> <a href="<?= Security::escape(REF_FOOTER_IMPRESSUM_URL) ?>" target="_blank" rel="noopener">Impressum</a>
-            <?php endif; ?>
-            <?php if (REF_FOOTER_DATENSCHUTZ_URL !== ''): ?>
-                | <a href="<?= Security::escape(REF_FOOTER_DATENSCHUTZ_URL) ?>" target="_blank" rel="noopener">Datenschutz</a>
-            <?php endif; ?>
+            <?= REF_FOOTER_HTML ?>
         </footer>
         <?php endif; ?>
     </div>
