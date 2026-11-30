@@ -359,3 +359,10 @@ Der **Standardtext** (`REF_MAIL_BETREFF`, `REF_MAIL_TEXT`) steht in `config.php`
 
 Die Anmeldung erfolgt über den Webserver (`REMOTE_USER` = Mitgliedsnummer). Dafür braucht der Ordner eine `.htaccess` mit
 `Session on` und der Zugriffsregel (`<RequireAny>`/`Require ldap-group …`), wie bei den anderen Projekten.
+
+## Mitgliederabgleich (LDAP)
+
+Menü *Mitgliederabgleich (Admin)*: Vergleicht alle Referenten mit dem Mitglieder-LDAP (Mitgliedsnummer = `uid`, Gruppe wie in KONA)
+und listet, wer dort nicht gefunden wird. Für die Auswahl: Angebote deaktivieren oder Person samt Angeboten löschen
+(vor der Aktion wird erneut geprüft). Einstellungen `REF_LDAP_*` in `config.php` (Werte aus der KONA-`config.php`
+übernehmen, `REF_LDAP_ENABLED` auf `true`), PHP-Erweiterung `ldap` nötig.

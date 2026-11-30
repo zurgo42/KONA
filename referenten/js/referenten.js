@@ -374,7 +374,7 @@
      */
     class MailAuswahl {
         constructor() {
-            this.form = document.getElementById('mailForm');
+            this.form = document.getElementById('mailForm') || document.getElementById('abgleichForm');
             if (!this.form) return;
             const alle = document.getElementById('alleWaehlen');
             const boxen = () => Array.from(this.form.querySelectorAll('.empf:not(:disabled)'));
@@ -389,6 +389,10 @@
             this.form.addEventListener('submit', (e) => {
                 const n = boxen().filter(b => b.checked).length;
                 if (n === 0) { e.preventDefault(); alert('Bitte mindestens einen Empfänger auswählen.'); return; }
+                if (e.submitter && e.submitter.dataset.confirm) {
+                    if (!confirm(n + ' Person(en): ' + e.submitter.dataset.confirm)) e.preventDefault();
+                    return;
+                }
                 if (e.submitter && e.submitter.value === 'loeschen') {
                     if (!confirm(n + ' Referent(en) ohne Vorträge endgültig löschen? (Personen mit Vorträgen werden nicht gelöscht.)')) e.preventDefault();
                     return;

@@ -54,6 +54,18 @@ Schau dort gern mal rein - vielleicht gelingt es uns gemeinsam, den MitMs wieder
 TXT
 );
 
+// --- Mitgliederabgleich per LDAP (Admin) -------------------------------------------
+// Prüft, ob die Referenten noch Mitglied sind (wie in KONA: Mitgliedsnummer = uid, Mitglied = Gruppe MinD-MIGS).
+// Werte am besten aus der config.php von KONA übernehmen (LDAP_HOST, LDAP_PORT, LDAP_BIND_DN, LDAP_BIND_PW).
+// Benötigt die PHP-Erweiterung ldap.
+define('REF_LDAP_ENABLED', false);
+define('REF_LDAP_HOST', 'localhost');
+define('REF_LDAP_PORT', 389);
+define('REF_LDAP_BIND_DN', 'cn=aktive,ou=applications,dc=mensa,dc=de');
+define('REF_LDAP_BIND_PW', '');
+define('REF_LDAP_BASE', 'ou=members,dc=mensa,dc=de');
+define('REF_LDAP_FILTER', '(memberof=cn=MinD-MIGS,ou=login,ou=groups,dc=mensa,dc=de)');
+
 // Fußzeile (wie in KONA, dort 'footer_html' in $SSO_DIRECT_CONFIG): ein HTML-Block mit Copyright, Impressum und Datenschutz.
 // Ohne Eintrag gilt die hier gezeigte Vorgabe. Leer ('') = keine Fußzeile.
 define('REF_FOOTER_HTML', '<p style="margin: 0;">© 2025 Mensa in Deutschland e.V. | <a href="/impressum" style="color: inherit;">Impressum</a> | <a href="/datenschutz" style="color: inherit;">Datenschutz</a></p>');

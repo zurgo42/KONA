@@ -188,6 +188,31 @@ class ReferentenModel {
         return $stmt->rowCount() > 0;
     }
 
+    /** Alle Personen mit Anzahl ihrer Angebote (Mitgliederabgleich) */
+    public function getAllePersonen() {
+        return $this->db->query("
+            SELECT n.MNr, n.Vorname, n.Name, n.Titel, n.PLZ, n.Ort, n.eMail,
+                (SELECT COUNT(*) FROM " . refTabelle('Refpool') . " p WHERE p.MNr = n.MNr) AS n_angebote,
+                (SELECT COUNT(*) FROM " . refTabelle('Refpool') . " p WHERE p.MNr = n.MNr AND p.aktiv = 1) AS n_aktiv
+            FROM " . refTabelle('Refname') . " n ORDER BY n.Name, n.Vorname
+        ")->fetchAll();
+    }
+
+    /** Administrator: alle Angebote einer Person deaktivieren. Liefert die Anzahl. */
+    public function deaktiviereAngeboteVon($mNr) {
+        $stmt = $this->db->prepare("UPDATE " . refTabelle('Refpool') . " SET aktiv = 0 WHERE MNr = ? AND aktiv = 1");
+        $stmt->execute([$mNr]);
+        return $stmt->rowCount();
+    }
+
+    /** Administrator: Person samt allen Angeboten löschen */
+    public function deletePersonMitAngeboten($mNr) {
+        $this->db->prepare("DELETE FROM " . refTabelle('Refpool') . " WHERE MNr = ?")->execute([$mNr]);
+        $stmt = $this->db->prepare("DELETE FROM " . refTabelle('Refname') . " WHERE MNr = ?");
+        $stmt->execute([$mNr]);
+        return $stmt->rowCount() > 0;
+    }
+
     /** Administrator: Angebot endgültig löschen */
     public function deleteVortrag($id) {
         $stmt = $this->db->prepare("DELETE FROM " . refTabelle('Refpool') . " WHERE ID = ?");

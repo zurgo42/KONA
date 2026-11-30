@@ -13,6 +13,7 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/Security.php';
 require_once __DIR__ . '/includes/Mailer.php';
+require_once __DIR__ . '/includes/Ldap.php';
 
 /** Einfache Fehlerseite (ohne Datenbank) */
 function refFehlerseite(int $status, string $titel, string $text): void {
@@ -197,7 +198,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Administrator-Aktionen
-        if (in_array($steuer, [21, 23, 24, 31], true) && !$istAdmin) {
+        if (in_array($steuer, [21, 23, 24, 31, 41], true) && !$istAdmin) {
             $errors[] = "Keine Berechtigung.";
             $steuer = 0;
         } elseif ($steuer === 21) {
@@ -235,6 +236,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 Security::logAccess($mNr, 'referenten_admin_delete_' . $id);
             }
             $steuer = 4;
+        } elseif ($steuer === 41) {
+            // Mitgliederabgleich: Aktion für die gewählten Personen, die laut LDAP nicht (mehr) Mitglied sind
+            $gewaehlt = array_values(array_unique(array_map('strval', (array)($_POST['empf'] ?? []))));
+            $aktion = (string)($_POST['aktion'] ?? '');
+            if (!$gewaehlt || !in_array($aktion, ['deaktivieren', 'loeschen'], true)) {
+                $errors[] = "Bitte Personen und eine Aktion wählen.";
+            } else {
+                // Sicherheitsnetz: nur wirklich nicht gefundene Personen bearbeiten (Prüfung jetzt erneut)
+                $alle = array_column($model->getAllePersonen(), 'MNr');
+                $pr = RefLdap::pruefen($alle);
+                if (isset($pr['error'])) {
+                    $errors[] = $pr['error'];
+                } else {
+                    $n = 0; $abgelehnt = 0;
+                    foreach ($gewaehlt as $m) {
+                        if (!array_key_exists($m, $pr['mitglieder']) || $pr['mitglieder'][$m] === true) { $abgelehnt++; continue; }
+                        if ($aktion === 'deaktivieren') { $model->deaktiviereAngeboteVon($m); $n++; }
+                        else { if ($model->deletePersonMitAngeboten($m)) $n++; }
+                        Security::logAccess($mNr, 'referenten_admin_abgleich_' . $aktion . '_' . $m);
+                    }
+                    $messages[] = $n . ($aktion === 'deaktivieren' ? " Person(en): Angebote deaktiviert." : " Person(en) samt Angeboten gelöscht.");
+                    if ($abgelehnt) $errors[] = $abgelehnt . " Auswahl(en) nicht bearbeitet (laut LDAP Mitglied oder nicht mehr vorhanden).";
+                }
+            }
+            $steuer = 40;
         } elseif ($steuer === 31) {
             // Rundmail senden
             $mailFilter = array_values(array_intersect((array)($_POST['f'] ?? []), ['aktiv', 'deaktiviert', 'ohne']));
@@ -325,6 +351,25 @@ if ($steuer === 4) {
         $meinePLZ = ''; $entfernungen = []; $zeige = 'aktiv';
         include __DIR__ . '/templates/liste.php';
     }
+} elseif ($istAdmin && $steuer === 40) {
+    $abgleichFehler = '';
+    $nichtMitglieder = [];
+    $personenGesamt = 0;
+    if (!REF_LDAP_ENABLED) {
+        $abgleichFehler = 'Der Mitgliederabgleich ist nicht aktiviert: REF_LDAP_ENABLED und die REF_LDAP_*-Einstellungen in config.php eintragen.';
+    } else {
+        $personen = $model->getAllePersonen();
+        $personenGesamt = count($personen);
+        $pr = RefLdap::pruefen(array_column($personen, 'MNr'));
+        if (isset($pr['error'])) {
+            $abgleichFehler = $pr['error'];
+        } else {
+            foreach ($personen as $p) {
+                if (($pr['mitglieder'][$p['MNr']] ?? false) !== true) $nichtMitglieder[] = $p;
+            }
+        }
+    }
+    include __DIR__ . '/templates/admin_abgleich.php';
 } elseif ($istAdmin && $steuer === 30) {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         $mailFilter = array_values(array_intersect((array)($_GET['f'] ?? ['deaktiviert']), ['aktiv', 'deaktiviert', 'ohne']));

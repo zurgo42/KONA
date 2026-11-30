@@ -49,6 +49,7 @@
             <a href="referenten.php?steuer=4" class="<?= $navAktiv === 'liste' ? 'active' : '' ?>">Referentenliste</a>
             <?php if (!empty($istAdmin)): ?>
                 <a href="referenten.php?steuer=30" class="<?= $navAktiv === 'mail' ? 'active' : '' ?>">Rundmail (Admin)</a>
+                <a href="referenten.php?steuer=40" class="<?= $navAktiv === 'abgleich' ? 'active' : '' ?>">Mitgliederabgleich (Admin)</a>
             <?php endif; ?>
         </nav>
 

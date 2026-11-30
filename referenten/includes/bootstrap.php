@@ -15,6 +15,10 @@ if (!defined('REF_CONFIG_GELADEN')) {
         'REF_TABLE_PREFIX' => 'sv', 'REF_AUTH_MODE' => 'remote_user', 'REF_TEST_MNR' => '', 'REF_SETUP_PASSWORD' => '',
         'REF_ADMINS' => '', 'REF_MAIL_FROM' => '', 'REF_MAIL_FROM_NAME' => 'MinD-Referentenliste',
         'REF_URL' => 'https://aktive.mensa.de/referenten', 'REF_LOGO' => 'img/logo.svg',
+        'REF_LDAP_ENABLED' => false, 'REF_LDAP_HOST' => 'localhost', 'REF_LDAP_PORT' => 389,
+        'REF_LDAP_BIND_DN' => 'cn=aktive,ou=applications,dc=mensa,dc=de', 'REF_LDAP_BIND_PW' => '',
+        'REF_LDAP_BASE' => 'ou=members,dc=mensa,dc=de',
+        'REF_LDAP_FILTER' => '(memberof=cn=MinD-MIGS,ou=login,ou=groups,dc=mensa,dc=de)',
         'REF_FOOTER_HTML' => '<p style="margin: 0;">© 2025 Mensa in Deutschland e.V. | <a href="/impressum" style="color: inherit;">Impressum</a> | <a href="/datenschutz" style="color: inherit;">Datenschutz</a></p>',
     ] as $name => $wert) {
         if (!defined($name)) define($name, $wert);
