@@ -24,6 +24,7 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/).
 - Referentenliste, Rundmail: Referenten ohne Vorträge können in der Auswahl gelöscht werden (nur Personen ohne Angebot, mit Rückfrage; Personen mit Angeboten werden nie gelöscht) (2026-11-30).
 - Referentenliste: Fußzeile wie in KONA (Copyright-Zeile, Impressum, Datenschutz) über das HTML-Feld `REF_FOOTER_HTML` in `config.php` (Vorgabe: Text aus der Mensa-Variante von KONA); bisherige Fußzeilentexte entfernt (2026-11-30).
 - Referentenliste: Mitgliederabgleich per LDAP (Admin-Menü): Referenten, die im Mitglieder-LDAP nicht (mehr) gefunden werden, auflisten; Auswahl deaktivieren oder samt Angeboten löschen; eigene `REF_LDAP_*`-Einstellungen in `config.php` (eigenständig, ohne KONA-Dateien) (2026-11-30).
+- Abstimmung: Protokolltext "Votum-Speichern" bezeichnet Votum 4 jetzt als "Rückverweis" und 6 als "Befangen" (vorher fälschlich 4 = Befangen); die Auswertung war nicht betroffen (2026-12-01).
 - Getestet mit MariaDB 10.11 und PHP 8.3: Einrichtung, neues Angebot, Bearbeiten, Liste, Detailansicht.
 
 #### Projektbewertung nach Aufwand und Nutzen (2026-11-22, temporäres Feature)

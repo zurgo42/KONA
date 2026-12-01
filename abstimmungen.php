@@ -353,7 +353,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['votum_action'])) {
             if ($vname == $user['member_id']) {
                 // Votum speichern
                 [$_prot_mnr, $_prot_kurz] = get_protokoll_user($user);
-                $votum_labels = [1 => 'Ja', 2 => 'Nein', 3 => 'Enthaltung', 4 => 'Befangen', 5 => 'Bedenkzeit'];
+                $votum_labels = [1 => 'Ja', 2 => 'Nein', 3 => 'Enthaltung', 4 => 'Rückverweis', 5 => 'Bedenkzeit', 6 => 'Befangen'];
                 $old_votum_str = $votum_labels[(int)($check_row['old_votum'] ?? 0)] ?? ('Votum-' . ($check_row['old_votum'] ?? '0'));
                 $new_votum_str = $votum_labels[(int)$votum] ?? ('Votum-' . $votum);
                 $diff_parts = [];
