@@ -252,10 +252,11 @@ function pb_wert($v): ?int {
 }
 
 /** Auswertung: je Projekt Mittelwerte und Differenz, sortiert nach Nutzen minus Aufwand (absteigend) */
+/** Es zählen nur Bewertungen, bei denen Aufwand UND Nutzen angegeben sind; Teilbewertungen fließen nicht in die Auswertung ein. */
 function pb_auswertung(PDO $pdo): array {
     $items = pb_items($pdo);
     $st = $pdo->prepare("SELECT item_id, AVG(aufwand) AS a, AVG(nutzen) AS n, COUNT(aufwand) AS na, COUNT(nutzen) AS nn
-                         FROM svprojekt_ratings WHERE runde = ? GROUP BY item_id");
+                         FROM svprojekt_ratings WHERE runde = ? AND aufwand IS NOT NULL AND nutzen IS NOT NULL GROUP BY item_id");
     $st->execute([PB_RUNDE]);
     $agg = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $agg[$r['item_id']] = $r;
