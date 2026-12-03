@@ -394,28 +394,21 @@ function speichereAntrag($pdo, $antrnr, $post, $antrag, $user) {
     // Wichtig-Flag Logik - NUR bei action=save ändern, nicht bei finalize
     $wichtig = $antrag['wichtig'] ?? 0; // Aktuellen Wert beibehalten
 
-    // DEBUG
-    error_log("DEBUG speichereAntrag START: action=" . ($post['action'] ?? 'none') . ", wichtig_escalate=" . (isset($post['wichtig_escalate']) ? 'JA' : 'NEIN') . ", wichtig_reset=" . (isset($post['wichtig_reset']) ? 'JA' : 'NEIN') . ", wichtig_alt=" . $wichtig);
 
     // Nur wenn wirklich gespeichert wird (nicht beim Finalisieren)
     if (isset($post['action']) && $post['action'] === 'save') {
         // Wenn wichtig_reset gesetzt ist (Antragsteller nimmt zurück)
         if (isset($post['wichtig_reset']) && $antrag['wichtig'] == $antrag['antrst']) {
             $wichtig = 0;
-            error_log("DEBUG: wichtig auf 0 gesetzt (reset)");
         }
         // Wenn wichtig_escalate gesetzt ist (neu oder weiterhin)
         elseif (isset($post['wichtig_escalate']) && !isset($post['wichtig_reset'])) {
             // Auch Antragsteller (aktiv < 18) darf Vorstandsbeschluss anfordern
             $wichtig = $user['member_id'];
-            error_log("DEBUG: wichtig auf " . $user['member_id'] . " gesetzt (escalate)");
         } elseif (!isset($post['wichtig_escalate']) && !isset($post['wichtig_reset'])) {
             // Checkbox nicht gesetzt und kein Reset -> wichtig löschen
             $wichtig = 0;
-            error_log("DEBUG: wichtig auf 0 gesetzt (keine checkbox)");
         }
-    } else {
-        error_log("DEBUG: action ist nicht 'save', wichtig bleibt bei " . $wichtig);
     }
 
     // bart berechnen - aber wichtig hat Vorrang
@@ -423,15 +416,12 @@ function speichereAntrag($pdo, $antrnr, $post, $antrag, $user) {
     // Fallback für alte Anträge: automatische Berechnung basierend auf Betrag
     if ($wichtig > 0) {
         $bart = 'B'; // Immer Vorstandsbeschluss wenn wichtig gesetzt
-        error_log("DEBUG: bart='B' (wichtig=" . $wichtig . ")");
     } elseif (!empty($ziel_bart) && in_array($ziel_bart, ['V', 'R', 'B'])) {
         // bart beibehalten (bei Erstellung gewählt) bzw. im Editiermodus gewählte neue Beschlussart
         $bart = $ziel_bart;
-        error_log("DEBUG: bart='" . $bart . "' (bereits gesetzt)");
     } else {
         // Fallback: automatische Berechnung (für alte Anträge ohne gesetzten bart)
         $bart = ($monatssumme + $fin) >= $v_limit || $fin >= $v_limit ? ($fin <= ($bart_config['bart_R_betrag_limit'] ?? 3000) ? 'R' : 'B') : 'V';
-        error_log("DEBUG: bart='" . $bart . "' (automatisch berechnet, fin=" . $fin . ", monatssumme=" . $monatssumme . ")");
     }
 
     // sofort-Wert
@@ -1590,11 +1580,11 @@ document.addEventListener('DOMContentLoaded', function() {
         return textFields.some(k => (d[k] || '').trim().length > 0);
     }
 
-    // Beim Speichern / Finalisieren den Draft löschen
-    document.querySelectorAll('button[name="action"][value="save"], button[name="action"][value="finalize"]')
-        .forEach(btn => btn.addEventListener('click', () => {
-            try { localStorage.removeItem(KEY); } catch(e) {}
-        }));
+    // Draft erst löschen, wenn der Server das Speichern bestätigt hat (nicht schon beim Klick:
+    // sonst ist der Text weg, wenn der POST scheitert, z. B. wegen abgelaufener Session)
+    if (<?= !empty($saved) ? 'true' : 'false' ?>) {
+        try { localStorage.removeItem(KEY); } catch(e) {}
+    }
 
     // Autosave alle 30 s
     let indicator = null;
@@ -1624,9 +1614,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!draft || !hasContent(draft)) return;
 
         const age = Math.round((Date.now() - (draft._ts || 0)) / 60000);
-        if (age > 120) { try { localStorage.removeItem(KEY); } catch(e) {} return; } // älter als 2h: verwerfen
+        if (age > 60 * 24 * 30) { try { localStorage.removeItem(KEY); } catch(e) {} return; } // älter als 30 Tage: verwerfen
 
-        const msg = 'Es gibt einen lokal gesicherten Entwurf von vor ' + (age < 2 ? 'wenigen Augenblicken' : age + ' Minuten') + '.\nSoll er wiederhergestellt werden?';
+        const agetxt = age < 2 ? 'wenigen Augenblicken' : (age < 120 ? age + ' Minuten' : Math.round(age / 60) + ' Stunden');
+        const msg = 'Es gibt einen lokal gesicherten Entwurf von vor ' + agetxt + '.\nSoll er wiederhergestellt werden?';
         if (confirm(msg)) {
             const form = getSaveForm();
             if (form) {

@@ -6,6 +6,13 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/de/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed (Behoben)
+
+#### Antrag-Entwurf im Browser ging bei fehlgeschlagenem Speichern verloren; Error-Log entrümpelt (2026-12-03)
+
+- `antrag_bearbeiten.php`: Der lokal gesicherte Entwurf (localStorage, alle 30 s) wurde schon beim **Klick** auf „Speichern“/„Verbindlich einstellen“ gelöscht – scheiterte der Request danach (abgelaufene Session, Netzfehler, Serverfehler), war der Text unwiederbringlich weg. Jetzt wird der Entwurf erst gelöscht, wenn der Server das Speichern bestätigt hat. Außerdem wird er nicht mehr nach 2 Stunden beim Seitenaufruf verworfen, sondern 30 Tage aufbewahrt (die Rückfrage nennt das Alter in Minuten bzw. Stunden).
+- Error-Log: DEBUG-Zeilen entfernt, die bei jedem Speichern bzw. Aufruf geschrieben wurden (`speichereAntrag` 8 Zeilen, `antrag_auto_abstimmung.php`, `process_opinion.php`, `mail()`-Header-Dump in `mail_functions.php`, EDIT-/MOVE-TOP-Diagnosezeilen in `process_agenda.php`). Echte Fehlermeldungen bleiben erhalten.
+
 ### Added (Neu)
 
 #### Referentenliste als eigenständige Anwendung wieder im Repository (2026-11-29)

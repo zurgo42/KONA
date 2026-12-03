@@ -125,7 +125,6 @@ function send_via_mail($to, $subject, $message_text, $message_html, $from_email,
     $body .= "--$boundary--";
 
     $header_string = implode("\n", $headers);
-    error_log("mail() debug – To: $to | Subject-encoded: $subject_encoded | Headers: " . str_replace("\n", " | ", $header_string));
 
     if (function_exists('error_clear_last')) error_clear_last();
     $result = mail($to, $subject_encoded, $body, $header_string);

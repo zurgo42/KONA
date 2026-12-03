@@ -378,7 +378,6 @@ if (isset($_POST['edit_agenda_item']) && !isset($_POST['delete_agenda_item'])) {
     $proposal_text = ($category === 'antrag_beschluss') ? trim($_POST['proposal_text'] ?? '') : '';
 
     // Debug-Log
-    error_log("EDIT TOP: item_id=$item_id, category=$category, title=$title");
 
     if ($item_id && $title) {
         try {
@@ -462,7 +461,6 @@ if (isset($_POST['move_agenda_item'])) {
     $item_id = intval($_POST['item_id'] ?? 0);
     $target_meeting_id = intval($_POST['target_meeting_id'] ?? 0);
 
-    error_log("MOVE TOP: Received request - item_id=$item_id, target_meeting_id=$target_meeting_id, user={$current_user['member_id']}");
 
     if ($item_id && $target_meeting_id) {
         try {
@@ -477,7 +475,6 @@ if (isset($_POST['move_agenda_item'])) {
             $stmt->execute([$item_id]);
             $item = $stmt->fetch();
 
-            error_log("MOVE TOP: Item loaded - " . ($item ? json_encode($item) : 'NOT FOUND'));
 
             if (!$item) {
                 error_log("MOVE TOP FAILED: Item not found");
@@ -490,7 +487,6 @@ if (isset($_POST['move_agenda_item'])) {
             $is_secretary = ($item['secretary_member_id'] == $current_user['member_id']);
             $is_chairman = ($item['chairman_member_id'] == $current_user['member_id']);
 
-            error_log("MOVE TOP: Permission check - inviter=$is_inviter, secretary=$is_secretary, chairman=$is_chairman");
 
             if (!$is_inviter && !$is_secretary && !$is_chairman) {
                 error_log("MOVE TOP FAILED: No permission (user={$current_user['member_id']})");

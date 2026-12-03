@@ -43,7 +43,6 @@ function antrag_zur_abstimmung_stellen($pdo, $antrnr) {
     if ($prefix !== 'A') throw new Exception("Nur Anträge im Editiermodus können finalisiert werden.");
 
     // DEBUG: Ausgabe von bart
-    error_log("DEBUG finalisiereAntrag: bart=" . $antrag['bart'] . ", wichtig=" . ($antrag['wichtig'] ?? '0') . ", fin=" . ($antrag['fin'] ?? '0') . ", verf1=" . ($antrag['verf1'] ?? 'leer') . ", verf2=" . ($antrag['verf2'] ?? 'leer'));
 
     // Abstimmende setzen je nach Beschlussart
     $vname_fields = [];
