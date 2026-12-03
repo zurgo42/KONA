@@ -798,7 +798,7 @@ if ($user['aktiv'] >= 19) {
             </div>
         <?php endif; ?>
 
-        <form method="POST" enctype="multipart/form-data">
+        <form id="antrag-form" method="POST" enctype="multipart/form-data">
 
             <!-- ========== SEKTION 1: DATEN ZUM ANTRAG ========== -->
             <div class="form-section section-gray-1">
@@ -1550,6 +1550,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<script src="keepalive.js" data-form="#antrag-form"></script>
 <script>
 // ── Autosave: Formulardaten lokal sichern (schützt vor Session-Timeout) ───────
 (function() {
