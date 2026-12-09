@@ -525,7 +525,7 @@ foreach (['V', 'R', 'B'] as $typ) {
                     if ($vid > 0 && ($votum_i === 0 || $votum_i === 5)) {
                         // Bedenkzeit (5) zählt wie offen: die Abstimmung ist erst beendet, wenn alle Eingetragenen abgestimmt haben
                         $noch_offen[] = htmlspecialchars($voter_kurzn[$vid] ?? ('ID'.$vid))
-                            . ($votum_i === 5 ? ' (Bedenkzeit' . (!empty($a["VBedenk$i"]) ? ' bis ' . date('d.m.', strtotime($a["VBedenk$i"])) : '') . ')' : '');
+                            . ($votum_i === 5 ? ' (Bedenkzeit/Abwesenheit' . (!empty($a["VBedenk$i"]) ? ' bis ' . date('d.m.', strtotime($a["VBedenk$i"])) : '') . ')' : '');
                     }
                 }
                 echo '<div style="background: rgba(250, 170, 0, 0.2); padding: 6px 10px; border-radius: 4px; margin-bottom: 10px; font-size: 12px; color: #000; font-weight: 600;">';

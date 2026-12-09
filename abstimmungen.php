@@ -353,7 +353,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['votum_action'])) {
             if ($vname == $user['member_id']) {
                 // Votum speichern
                 [$_prot_mnr, $_prot_kurz] = get_protokoll_user($user);
-                $votum_labels = [1 => 'Ja', 2 => 'Nein', 3 => 'Enthaltung', 4 => 'Rückverweis', 5 => 'Bedenkzeit', 6 => 'Befangen'];
+                $votum_labels = [1 => 'Ja', 2 => 'Nein', 3 => 'Enthaltung', 4 => 'Rückverweis', 5 => 'Bedenkzeit/Abwesenheit', 6 => 'Befangen'];
                 $old_votum_str = $votum_labels[(int)($check_row['old_votum'] ?? 0)] ?? ('Votum-' . ($check_row['old_votum'] ?? '0'));
                 $new_votum_str = $votum_labels[(int)$votum] ?? ('Votum-' . $votum);
                 $diff_parts = [];
@@ -927,7 +927,7 @@ foreach ($antraege as $a) {
                     ] : ['Vorname' => 'Unbekannt', 'Name' => '', 'KurzN' => 'Unbekannt'];
 
                     $votum = (int)($antrag["Votum$i"] ?? 0);
-                    $votum_text = ['', 'Ja', 'Nein', 'Enthaltung', 'Rückverweis (zählt als Nein)', 'Bedenkzeit', 'Befangen'];
+                    $votum_text = ['', 'Ja', 'Nein', 'Enthaltung', 'Rückverweis (zählt als Nein)', 'Bedenkzeit/Abwesenheit', 'Befangen'];
                     $votum_colors = ['white', '#d4edda', '#f8d7da', '#fff3cd', '#e1bee7', '#fff8dc', '#e0e0e0'];
 
                     echo '<div style="padding: 10px; margin-bottom: 8px; background: ' . $votum_colors[$votum] . '; border-radius: 4px;">';
@@ -990,7 +990,7 @@ foreach ($antraege as $a) {
                                 <label style="display: flex; flex-direction: column; align-items: flex-start;">
                                     <div>
                                         <input type="radio" name="Votum" value="5" id="votum_bedenkzeit">
-                                        <strong>Bedenkzeit</strong> - Ich benötige Zeit bis:
+                                        <strong>Bedenkzeit/Abwesenheit</strong> - Ich benötige Zeit bis:
                                     </div>
                                     <?php
                                     // Bedenkzeit vorbelegen: 7 Tage ab jetzt
