@@ -618,7 +618,7 @@ unset($antrag_item);
 $pending_votes = [];
 foreach ($antraege as $a) {
     for ($i = 1; $i <= 6; $i++) {
-        if ($a["VName$i"] == $user['member_id'] && empty($a["Votum$i"])) {
+        if ($a["VName$i"] == $user['member_id'] && in_array((int)($a["Votum$i"] ?? 0), [0, 5], true)) {   // 0 = offen, 5 = Bedenkzeit/Abwesenheit: Stimme steht weiter aus
             $pending_votes[] = $a;
             break;
         }
@@ -1047,10 +1047,17 @@ foreach ($antraege as $a) {
                 }
 
                 // Wenn User abstimmberechtigt ist und noch nicht abgestimmt hat
-                if ($user_position > 0 && empty($antrag["Votum$user_position"])) {
+                // (auch bei eingetragener Bedenkzeit/Abwesenheit, Votum 5: abstimmen bleibt möglich, solange die Abstimmung offen ist)
+                if ($user_position > 0 && in_array((int)($antrag["Votum$user_position"] ?? 0), [0, 5], true)) {
                     ?>
                     <form method="POST" style="margin-top: 20px; padding-top: 20px; border-top: 2px solid #0066cc;">
                         <h3 style="margin-bottom: 15px; font-size: 16px; color: #0066cc;">Ihre Abstimmung:</h3>
+                        <?php if ((int)($antrag["Votum$user_position"] ?? 0) === 5): ?>
+                            <p style="margin: -8px 0 15px; font-size: 13px; color: var(--text-secondary);">
+                                Für Sie ist Bedenkzeit/Abwesenheit<?= !empty($antrag["VBedenk$user_position"]) ? ' bis ' . date('d.m.Y', strtotime($antrag["VBedenk$user_position"])) : '' ?> eingetragen.
+                                Sie können jederzeit abstimmen, solange die Abstimmung offen ist.
+                            </p>
+                        <?php endif; ?>
 
                         <input type="hidden" name="votum_action" value="1">
                         <input type="hidden" name="antrnr" value="<?= htmlspecialchars($antrag['antrnr']) ?>">
@@ -1269,7 +1276,7 @@ foreach ($antraege as $a) {
                                 for ($i = 1; $i <= 6; $i++) {
                                     if ($a["VName$i"] == $user['member_id']) {
                                         $muss_abstimmen = true;
-                                        $hat_abgestimmt = !empty($a["Votum$i"]);
+                                        $hat_abgestimmt = !in_array((int)($a["Votum$i"] ?? 0), [0, 5], true);   // Bedenkzeit/Abwesenheit zählt noch nicht als abgestimmt
                                         break;
                                     }
                                 }
