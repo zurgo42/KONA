@@ -9,6 +9,8 @@ tools/backups/
 # Die .example-Dateien dienen als Vorlage
 config.php
 config_adapter.php
+.htaccess
+pseudo_cron.lock
 
 # Keine Sicherungen, Archive und Logs einchecken (enthielten Zugangsdaten)
 *.zip
