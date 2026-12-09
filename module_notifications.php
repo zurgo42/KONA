@@ -41,7 +41,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
     $pending_votes = [];
     foreach ($b_antraege as $a) {
         for ($i = 1; $i <= 6; $i++) {
-            if ($a["VName$i"] == $member_id && empty($a["Votum$i"])) {
+            if ($a["VName$i"] == $member_id && in_array((int)($a["Votum$i"] ?? 0), [0, 5], true)) {   // 5 = Bedenkzeit/Abwesenheit: Stimme steht weiter aus
                 $pending_votes[] = $a;
                 break;
             }
