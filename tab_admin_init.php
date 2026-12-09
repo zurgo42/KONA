@@ -697,7 +697,7 @@ body.dark-mode .init-danger-list {
                                    min="1" max="90" step="1"
                                    style="width: 150px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
                             <small style="display: block; margin-top: 5px; color: #666;">
-                                Nach Ablauf dieser Frist wertet der Cron-Job die Abstimmung automatisch aus (sofern keine aktive Bedenkzeit vorliegt).
+                                Nach Ablauf dieser Frist wertet der Cron-Job die Abstimmung automatisch aus (sofern keine aktive Bedenkzeit/Abwesenheit vorliegt).
                             </small>
                         </div>
                         <?php endif; ?>
