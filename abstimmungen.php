@@ -36,6 +36,7 @@ $user = get_member_by_id($pdo, $_SESSION['member_id']);
 if (!$user) die("Benutzer nicht gefunden.");
 
 $user_aktiv = (int)($user['aktiv'] ?? 0);
+$ist_admin = (int)($user['is_admin'] ?? 0) === 1;   // Admin-Flag (für Eintrag in Vertretung)
 
 // Hilfsfunktion wurde entfernt - jetzt wird antrag_ansehen.php per iframe eingebunden
 // (siehe Zeile 562+)
@@ -329,6 +330,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_remarks'])) {
                 echo json_encode(['success' => false, 'error' => $e->getMessage()]);
                 exit;
             }
+        }
+    }
+}
+
+// POST-Verarbeitung: Bedenkzeit/Abwesenheit in Vertretung eintragen (nur Admin, nur Votum 5)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['vertretung_action'])) {
+    $antrnr = $_POST['antrnr'] ?? '';
+    $abstimmend = (int)($_POST['abstimmend'] ?? 0);
+    $vbedenk = trim($_POST['VBedenk'] ?? '');
+    $grund = trim($_POST['grund'] ?? '');
+
+    $d = DateTime::createFromFormat('Y-m-d', $vbedenk);
+    $datum_ok = $d && $d->format('Y-m-d') === $vbedenk
+        && $vbedenk >= date('Y-m-d') && $vbedenk <= date('Y-m-d', strtotime('+14 days'));
+
+    if (!$ist_admin) {
+        $error = "Nur Administratoren dürfen Bedenkzeit/Abwesenheit in Vertretung eintragen.";
+    } elseif (!$antrnr || $abstimmend < 1 || $abstimmend > 6) {
+        $error = "Ungültige Angaben.";
+    } elseif (!$datum_ok) {
+        $error = "Bitte ein Datum zwischen heute und 14 Tagen in der Zukunft wählen.";
+    } elseif ($grund === '') {
+        $error = "Bitte Grund/Quelle angeben (z. B. „telefonisch mitgeteilt“).";
+    } else {
+        try {
+            $st = $pdo->prepare("SELECT VName{$abstimmend} AS vname, Votum{$abstimmend} AS votum, VProt{$abstimmend} AS vprot FROM " . TABLE_ANTRAEGE . " WHERE antrnr = ?");
+            $st->execute([$antrnr]);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$row || empty($row['vname'])) {
+                $error = "Antrag oder Abstimmungsposition nicht gefunden.";
+            } elseif ((int)$row['votum'] !== 0 && (int)$row['votum'] !== 5) {
+                $error = "Es liegt bereits ein Votum vor. Es kann nicht in Vertretung geändert werden.";
+            } else {
+                $vertretener = get_member_by_id($pdo, $row['vname']);
+                $vname_txt = $vertretener ? trim($vertretener['first_name'] . ' ' . $vertretener['last_name']) : ('Mitglied ' . $row['vname']);
+                $admin_txt = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+                $grund = mb_substr($grund, 0, 200);
+
+                $notiz = 'In Vertretung eingetragen von ' . $admin_txt . ' am ' . date('d.m.Y H:i')
+                       . ': Bedenkzeit/Abwesenheit bis ' . date('d.m.Y', strtotime($vbedenk)) . ' (' . $grund . ')';
+                $vprot_neu = trim(($row['vprot'] ?? '') . "\n" . $notiz);
+
+                [$_prot_mnr, $_prot_kurz] = get_protokoll_user($user);
+                protokoll($pdo, $_prot_mnr, $_prot_kurz, 'Bedenkzeit-in-Vertretung',
+                    $antrnr . ': für ' . $vname_txt . ' bis ' . $vbedenk . ', Grund: ' . $grund);
+
+                $pdo->prepare("UPDATE " . TABLE_ANTRAEGE . " SET
+                        Votum{$abstimmend} = 5,
+                        VDat{$abstimmend} = DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i'),
+                        VBedenk{$abstimmend} = ?,
+                        VProt{$abstimmend} = ?
+                        WHERE antrnr = ?")
+                    ->execute([$vbedenk, $vprot_neu, $antrnr]);
+
+                auswerten_abstimmung($pdo, $antrnr);
+
+                header("Location: abstimmungen.php?antrnr=" . urlencode($antrnr) . "&msg=voted");
+                exit;
+            }
+        } catch (Exception $e) {
+            $error = $e->getMessage();
         }
     }
 }
@@ -954,6 +1016,31 @@ foreach ($antraege as $a) {
                             echo '<div style="margin-top: 5px; padding: 8px; background: rgba(250,170,0,0.1); border-left: 3px solid #FAAA00; border-radius: 3px; font-size: 12px; color: #333;"><strong>Protokollnotiz:</strong><br>' . nl2br(htmlspecialchars($antrag["VProt$i"])) . '</div>';
                         }
                         echo '</details>';
+                    }
+
+                    // Admin: Bedenkzeit/Abwesenheit in Vertretung eintragen (nur wenn Stimme offen oder Bedenkzeit)
+                    if ($ist_admin && ($votum === 0 || $votum === 5) && $antrag["VName$i"] != $user['member_id']) {
+                        $vb_default = !empty($antrag["VBedenk$i"]) ? substr($antrag["VBedenk$i"], 0, 10) : date('Y-m-d', strtotime('+7 days'));
+                        if ($vb_default < date('Y-m-d')) $vb_default = date('Y-m-d', strtotime('+7 days'));
+                        ?>
+                        <details style="margin-top: 8px;">
+                            <summary style="cursor: pointer; color: #0066cc; font-size: 12px; font-weight: 600;">Bedenkzeit/Abwesenheit in Vertretung eintragen (Admin)</summary>
+                            <form method="POST" style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                                <input type="hidden" name="vertretung_action" value="1">
+                                <input type="hidden" name="antrnr" value="<?= htmlspecialchars($antrag['antrnr']) ?>">
+                                <input type="hidden" name="abstimmend" value="<?= $i ?>">
+                                <label style="font-size: 12px;">bis
+                                    <input type="date" name="VBedenk" required value="<?= htmlspecialchars($vb_default) ?>"
+                                           min="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d', strtotime('+14 days')) ?>"
+                                           style="padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
+                                </label>
+                                <input type="text" name="grund" required maxlength="200" placeholder="Grund/Quelle, z. B. telefonisch mitgeteilt"
+                                       style="flex: 1; min-width: 220px; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px;">
+                                <button type="submit" class="btn btn-primary" style="font-size: 12px; padding: 6px 12px;"
+                                        onclick="return confirm('Bedenkzeit/Abwesenheit für <?= htmlspecialchars($voter['Vorname'] . ' ' . $voter['Name'], ENT_QUOTES) ?> eintragen?');">Eintragen</button>
+                            </form>
+                        </details>
+                        <?php
                     }
 
                     echo '</div>';
