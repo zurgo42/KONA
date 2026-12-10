@@ -3,7 +3,7 @@
  * Pingt keepalive.php alle 5 Minuten und beim Zurückkehren in den Tab.
  * Ist die Session abgelaufen: Warnbanner, und das Speichern-Formular wird nicht
  * mehr abgeschickt (der POST würde sonst auf login.php landen und verloren gehen).
- * Einbinden: <script src="keepalive.js" data-form="form-selector"></script>
+ * Einbinden: <script src="keepalive.js" data-form="form-selector" data-antrnr="A..."></script>
  */
 (function () {
     'use strict';
@@ -12,6 +12,7 @@
     var banner = null;
     var me = document.currentScript;
     var formSelector = me && me.getAttribute('data-form');
+    var antrnr = me && me.getAttribute('data-antrnr');   // optional: Entwurf als in Bearbeitung markieren
 
     function showBanner() {
         if (banner) return;
@@ -30,7 +31,7 @@
     }
 
     function ping() {
-        return fetch('keepalive.php', { credentials: 'same-origin', cache: 'no-store' })
+        return fetch('keepalive.php' + (antrnr ? '?antrnr=' + encodeURIComponent(antrnr) : ''), { credentials: 'same-origin', cache: 'no-store' })
             .then(function (r) {
                 expired = (r.status === 401);
                 if (expired) showBanner(); else hideBanner();
@@ -39,6 +40,7 @@
             .catch(function () { return true; }); // Netzwerkfehler: nicht als Ablauf werten
     }
 
+    ping();   // sofort einmal (hält auch einen frisch angelegten leeren Entwurf am Leben)
     setInterval(ping, INTERVAL);
     document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') ping();

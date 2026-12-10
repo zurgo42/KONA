@@ -189,7 +189,22 @@ if (!$antrnr) die("Keine Antragsnummer angegeben.");
 $stmt = $pdo->prepare("SELECT * FROM " . TABLE_ANTRAEGE . " WHERE antrnr = ?");
 $stmt->execute([$antrnr]);
 $antrag = $stmt->fetch();
-if (!$antrag) die("Antrag nicht gefunden.");
+if (!$antrag) {
+    // Beim Speichern: eingegebene Texte nicht verlieren (z. B. wenn ein leerer Entwurf zwischenzeitlich bereinigt wurde)
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        echo '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Antrag nicht gefunden</title></head><body style="font-family:sans-serif;max-width:800px;margin:30px auto;padding:0 16px;">';
+        echo '<h2>Antrag nicht gefunden</h2><p>Der Antrag <strong>' . htmlspecialchars($antrnr) . '</strong> existiert nicht mehr, er wurde vermutlich als leerer Entwurf bereinigt. '
+           . 'Ihre Eingaben sind unten gesichert. Bitte kopieren Sie sie und legen Sie den Antrag neu an.</p>';
+        foreach (['titel' => 'Titel', 'beschluss' => 'Beschlusstext', 'begr' => 'Begründung', 'fintext' => 'Finanzielle Auswirkungen', 'pers' => 'Personelle Auswirkungen', 'sach' => 'Sachliche Auswirkungen'] as $k => $lbl) {
+            if (!empty($_POST[$k])) {
+                echo '<p><strong>' . $lbl . '</strong><br><textarea readonly rows="6" style="width:100%;">' . htmlspecialchars($_POST[$k]) . '</textarea></p>';
+            }
+        }
+        echo '<p><a href="index.php?tab=proposals">Zur Antragsliste</a></p></body></html>';
+        exit;
+    }
+    die("Antrag nicht gefunden.");
+}
 
 // Antragsteller-Daten über Adapter laden
 $antragsteller = get_member_by_id($pdo, $antrag['antrst']);
@@ -1550,7 +1565,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<script src="keepalive.js" data-form="#antrag-form"></script>
+<script src="keepalive.js" data-form="#antrag-form" data-antrnr="<?= htmlspecialchars($antrnr, ENT_QUOTES) ?>"></script>
 <script>
 // ── Autosave: Formulardaten lokal sichern (schützt vor Session-Timeout) ───────
 (function() {

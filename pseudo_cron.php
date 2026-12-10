@@ -294,7 +294,7 @@ if ($should_run) {
         }
 
         // ---- Leere Antrags-Stubs bereinigen ----
-        // A-Anträge ohne Titel und Beschluss, die älter als 30 Minuten sind:
+        // A-Anträge ohne Titel und Beschluss, die älter als 3 Stunden sind (Keep-Alive hält offene Entwürfe aktuell):
         // entstehen wenn der User den Typ wählt aber dann zurücknavigiert.
         if (defined('TABLE_ANTRAEGE')) {
             $deleted_stubs = @$pdo->exec("
@@ -302,7 +302,7 @@ if ($should_run) {
                 WHERE antrnr LIKE 'A%'
                   AND (titel IS NULL OR titel = '')
                   AND (beschluss IS NULL OR beschluss = '')
-                  AND lzugriff < DATE_SUB(NOW(), INTERVAL 30 MINUTE)
+                  AND lzugriff < DATE_SUB(NOW(), INTERVAL 3 HOUR)
             ");
             if ($deleted_stubs > 0) {
                 $log_msg = "[" . date('Y-m-d H:i:s') . "] Pseudo-Cron: {$deleted_stubs} leere Antrags-Stub(s) gelöscht\n";
