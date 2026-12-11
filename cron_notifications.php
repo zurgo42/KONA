@@ -187,7 +187,7 @@ if (defined('TABLE_ANTRAEGE')) {
         WHERE antrnr LIKE 'A%'
           AND (titel IS NULL OR titel = '')
           AND (beschluss IS NULL OR beschluss = '')
-          AND lzugriff < DATE_SUB(NOW(), INTERVAL 30 MINUTE)
+          AND lzugriff < DATE_SUB(NOW(), INTERVAL 3 HOUR)
     ");
     if ($deleted_stubs > 0) {
         $log("{$deleted_stubs} leere Antrags-Stub(s) gelöscht");
