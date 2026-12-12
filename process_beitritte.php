@@ -26,6 +26,9 @@ try {
     } elseif ($aktion === 'aendern') {
         beitritte_aendern($pdo, $current_user, $id, $_POST);
         $bt_flash = ['ok', 'Der Eintrag wurde geändert.'];
+    } elseif ($aktion === 'ergebnis') {
+        beitritte_ergebnis($pdo, $current_user, $id, $_POST['ergebnis'] ?? '', $_POST['beschluss'] ?? '');
+        $bt_flash = ['ok', 'Das Ergebnis wurde eingetragen.'];
     } elseif ($aktion === 'loeschen') {
         beitritte_loeschen($pdo, $current_user, $id);
         $bt_flash = ['ok', 'Der Eintrag wurde gelöscht.'];

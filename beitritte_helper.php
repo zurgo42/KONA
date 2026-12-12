@@ -53,10 +53,23 @@ function beitritte_tabellen_sicherstellen(PDO $pdo) {
         antrnr VARCHAR(20) DEFAULT NULL COMMENT 'Interner Vorstandsantrag nach Einspruch',
         aufgenommen_am DATE DEFAULT NULL,
         aufgenommen_von INT DEFAULT NULL,
+        ergebnis VARCHAR(20) DEFAULT NULL COMMENT 'Nach Einspruch: kein_beitritt oder beitritt',
+        ergebnis_text VARCHAR(100) DEFAULT NULL COMMENT 'Beschlussnummer (VS...) bei beitritt',
+        ergebnis_am DATE DEFAULT NULL,
+        ergebnis_von INT DEFAULT NULL,
         INDEX idx_typ (typ),
         INDEX idx_aufgenommen (aufgenommen_am)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     COMMENT='Beitritte spezieller Mitglieder (Wiederaufnahme, Transfer, Gastmitgliedschaft)'");
+    // Migration älterer Installationen: Spalten für das Ergebnis nach einem Einspruch
+    $vorhanden = $pdo->query("SHOW COLUMNS FROM svbeitritte LIKE 'ergebnis'")->fetchAll();
+    if (!$vorhanden) {
+        $pdo->exec("ALTER TABLE svbeitritte
+            ADD COLUMN ergebnis VARCHAR(20) DEFAULT NULL COMMENT 'Nach Einspruch: kein_beitritt oder beitritt' AFTER aufgenommen_von,
+            ADD COLUMN ergebnis_text VARCHAR(100) DEFAULT NULL COMMENT 'Beschlussnummer (VS...) bei beitritt' AFTER ergebnis,
+            ADD COLUMN ergebnis_am DATE DEFAULT NULL AFTER ergebnis_text,
+            ADD COLUMN ergebnis_von INT DEFAULT NULL AFTER ergebnis_am");
+    }
     $done = true;
 }
 
@@ -127,16 +140,19 @@ function beitritte_darf_tab_sehen($user) {
 
 // ---------------------------------------------------------------- Daten
 
-/** Status: offen (Frist läuft), einspruch, frei (Frist abgelaufen, kein Einspruch), aufgenommen */
+/** Status: offen (Frist läuft), einspruch, beschluss (Beitritt gemäß Beschluss, Aufnahme möglich),
+ *  kein_beitritt, frei (Frist abgelaufen, kein Einspruch), aufgenommen */
 function beitritte_status(array $r) {
     if (!empty($r['aufgenommen_am'])) return 'aufgenommen';
+    if (($r['ergebnis'] ?? '') === 'kein_beitritt') return 'kein_beitritt';
+    if (($r['ergebnis'] ?? '') === 'beitritt') return 'beschluss';
     if (!empty($r['einspruch_von']) || !empty($r['einspruch_am'])) return 'einspruch';
     return (date('Y-m-d') > $r['einspruch_bis']) ? 'frei' : 'offen';
 }
 
 /** Laufende Vorgänge (nicht aufgenommen), sortiert nach Typ (Wiederaufnahme, Transfer, Gast), dann Frist */
 function beitritte_laufende($pdo) {
-    $st = $pdo->query("SELECT * FROM svbeitritte WHERE aufgenommen_am IS NULL
+    $st = $pdo->query("SELECT * FROM svbeitritte WHERE aufgenommen_am IS NULL AND (ergebnis IS NULL OR ergebnis <> 'kein_beitritt')
         ORDER BY FIELD(typ, 'wiederaufnahme', 'transfer', 'gast'), einspruch_bis, id");
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -145,6 +161,15 @@ function beitritte_laufende($pdo) {
 function beitritte_erfolgte($pdo) {
     $st = $pdo->prepare("SELECT * FROM svbeitritte WHERE aufgenommen_am IS NOT NULL AND aufgenommen_am >= ?
         ORDER BY FIELD(typ, 'wiederaufnahme', 'transfer', 'gast'), aufgenommen_am DESC, id DESC");
+    $st->execute([date('Y-m-d', strtotime('-70 days'))]);
+    return $st->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/** Abgelehnte Beitritte (Kein Beitritt) der letzten 10 Wochen; sichtbar nur für aktiv > 13 */
+function beitritte_kein_beitritt($pdo, $user) {
+    if ((int)($user['aktiv'] ?? 0) <= 13) return [];
+    $st = $pdo->prepare("SELECT * FROM svbeitritte WHERE ergebnis = 'kein_beitritt' AND aufgenommen_am IS NULL AND ergebnis_am >= ?
+        ORDER BY ergebnis_am DESC, id DESC");
     $st->execute([date('Y-m-d', strtotime('-70 days'))]);
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -224,9 +249,9 @@ function beitritte_eintragen($pdo, $user, array $in) {
 
 /** Bearbeiten (nur Verwaltung): Stammdaten korrigieren, solange weder Einspruch noch Aufnahme vorliegen. Die Frist bleibt unverändert. */
 function beitritte_aendern($pdo, $user, $id, array $in) {
-    if (!beitritte_ist_verwaltung($pdo, $user)) throw new RuntimeException('Bearbeiten ist nur der Verwaltung möglich.');
+    if (!beitritte_darf_eintragen($pdo, $user)) throw new RuntimeException('Bearbeiten ist nur Verwaltung und Assistenz möglich.');
     $r = beitritte_laden($pdo, $id);
-    if (in_array(beitritte_status($r), ['einspruch', 'aufgenommen'], true)) throw new RuntimeException('Dieser Vorgang kann nicht mehr bearbeitet werden.');
+    if (!in_array(beitritte_status($r), ['offen', 'frei'], true)) throw new RuntimeException('Dieser Vorgang kann nicht mehr bearbeitet werden.');
     $typ = $in['typ'] ?? '';
     if (!isset(beitritte_typen()[$typ])) throw new InvalidArgumentException('Bitte eine Art des Beitritts wählen.');
     $vorname = trim($in['vorname'] ?? ''); $name = trim($in['name'] ?? '');
@@ -311,15 +336,37 @@ function beitritte_einspruch($pdo, $user, $id) {
 function beitritte_aufnahme_erfolgt($pdo, $user, $id) {
     if (!beitritte_ist_verwaltung($pdo, $user)) throw new RuntimeException('Nur die Verwaltung kann die Aufnahme bestätigen.');
     $r = beitritte_laden($pdo, $id);
-    if (beitritte_status($r) !== 'frei') throw new RuntimeException('Die Aufnahme ist noch nicht freigegeben.');
+    if (!in_array(beitritte_status($r), ['frei', 'beschluss'], true)) throw new RuntimeException('Die Aufnahme ist noch nicht freigegeben.');
     $pdo->prepare("UPDATE svbeitritte SET aufgenommen_am = CURDATE(), aufgenommen_von = ? WHERE id = ? AND aufgenommen_am IS NULL")
         ->execute([$user['member_id'], (int)$id]);
+}
+
+/** Ergebnis nach einem Einspruch eintragen (Verwaltung/Assistenz): 'kein_beitritt' oder 'beitritt' mit Beschlussnummer (VS...) */
+function beitritte_ergebnis($pdo, $user, $id, $ergebnis, $beschluss = '') {
+    if (!beitritte_darf_eintragen($pdo, $user)) throw new RuntimeException('Keine Berechtigung.');
+    $r = beitritte_laden($pdo, $id);
+    if (beitritte_status($r) !== 'einspruch') throw new RuntimeException('Ein Ergebnis kann nur nach einem Einspruch eingetragen werden.');
+    $text = '';
+    if ($ergebnis === 'beitritt') {
+        $text = strtoupper(trim((string)$beschluss));
+        if (!preg_match('/^VS\\S{1,97}$/', $text)) throw new InvalidArgumentException('Bitte die Beschlussnummer angeben (beginnt mit VS, z. B. VS26120101).');
+    } elseif ($ergebnis !== 'kein_beitritt') {
+        throw new InvalidArgumentException('Bitte „Kein Beitritt“ oder „Beitritt gemäß Beschluss“ wählen.');
+    }
+    $pdo->prepare("UPDATE svbeitritte SET ergebnis = ?, ergebnis_text = ?, ergebnis_am = CURDATE(), ergebnis_von = ? WHERE id = ?")
+        ->execute([$ergebnis, $text !== '' ? $text : null, $user['member_id'] ?? null, (int)$id]);
+    try {
+        if (!function_exists('protokoll')) require_once __DIR__ . '/protokoll_helper.php';
+        list($pm, $pk) = get_protokoll_user($user);
+        protokoll($pdo, $pm, $pk, 'Beitritt-Ergebnis', trim($r['vorname'] . ' ' . $r['name']) . ': '
+            . ($ergebnis === 'beitritt' ? 'Beitritt gemäß Beschluss ' . $text : 'Kein Beitritt'));
+    } catch (\Throwable $e) { error_log('beitritte: Protokoll: ' . $e->getMessage()); }
 }
 
 /** Versehentlich eingetragenen Vorgang löschen (nur Verwaltung/Assistenz, solange noch kein Einspruch/keine Aufnahme) */
 function beitritte_loeschen($pdo, $user, $id) {
     if (!beitritte_darf_eintragen($pdo, $user)) throw new RuntimeException('Keine Berechtigung.');
     $r = beitritte_laden($pdo, $id);
-    if (in_array(beitritte_status($r), ['einspruch', 'aufgenommen'], true)) throw new RuntimeException('Dieser Vorgang kann nicht mehr gelöscht werden.');
+    if (!in_array(beitritte_status($r), ['offen', 'frei'], true)) throw new RuntimeException('Dieser Vorgang kann nicht mehr gelöscht werden.');
     $pdo->prepare("DELETE FROM svbeitritte WHERE id = ?")->execute([(int)$id]);
 }
