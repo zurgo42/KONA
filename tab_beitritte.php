@@ -196,18 +196,31 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
             </tr>
         </thead>
         <tbody>
-        <?php foreach ($erfolgte as $r): ?>
+        <?php
+        // Aufnahmen und "Kein Beitritt" gemeinsam: erst nach Art (Wiederaufnahme, Transfer, Gast), innerhalb der Art nach PLZ
+        $bt_unten = [];
+        foreach ($erfolgte as $r) { $r['_kein'] = false; $bt_unten[] = $r; }
+        foreach ($bt_keine as $r)  { $r['_kein'] = true;  $bt_unten[] = $r; }
+        $bt_ord = array_flip(array_keys($bt_typen));
+        usort($bt_unten, function ($x, $y) use ($bt_ord) {
+            $c = ($bt_ord[$x['typ']] ?? 99) <=> ($bt_ord[$y['typ']] ?? 99);
+            if ($c) return $c;
+            $c = strcmp((string)$x['plz'], (string)$y['plz']);
+            return $c ?: strcmp($x['name'] . $x['vorname'], $y['name'] . $y['vorname']);
+        });
+        $letzter_typ = null;
+        foreach ($bt_unten as $r):
+            if ($r['typ'] !== $letzter_typ): $letzter_typ = $r['typ']; ?>
+            <tr><td colspan="3" style="padding:10px 8px 4px;font-weight:bold;background:#f4f6f8;"><?= bt_h($bt_typen[$r['typ']][0] ?? $r['typ']) ?></td></tr>
+            <?php endif; ?>
             <tr>
                 <td style="<?= $bt_td ?>"><strong><?= bt_h($r['vorname'] . ' ' . $r['name']) ?></strong><br><small><?= bt_h(trim($r['plz'] . ' ' . $r['ort'])) ?></small></td>
                 <td style="<?= $bt_td ?>"><?= bt_h($r['mnr_verein']) ?></td>
+                <?php if ($r['_kein']): ?>
+                <td style="<?= $bt_td ?>"><strong>Kein Beitritt</strong> (<?= bt_h(bt_datum($r['ergebnis_am'])) ?>)</td>
+                <?php else: ?>
                 <td style="<?= $bt_td ?>"><?= bt_h(($bt_typen[$r['typ']][0] ?? $r['typ']) . ' ab ' . bt_datum($r['aufgenommen_am'])) ?></td>
-            </tr>
-        <?php endforeach; ?>
-        <?php foreach ($bt_keine as $r): ?>
-            <tr>
-                <td style="<?= $bt_td ?>"><strong><?= bt_h($r['vorname'] . ' ' . $r['name']) ?></strong><br><small><?= bt_h(trim($r['plz'] . ' ' . $r['ort'])) ?></small></td>
-                <td style="<?= $bt_td ?>"><?= bt_h($r['mnr_verein']) ?></td>
-                <td style="<?= $bt_td ?>"><strong>Kein Beitritt</strong> (<?= bt_h($bt_typen[$r['typ']][0] ?? $r['typ']) ?>, <?= bt_h(bt_datum($r['ergebnis_am'])) ?>)</td>
+                <?php endif; ?>
             </tr>
         <?php endforeach; ?>
         </tbody>
