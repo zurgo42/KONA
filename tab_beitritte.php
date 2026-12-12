@@ -10,6 +10,7 @@ $bt_typen = beitritte_typen();
 $bt_sieht_laufende = beitritte_darf_laufende_sehen($pdo, $current_user);
 $bt_darf_eintragen = beitritte_darf_eintragen($pdo, $current_user);
 $bt_ist_verwaltung = beitritte_ist_verwaltung($pdo, $current_user);
+$bt_keine = beitritte_kein_beitritt($pdo, $current_user);
 $bt_darf_einspruch = beitritte_darf_einspruch($current_user);
 $bt_config = beitritte_config($pdo);
 
@@ -61,6 +62,7 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
             <tr><td colspan="7" style="padding:10px 8px 4px;font-weight:bold;background:#f4f6f8;"><?= bt_h($bt_typen[$r['typ']][0] ?? $r['typ']) ?></td></tr>
             <?php endif;
             if ($status === 'einspruch')      { $stil = 'background:#8b0000;color:#fff;'; $text = 'Einspruch durch ' . $r['einspruch_name']; }
+            elseif ($status === 'beschluss')  { $stil = 'background:#ffeb3b;color:#333;'; $text = 'Beitritt gemäß Beschluss ' . $r['ergebnis_text'] . ' – Aufnahme möglich'; }
             elseif ($status === 'frei')       { $stil = 'background:#ffeb3b;color:#333;'; $text = 'Aufnahme möglich'; }
             else                              { $stil = 'background:#ffb74d;color:#333;'; $text = 'Einspruch bis ' . bt_datum($r['einspruch_bis']); }
         ?>
@@ -85,7 +87,7 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
                             <button type="submit" class="btn btn-danger" style="font-size:12px;padding:4px 10px;">Einspruch</button>
                         </form>
                     <?php endif; ?>
-                    <?php if ($status === 'frei' && $bt_ist_verwaltung): ?>
+                    <?php if (in_array($status, ['frei', 'beschluss'], true) && $bt_ist_verwaltung): ?>
                         <form method="POST" action="?tab=beitritte" style="margin:0;">
                             <input type="hidden" name="beitritte_aktion" value="aufnahme">
                             <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
@@ -101,7 +103,24 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
                         </form>
                     <?php endif; ?>
                     </div>
-                    <?php if ($bt_ist_verwaltung && in_array($status, ['offen', 'frei'], true)): ?>
+                    <?php if ($status === 'einspruch' && $bt_darf_eintragen): ?>
+                    <details style="margin-top:6px;">
+                        <summary style="cursor:pointer;font-size:12px;">Ergebnis eintragen</summary>
+                        <form method="POST" action="?tab=beitritte" style="margin-top:8px;display:grid;gap:6px;min-width:260px;background:#fff;color:#333;padding:8px;border-radius:4px;"
+                              onsubmit="return confirm('Ergebnis eintragen? Das lässt sich hier nicht mehr ändern.');">
+                            <input type="hidden" name="beitritte_aktion" value="ergebnis">
+                            <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                            <select name="ergebnis" required>
+                                <option value="">bitte wählen</option>
+                                <option value="kein_beitritt">Kein Beitritt</option>
+                                <option value="beitritt">Beitritt gemäß Beschluss</option>
+                            </select>
+                            <input type="text" name="beschluss" maxlength="60" placeholder="Beschlussnummer, z. B. VS26120101 (bei Beitritt)">
+                            <button type="submit" class="btn btn-primary" style="font-size:12px;padding:4px 10px;">Eintragen</button>
+                        </form>
+                    </details>
+                    <?php endif; ?>
+                    <?php if ($bt_darf_eintragen && in_array($status, ['offen', 'frei'], true)): ?>
                     <details style="margin-top:6px;">
                         <summary style="cursor:pointer;font-size:12px;">Bearbeiten</summary>
                         <form method="POST" action="?tab=beitritte" style="margin-top:8px;display:grid;gap:6px;min-width:260px;background:#fff;color:#333;padding:8px;border-radius:4px;">
@@ -165,7 +184,7 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
 <?php if (beitritte_darf_tab_sehen($current_user)): $erfolgte = beitritte_erfolgte($pdo); ?>
 <div style="background:white;padding:20px;border-radius:8px;margin-bottom:30px;box-shadow:0 2px 4px rgba(0,0,0,0.1);overflow-x:auto;">
     <h3>Erfolgte Aufnahmen der letzten 10 Wochen</h3>
-    <?php if (!$erfolgte): ?>
+    <?php if (!$erfolgte && !$bt_keine): ?>
         <p style="color:#666;">Keine Aufnahmen in den letzten 10 Wochen.</p>
     <?php else: ?>
     <table style="width:100%;border-collapse:collapse;font-size:14px;">
@@ -182,6 +201,13 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
                 <td style="<?= $bt_td ?>"><strong><?= bt_h($r['vorname'] . ' ' . $r['name']) ?></strong><br><small><?= bt_h(trim($r['plz'] . ' ' . $r['ort'])) ?></small></td>
                 <td style="<?= $bt_td ?>"><?= bt_h($r['mnr_verein']) ?></td>
                 <td style="<?= $bt_td ?>"><?= bt_h(($bt_typen[$r['typ']][0] ?? $r['typ']) . ' ab ' . bt_datum($r['aufgenommen_am'])) ?></td>
+            </tr>
+        <?php endforeach; ?>
+        <?php foreach ($bt_keine as $r): ?>
+            <tr>
+                <td style="<?= $bt_td ?>"><strong><?= bt_h($r['vorname'] . ' ' . $r['name']) ?></strong><br><small><?= bt_h(trim($r['plz'] . ' ' . $r['ort'])) ?></small></td>
+                <td style="<?= $bt_td ?>"><?= bt_h($r['mnr_verein']) ?></td>
+                <td style="<?= $bt_td ?>"><strong>Kein Beitritt</strong> (<?= bt_h($bt_typen[$r['typ']][0] ?? $r['typ']) ?>, <?= bt_h(bt_datum($r['ergebnis_am'])) ?>)</td>
             </tr>
         <?php endforeach; ?>
         </tbody>
