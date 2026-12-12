@@ -25,3 +25,6 @@ Wiederaufnahmen, Transfers und Gastmitgliedschaften brauchen eine gesonderte Ent
 - Laufende Vorgänge: Verwaltung, Assistenz, Mitglieder mit Vertraulich-Recht, Vorstand/GF (aktiv >= 18)
 - Liste der erfolgten Aufnahmen: alle mit aktiv > 0
 - Die Regeln stehen gebündelt in `beitritte_helper.php` (Funktionen `beitritte_darf_*`).
+
+## Bearbeiten
+Die Verwaltung (Erkennung über Mitgliedsnummer) kann laufende Einträge über „Bearbeiten“ korrigieren, solange weder Einspruch noch Aufnahme vorliegen. Die Reaktionsfrist bleibt dabei unverändert. Löschen dürfen weiterhin Verwaltung und Assistenz.

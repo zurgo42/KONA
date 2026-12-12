@@ -222,6 +222,26 @@ function beitritte_eintragen($pdo, $user, array $in) {
     return (int)$pdo->lastInsertId();
 }
 
+/** Bearbeiten (nur Verwaltung): Stammdaten korrigieren, solange weder Einspruch noch Aufnahme vorliegen. Die Frist bleibt unverändert. */
+function beitritte_aendern($pdo, $user, $id, array $in) {
+    if (!beitritte_ist_verwaltung($pdo, $user)) throw new RuntimeException('Bearbeiten ist nur der Verwaltung möglich.');
+    $r = beitritte_laden($pdo, $id);
+    if (in_array(beitritte_status($r), ['einspruch', 'aufgenommen'], true)) throw new RuntimeException('Dieser Vorgang kann nicht mehr bearbeitet werden.');
+    $typ = $in['typ'] ?? '';
+    if (!isset(beitritte_typen()[$typ])) throw new InvalidArgumentException('Bitte eine Art des Beitritts wählen.');
+    $vorname = trim($in['vorname'] ?? ''); $name = trim($in['name'] ?? '');
+    if ($vorname === '' || $name === '') throw new InvalidArgumentException('Vorname und Name sind erforderlich.');
+    $zum = trim($in['gewuenscht_zum'] ?? '');
+    $d = DateTime::createFromFormat('Y-m-d', $zum);
+    if (!$d || $d->format('Y-m-d') !== $zum) throw new InvalidArgumentException('Bitte das gewünschte Datum angeben.');
+    $jahr = function ($v) { $v = trim((string)$v); return ($v !== '' && ctype_digit($v) && (int)$v >= 1900 && (int)$v <= 2200) ? (int)$v : null; };
+    $pdo->prepare("UPDATE svbeitritte SET typ=?, vorname=?, name=?, plz=?, ort=?, mnr_verein=?, mitglied_von=?, mitglied_bis=?,
+            gewuenscht_zum=?, erkenntnisse=?, rueckstaende=? WHERE id=?")
+        ->execute([$typ, $vorname, $name, trim($in['plz'] ?? ''), trim($in['ort'] ?? ''), trim($in['mnr_verein'] ?? ''),
+            $jahr($in['mitglied_von'] ?? ''), $jahr($in['mitglied_bis'] ?? ''), $zum,
+            trim($in['erkenntnisse'] ?? ''), trim($in['rueckstaende'] ?? ''), (int)$id]);
+}
+
 function beitritte_laden($pdo, $id) {
     $st = $pdo->prepare("SELECT * FROM svbeitritte WHERE id = ?");
     $st->execute([(int)$id]);

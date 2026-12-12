@@ -101,6 +101,29 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
                         </form>
                     <?php endif; ?>
                     </div>
+                    <?php if ($bt_ist_verwaltung && in_array($status, ['offen', 'frei'], true)): ?>
+                    <details style="margin-top:6px;">
+                        <summary style="cursor:pointer;font-size:12px;">Bearbeiten</summary>
+                        <form method="POST" action="?tab=beitritte" style="margin-top:8px;display:grid;gap:6px;min-width:260px;background:#fff;color:#333;padding:8px;border-radius:4px;">
+                            <input type="hidden" name="beitritte_aktion" value="aendern">
+                            <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+                            <select name="typ" required>
+                                <?php foreach ($bt_typen as $tk => $tv): ?><option value="<?= bt_h($tk) ?>"<?= $tk === $r['typ'] ? ' selected' : '' ?>><?= bt_h($tv[0]) ?></option><?php endforeach; ?>
+                            </select>
+                            <input type="text" name="vorname" required maxlength="100" placeholder="Vorname" value="<?= bt_h($r['vorname']) ?>">
+                            <input type="text" name="name" required maxlength="100" placeholder="Name" value="<?= bt_h($r['name']) ?>">
+                            <input type="text" name="plz" maxlength="10" placeholder="PLZ" value="<?= bt_h($r['plz']) ?>">
+                            <input type="text" name="ort" maxlength="100" placeholder="Ort" value="<?= bt_h($r['ort']) ?>">
+                            <input type="text" name="mnr_verein" maxlength="100" placeholder="MNr / Verein" value="<?= bt_h($r['mnr_verein']) ?>">
+                            <input type="number" name="mitglied_von" min="1900" max="2200" placeholder="Mitglied von" value="<?= bt_h($r['mitglied_von']) ?>">
+                            <input type="number" name="mitglied_bis" min="1900" max="2200" placeholder="Mitglied bis" value="<?= bt_h($r['mitglied_bis']) ?>">
+                            <input type="date" name="gewuenscht_zum" required value="<?= bt_h($r['gewuenscht_zum']) ?>">
+                            <textarea name="erkenntnisse" rows="3" placeholder="Erkenntnisse"><?= bt_h($r['erkenntnisse']) ?></textarea>
+                            <textarea name="rueckstaende" rows="2" placeholder="Zahlungsrückstände"><?= bt_h($r['rueckstaende']) ?></textarea>
+                            <button type="submit" class="btn btn-primary" style="font-size:12px;padding:4px 10px;">Speichern</button>
+                        </form>
+                    </details>
+                    <?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>

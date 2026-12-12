@@ -23,6 +23,9 @@ try {
     } elseif ($aktion === 'aufnahme') {
         beitritte_aufnahme_erfolgt($pdo, $current_user, $id);
         $bt_flash = ['ok', 'Die Aufnahme wurde bestätigt und in die Liste der erfolgten Aufnahmen übernommen.'];
+    } elseif ($aktion === 'aendern') {
+        beitritte_aendern($pdo, $current_user, $id, $_POST);
+        $bt_flash = ['ok', 'Der Eintrag wurde geändert.'];
     } elseif ($aktion === 'loeschen') {
         beitritte_loeschen($pdo, $current_user, $id);
         $bt_flash = ['ok', 'Der Eintrag wurde gelöscht.'];
