@@ -31,7 +31,7 @@ Verwaltung und Assistenz können laufende Einträge über „Bearbeiten“ korri
 
 ## Ergebnis nach einem Einspruch
 Verwaltung und Assistenz tragen nach der Vorstandsentscheidung über „Ergebnis eintragen“ ein (nicht mehr änderbar):
-- **Kein Beitritt:** Der Vorgang verschwindet aus den laufenden Vorgängen. In der unteren Liste (10 Wochen) erscheint die Person mit dem Vermerk „Kein Beitritt“ nur für User mit aktiv > 13.
+- **Kein Beitritt:** Der Vorgang verschwindet aus den laufenden Vorgängen. In der unteren Liste (10 Wochen) erscheint die Person mit dem Vermerk „Kein Beitritt“ für User mit aktiv > 13 sowie Verwaltung und Assistenz.
 - **Beitritt gemäß Beschluss VS…:** Beschlussnummer (beginnt mit VS) ist Pflicht. Der Vorgang steht gelb als „Beitritt gemäß Beschluss … – Aufnahme möglich“, die Verwaltung bestätigt wie sonst mit „Aufnahme erfolgt“.
 
 Die Tabelle `svbeitritte` erhält dafür die Spalten `ergebnis`, `ergebnis_text`, `ergebnis_am`, `ergebnis_von`; sie werden beim ersten Aufruf der Seite (oder durch `tools/init-db.php`) automatisch ergänzt.

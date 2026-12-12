@@ -165,9 +165,9 @@ function beitritte_erfolgte($pdo) {
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** Abgelehnte Beitritte (Kein Beitritt) der letzten 10 Wochen; sichtbar nur für aktiv > 13 */
+/** Abgelehnte Beitritte (Kein Beitritt) der letzten 10 Wochen; sichtbar für aktiv > 13 sowie Verwaltung und Assistenz */
 function beitritte_kein_beitritt($pdo, $user) {
-    if ((int)($user['aktiv'] ?? 0) <= 13) return [];
+    if ((int)($user['aktiv'] ?? 0) <= 13 && !beitritte_darf_eintragen($pdo, $user)) return [];
     $st = $pdo->prepare("SELECT * FROM svbeitritte WHERE ergebnis = 'kein_beitritt' AND aufgenommen_am IS NULL AND ergebnis_am >= ?
         ORDER BY ergebnis_am DESC, id DESC");
     $st->execute([date('Y-m-d', strtotime('-70 days'))]);
