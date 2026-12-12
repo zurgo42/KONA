@@ -15,6 +15,8 @@
 const BEITRITTE_VORGABE_MNR  = '0491';
 const BEITRITTE_VORGABE_MAIL = 'office@verein.de';
 const BEITRITTE_VORGABE_FRIST = 7;
+const BEITRITTE_RESSORT = 'Mitgliederverwaltung';   // Ressort des Vorstandsantrags nach Einspruch (Name in der Ressortliste)
+const BEITRITTE_VERANTWORTLICH = 'Office';          // Verantwortlich für die Umsetzung
 
 /** Typen: Schlüssel => [Bezeichnung, Bezeichnung im Antragstitel, Beschlusstext-Anfang] */
 function beitritte_typen() {
@@ -142,7 +144,7 @@ function beitritte_laufende($pdo) {
 /** Aufnahmen der letzten 10 Wochen */
 function beitritte_erfolgte($pdo) {
     $st = $pdo->prepare("SELECT * FROM svbeitritte WHERE aufgenommen_am IS NOT NULL AND aufgenommen_am >= ?
-        ORDER BY FIELD(typ, 'wiederaufnahme', 'transfer', 'gast'), gewuenscht_zum DESC, id DESC");
+        ORDER BY FIELD(typ, 'wiederaufnahme', 'transfer', 'gast'), aufgenommen_am DESC, id DESC");
     $st->execute([date('Y-m-d', strtotime('-70 days'))]);
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -155,6 +157,41 @@ function beitritte_menue_rot($pdo, $user) {
         $st = $pdo->prepare("SELECT COUNT(*) FROM svbeitritte WHERE aufgenommen_am IS NULL AND einspruch_von IS NULL
             AND einspruch_am IS NULL AND einspruch_bis >= ? AND erkenntnisse IS NOT NULL AND TRIM(erkenntnisse) <> ''");
         $st->execute([date('Y-m-d')]);
+        return (int)$st->fetchColumn() > 0;
+    } catch (\Throwable $e) {
+        return false;
+    }
+}
+
+/** Antragsteller des Vorstandsantrags: der Geschäftsführer (Rolle gf, sonst Funktion GF) */
+function beitritte_gf_member($pdo) {
+    $alle = get_all_members($pdo);
+    foreach ($alle as $m) {
+        if (strtolower((string)($m['role'] ?? '')) === 'gf') return $m;
+    }
+    foreach ($alle as $m) {
+        if (($m['funktion'] ?? '') === 'GF') return $m;
+    }
+    return null;
+}
+
+/** Schlüssel des Ressorts "Mitgliederverwaltung" in der Ressortliste (null, wenn es nicht existiert) */
+function beitritte_ressort_id($pdo) {
+    try {
+        $st = $pdo->prepare("SELECT CAST(" . TABLE_RESSORTS_KEY . " AS CHAR) FROM " . TABLE_RESSORTS . " WHERE Ressort = ? LIMIT 1");
+        $st->execute([BEITRITTE_RESSORT]);
+        $id = $st->fetchColumn();
+        return ($id === false || $id === '') ? null : $id;
+    } catch (\Throwable $e) {
+        return null;
+    }
+}
+
+/** Gehört dieser Antrag zu einem Einspruch bei den Beitritten? */
+function beitritte_ist_beitrittsantrag($pdo, $antrnr) {
+    try {
+        $st = $pdo->prepare("SELECT COUNT(*) FROM svbeitritte WHERE antrnr = ?");
+        $st->execute([$antrnr]);
         return (int)$st->fetchColumn() > 0;
     } catch (\Throwable $e) {
         return false;
@@ -205,12 +242,10 @@ function beitritte_einspruch($pdo, $user, $id) {
     $person = trim($r['vorname'] . ' ' . $r['name']);
     $mnr = trim((string)$r['mnr_verein']);
 
-    // Antragsteller: die (erste auffindbare) Verwaltungs-MNr, sonst die einspruch erhebende Person
-    $antragsteller = $user['member_id'];
-    foreach (array_filter(array_map('trim', explode(',', beitritte_config($pdo)['verwaltung_mnr']))) as $m) {
-        $mem = get_member_by_membership_number($pdo, $m);
-        if ($mem) { $antragsteller = $mem['member_id']; break; }
-    }
+    // Antragsteller ist der GF (Ersatz: die Person, die Einspruch erhebt); Ressort und Verantwortlicher sind vorgegeben
+    $gf = beitritte_gf_member($pdo);
+    $antragsteller = $gf ? $gf['member_id'] : $user['member_id'];
+    $ressort = beitritte_ressort_id($pdo);
 
     require_once __DIR__ . '/antragsnummer_helper.php';
     $pdo->beginTransaction();
@@ -222,9 +257,10 @@ function beitritte_einspruch($pdo, $user, $id) {
         if (trim((string)$r['erkenntnisse']) !== '') $begr .= "\nErkenntnisse: " . trim($r['erkenntnisse']);
         if (trim((string)$r['rueckstaende']) !== '')  $begr .= "\nZahlungsrückstände: " . trim($r['rueckstaende']);
 
-        $pdo->prepare("INSERT INTO " . TABLE_ANTRAEGE . " (antrnr, antrst, bart, int_ext, verein, titel, beschluss, begr, fin, lzugriff)
-                       VALUES (?, ?, 'B', 'i', 'V', ?, ?, ?, '0', NOW())")
-            ->execute([$antrnr, $antragsteller, $titel, $beschluss, $begr]);
+        // Entwurf (Nummer mit A, intern, Vorstandsabstimmung): GF oder Admin stellen ihn zur Abstimmung ein
+        $pdo->prepare("INSERT INTO " . TABLE_ANTRAEGE . " (antrnr, antrst, bart, int_ext, verein, ressort1, verant, titel, beschluss, begr, fin, lzugriff)
+                       VALUES (?, ?, 'B', 'i', 'V', ?, ?, ?, ?, ?, '0', NOW())")
+            ->execute([$antrnr, $antragsteller, $ressort, BEITRITTE_VERANTWORTLICH, $titel, $beschluss, $begr]);
 
         $pdo->prepare("UPDATE svbeitritte SET einspruch_von = ?, einspruch_name = ?, einspruch_am = NOW(), antrnr = ? WHERE id = ? AND einspruch_von IS NULL")
             ->execute([$user['member_id'], $wer, $antrnr, (int)$id]);

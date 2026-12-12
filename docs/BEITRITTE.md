@@ -15,10 +15,11 @@ Wiederaufnahmen, Transfers und Gastmitgliedschaften brauchen eine gesonderte Ent
 2. Vorstand und GF (aktiv >= 18) sehen die Liste und können bis zum Fristende „Einspruch“ erheben.
    Sind bei „Erkenntnisse“ Einträge vorhanden, ist der Menüpunkt für sie rot.
 3. Einspruch: Feld dunkelrot „Einspruch durch Vorname Name“, Mail an die Verwaltung („Keine Aufnahme des …, das bedarf einer Vorstandsentscheidung“)
-   und interner Vorstandsantrag (Entwurf, Antragsteller Verwaltung) mit dem Beschlusstext „Der Wiederaufnahme/Dem Transfer/Der Gastmitgliedschaft … wird zugestimmt“.
-   Der Antrag muss von der Verwaltung noch ergänzt (Ressort, Verantwortlicher) und eingestellt werden.
+   und interner Vorstandsantrag (Entwurf, Antragsteller GF, Ressort Mitgliederverwaltung, Verantwortlich Office) mit dem Beschlusstext
+   „Der Wiederaufnahme/Dem Transfer/Der Gastmitgliedschaft … wird zugestimmt“. Der GF oder ein Admin stellt ihn zur Abstimmung ein
+   („Verbindlich einstellen“). Das Ressort muss in der Ressortliste „Mitgliederverwaltung“ heißen (sonst im Antrag nachtragen).
 4. Kein Einspruch bis Fristende: Feld gelb „Aufnahme möglich“, die Verwaltung sieht „Aufnahme erfolgt“.
-5. Nach „Aufnahme erfolgt“ erscheint die Person in der Liste der erfolgten Aufnahmen der letzten 10 Wochen.
+5. Nach „Aufnahme erfolgt“ erscheint die Person in der Liste der erfolgten Aufnahmen der letzten 10 Wochen, „ab“ ist der Tag des Klicks.
 
 ## Sichtbarkeit
 - Laufende Vorgänge: Verwaltung, Assistenz, Mitglieder mit Vertraulich-Recht, Vorstand/GF (aktiv >= 18)
