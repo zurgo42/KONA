@@ -9,6 +9,13 @@
 
 require_once __DIR__ . '/../config.php';
 
+// Tabellennamen aus der Konfiguration (VTool-Betrieb: antraege/beschluesse/mvbeschluesse/ressortliste,
+// Clean-Installation: svantraege/...). Fallback auf die sv-Namen, falls die Konfiguration sie nicht setzt.
+foreach (['TABLE_ANTRAEGE' => 'svantraege', 'TABLE_BESCHLUESSE' => 'svbeschluesse',
+          'TABLE_MVBESCHLUESSE' => 'svmvbeschluesse', 'TABLE_RESSORTS' => 'svressorts'] as $_k => $_v) {
+    if (!defined($_k)) define($_k, $_v);
+}
+
 try {
     $pdo = new PDO(
         "mysql:host=" . DB_HOST . ";charset=utf8mb4",
@@ -367,7 +374,7 @@ try {
     // =========================================================
 
     // Ressorts-Tabelle
-    $tables[] = "CREATE TABLE IF NOT EXISTS svressorts (
+    $tables[] = "CREATE TABLE IF NOT EXISTS " . TABLE_RESSORTS . " (
         ID INT AUTO_INCREMENT PRIMARY KEY,
         Code VARCHAR(4) DEFAULT NULL COMMENT 'Ressort-Code (z.B. R15)',
         Ressort VARCHAR(100) NOT NULL COMMENT 'Name des Ressorts',
@@ -383,7 +390,7 @@ try {
 
     // Anträge-Tabelle (für Clean-Installationen ohne Adapter)
     // Bewährte VTool-Struktur + moderne Erweiterungen
-    $tables[] = "CREATE TABLE IF NOT EXISTS svantraege (
+    $tables[] = "CREATE TABLE IF NOT EXISTS " . TABLE_ANTRAEGE . " (
         bart VARCHAR(1) DEFAULT NULL,
         praesenz VARCHAR(11) DEFAULT NULL,
         antrnr VARCHAR(10) NOT NULL PRIMARY KEY,
@@ -483,7 +490,7 @@ try {
 
     // Beschlüsse-Tabelle (für Clean-Installationen ohne VTool)
     // Kompatibel mit VTool-Struktur, erweitert um abstimmregel
-    $tables[] = "CREATE TABLE IF NOT EXISTS svbeschluesse (
+    $tables[] = "CREATE TABLE IF NOT EXISTS " . TABLE_BESCHLUESSE . " (
         antrnr VARCHAR(12) NOT NULL PRIMARY KEY,
         fertig VARCHAR(1) DEFAULT NULL,
         wichtig VARCHAR(1) DEFAULT NULL,
@@ -1010,7 +1017,7 @@ try {
 
     // MV-Beschlüsse Tabelle (für Login-System)
     // Im Adapter-System wird die VTool-Tabelle 'mvbeschluesse' verwendet
-    $tables[] = "CREATE TABLE IF NOT EXISTS svmvbeschluesse (
+    $tables[] = "CREATE TABLE IF NOT EXISTS " . TABLE_MVBESCHLUESSE . " (
         antrnr VARCHAR(50) PRIMARY KEY COMMENT 'Antragsnummer (eindeutig)',
         titel VARCHAR(500) DEFAULT NULL COMMENT 'Titel des Beschlusses',
         text TEXT DEFAULT NULL COMMENT 'Beschlusstext',
@@ -1141,6 +1148,14 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     COMMENT='Teilnehmer-Liste für Kalender-Ereignisse mit target_type=list'";
 
+    // Abstimmungs-Erinnerungen (wurde bisher erst bei der ersten Erinnerung in voting_reminder.php angelegt)
+    $tables[] = "CREATE TABLE IF NOT EXISTS svvote_reminders (
+        antrnr VARCHAR(50) NOT NULL,
+        member_id INT NOT NULL,
+        sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (antrnr, member_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+
     // Tabellen erstellen
     echo "<p>Erstelle " . count($tables) . " Tabellen...</p>";
     foreach ($tables as $sql) {
@@ -1149,6 +1164,14 @@ try {
     }
 
     echo "<p style='color: green;'>✓ Alle Tabellen erfolgreich erstellt!</p>";
+
+    // Projektbewertung-Tabellen (werden sonst erst bei der ersten Nutzung angelegt)
+    if (file_exists(__DIR__ . '/../projektbewertung_helper.php')) {
+        require_once __DIR__ . '/../projektbewertung_helper.php';
+        if (function_exists('pb_tabellen_sicherstellen')) {
+            pb_tabellen_sicherstellen($pdo);
+        }
+    }
 
     // =========================================================
     // MIGRATIONS: Fehlende Spalten hinzufügen
@@ -1436,23 +1459,23 @@ try {
     }
 
     // Migration: abstimmregel zu beschluesse hinzufügen (falls Tabelle existiert)
-    $table_check = $pdo->query("SHOW TABLES LIKE 'beschluesse'");
+    $table_check = $pdo->query("SHOW TABLES LIKE '" . TABLE_BESCHLUESSE . "'");
     if ($table_check->fetch()) {
-        $stmt = $pdo->query("SHOW COLUMNS FROM beschluesse LIKE 'abstimmregel'");
+        $stmt = $pdo->query("SHOW COLUMNS FROM " . TABLE_BESCHLUESSE . " LIKE 'abstimmregel'");
         if (!$stmt->fetch()) {
-            echo "<p>Füge Spalte 'abstimmregel' zu beschluesse hinzu...</p>";
-            $pdo->exec("ALTER TABLE beschluesse ADD COLUMN abstimmregel VARCHAR(20) DEFAULT 'einfach' COMMENT 'Abstimmungsregel (einfach, 2/3, etc.)'");
+            echo "<p>Füge Spalte 'abstimmregel' zu " . TABLE_BESCHLUESSE . " hinzu...</p>";
+            $pdo->exec("ALTER TABLE " . TABLE_BESCHLUESSE . " ADD COLUMN abstimmregel VARCHAR(20) DEFAULT 'einfach' COMMENT 'Abstimmungsregel (einfach, 2/3, etc.)'");
             echo ".";
         }
     }
 
     // Migration: abstimmregel zu svbeschluesse hinzufügen (falls Tabelle existiert)
-    $table_check = $pdo->query("SHOW TABLES LIKE 'svbeschluesse'");
+    $table_check = $pdo->query("SHOW TABLES LIKE '" . TABLE_BESCHLUESSE . "'");
     if ($table_check->fetch()) {
-        $stmt = $pdo->query("SHOW COLUMNS FROM svbeschluesse LIKE 'abstimmregel'");
+        $stmt = $pdo->query("SHOW COLUMNS FROM " . TABLE_BESCHLUESSE . " LIKE 'abstimmregel'");
         if (!$stmt->fetch()) {
-            echo "<p>Füge Spalte 'abstimmregel' zu svbeschluesse hinzu...</p>";
-            $pdo->exec("ALTER TABLE svbeschluesse ADD COLUMN abstimmregel VARCHAR(20) DEFAULT 'einfach' COMMENT 'Abstimmungsregel (einfach, 2/3, etc.)'");
+            echo "<p>Füge Spalte 'abstimmregel' zu " . TABLE_BESCHLUESSE . " hinzu...</p>";
+            $pdo->exec("ALTER TABLE " . TABLE_BESCHLUESSE . " ADD COLUMN abstimmregel VARCHAR(20) DEFAULT 'einfach' COMMENT 'Abstimmungsregel (einfach, 2/3, etc.)'");
             echo ".";
         }
     }
@@ -1683,7 +1706,7 @@ try {
     }
 
     // Demo-Ressorts einfügen (nur wenn leer)
-    $stmt = $pdo->query("SELECT COUNT(*) as count FROM svressorts");
+    $stmt = $pdo->query("SELECT COUNT(*) as count FROM " . TABLE_RESSORTS . "");
     if ($stmt->fetch()['count'] == 0) {
         echo "<p>Füge Demo-Ressorts ein...</p>";
 
@@ -1699,7 +1722,7 @@ try {
         ];
 
         $stmt = $pdo->prepare("
-            INSERT INTO svressorts (Ressort, Reihenfolge, aktiv)
+            INSERT INTO " . TABLE_RESSORTS . " (Ressort, Reihenfolge, aktiv)
             VALUES (?, ?, 1)
         ");
 
@@ -1709,7 +1732,7 @@ try {
         }
 
         // Codes automatisch generieren (Rxx-Format)
-        $pdo->exec("UPDATE svressorts SET Code = CONCAT('R', LPAD(ID, 2, '0')) WHERE Code IS NULL");
+        $pdo->exec("UPDATE " . TABLE_RESSORTS . " SET Code = CONCAT('R', LPAD(ID, 2, '0')) WHERE Code IS NULL");
 
         echo "<p style='color: green;'>✓ " . count($ressorts) . " Demo-Ressorts eingefügt (mit Codes)!</p>";
     } else {
@@ -1748,6 +1771,19 @@ try {
         echo "</div>";
     } else {
         echo "<p style='color: orange;'>⚠ Members-Tabelle enthält bereits Einträge - überspringe Default-Admin</p>";
+    }
+
+    // Abschlussprüfung: Existiert jede Tabelle, die dieses Skript anlegen sollte?
+    $erwartet = [];
+    foreach ($tables as $sql) {
+        if (preg_match('/CREATE TABLE IF NOT EXISTS\\s+(\\w+)/', $sql, $m)) $erwartet[] = $m[1];
+    }
+    $vorhanden = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+    $fehlend = array_diff($erwartet, $vorhanden);
+    if ($fehlend) {
+        echo "<p style='color: red;'>✗ Fehlende Tabellen: " . htmlspecialchars(implode(', ', $fehlend)) . "</p>";
+    } else {
+        echo "<p style='color: green;'>✓ Schema-Prüfung: alle " . count($erwartet) . " Tabellen vorhanden (" . TABLE_ANTRAEGE . ", " . TABLE_BESCHLUESSE . ", " . TABLE_MVBESCHLUESSE . ", " . TABLE_RESSORTS . ")</p>";
     }
 
     echo "<p style='color: green; font-weight: bold;'>✓✓✓ Datenbank-Initialisierung abgeschlossen!</p>";
