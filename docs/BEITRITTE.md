@@ -35,3 +35,6 @@ Verwaltung und Assistenz tragen nach der Vorstandsentscheidung über „Ergebnis
 - **Beitritt gemäß Beschluss VS…:** Beschlussnummer (beginnt mit VS) ist Pflicht. Der Vorgang steht gelb als „Beitritt gemäß Beschluss … – Aufnahme möglich“, die Verwaltung bestätigt wie sonst mit „Aufnahme erfolgt“.
 
 Die Tabelle `svbeitritte` erhält dafür die Spalten `ergebnis`, `ergebnis_text`, `ergebnis_am`, `ergebnis_von`; sie werden beim ersten Aufruf der Seite (oder durch `tools/init-db.php`) automatisch ergänzt.
+
+## Rechte Verwaltung und Assistenz
+Zur Vertretung haben Verwaltung und Assistenz in diesem Feature dieselben Rechte: eintragen, bearbeiten, löschen, Ergebnis nach Einspruch eintragen und „Aufnahme erfolgt“ bestätigen.
