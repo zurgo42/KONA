@@ -1194,6 +1194,36 @@ body.dark-mode .init-danger-list {
         </div>
     </div>
 
+    <!-- BEITRITTE SPEZIELLER MITGLIEDER: Einstellungen (Ein-/Ausschalten oben bei den Modulen) -->
+    <div class="admin-section">
+        <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
+            🤝 Beitritte spezieller Mitglieder (Einstellungen)
+        </h3>
+        <div class="admin-section-content collapsed">
+            <?php
+            require_once __DIR__ . '/beitritte_helper.php';
+            $bt_cfg = beitritte_config($pdo);
+            ?>
+            <p style="color:#555;font-size:13px;margin-bottom:14px;">
+                Ein- und ausgeschaltet wird die Funktion oben bei den Modulen („Beitritte spezieller Mitglieder“).
+                Hier stehen die Einstellungen dazu.
+            </p>
+            <form method="POST" action="?tab=admin_init" style="display:flex;flex-direction:column;gap:12px;max-width:560px;">
+                <input type="hidden" name="save_beitritte_config" value="1">
+                <label>MNr der Verwaltung (mehrere kommagetrennt)<br>
+                    <input type="text" name="beitritte_verwaltung_mnr" value="<?= htmlspecialchars($bt_cfg['verwaltung_mnr']) ?>" style="width:100%;padding:6px;">
+                    <small style="color:#888;">Vorgabe: <?= htmlspecialchars(BEITRITTE_VORGABE_MNR) ?></small></label>
+                <label>Mailadresse der Verwaltung<br>
+                    <input type="email" name="beitritte_verwaltung_mail" value="<?= htmlspecialchars($bt_cfg['verwaltung_mail']) ?>" style="width:100%;padding:6px;">
+                    <small style="color:#888;">Vorgabe: <?= htmlspecialchars(BEITRITTE_VORGABE_MAIL) ?></small></label>
+                <label>Reaktionsfrist (Tage)<br>
+                    <input type="number" name="beitritte_frist_tage" min="1" max="60" value="<?= (int)$bt_cfg['frist_tage'] ?>" style="width:120px;padding:6px;">
+                    <small style="color:#888;">Vorgabe: <?= (int)BEITRITTE_VORGABE_FRIST ?></small></label>
+                <div><button type="submit" class="btn-primary">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
     <!-- DOKUMENTEN-TAB-KONFIGURATION -->
     <div class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
