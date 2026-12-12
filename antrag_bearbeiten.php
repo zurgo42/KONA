@@ -672,6 +672,12 @@ if ($antrag['bart'] === 'R') {
 
 $kann_finalisieren = !$blockiert && $wartezeit_erfuellt && substr($antrnr, 0, 1) === 'A' &&
                      ($antrag['antrst'] == $user['member_id'] || $user['aktiv'] >= 18);
+// Anträge aus einem Einspruch bei "Beitritte spezieller Mitglieder": GF oder Admin stellen sie zur Abstimmung ein
+if (!$kann_finalisieren && !$blockiert && $wartezeit_erfuellt && substr($antrnr, 0, 1) === 'A'
+    && ($user['is_admin'] ?? 0) == 1 && is_file(__DIR__ . '/beitritte_helper.php')) {
+    require_once __DIR__ . '/beitritte_helper.php';
+    $kann_finalisieren = beitritte_ist_beitrittsantrag($pdo, $antrnr);
+}
 $kann_verwerfen = ($antrag['antrst'] == $user['member_id'] || $user['aktiv'] >= 19 || $user['funktion'] === 'GF');
 $kann_verkuerzen = ($user['aktiv'] >= 18 && $antrag['antrst'] != $user['member_id'] &&
                     (!$antrag['verk1'] || (!$antrag['verk2'] && $antrag['verk1'] != $user['member_id'])));

@@ -158,7 +158,7 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
             <tr>
                 <td style="<?= $bt_td ?>"><strong><?= bt_h($r['vorname'] . ' ' . $r['name']) ?></strong><br><small><?= bt_h(trim($r['plz'] . ' ' . $r['ort'])) ?></small></td>
                 <td style="<?= $bt_td ?>"><?= bt_h($r['mnr_verein']) ?></td>
-                <td style="<?= $bt_td ?>"><?= bt_h(($bt_typen[$r['typ']][0] ?? $r['typ']) . ' ab ' . bt_datum($r['gewuenscht_zum'] ?: $r['aufgenommen_am'])) ?></td>
+                <td style="<?= $bt_td ?>"><?= bt_h(($bt_typen[$r['typ']][0] ?? $r['typ']) . ' ab ' . bt_datum($r['aufgenommen_am'])) ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
