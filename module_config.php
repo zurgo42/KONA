@@ -20,6 +20,8 @@ function sv_modul_definitionen() {
         'texte'          => ['✍️ Textbearbeitung', 'Gemeinsames Bearbeiten von Texten', 0],
         'vertretung'     => ['🏖️ Abwesenheiten', 'Abwesenheiten und Vertretungen', 0],
         'hinweise'       => ['🔔 Hinweiskasten', 'Kasten mit offenen Aufgaben, Terminen und Abwesenheiten am Seitenanfang', 0],
+        // 4. Wert: Vorgabe, solange kein Schalter gespeichert ist (Standard: an). Beitritte sind vereinsspezifisch: zunächst aus.
+        'beitritte'      => ['🤝 Beitritte spezieller Mitglieder', 'Wiederaufnahmen, Transfers und Gastmitgliedschaften mit Einspruchsfrist des Vorstands (Einstellungen weiter unten)', 0, 0],
     ];
 }
 
@@ -27,7 +29,7 @@ function sv_modul_definitionen() {
 function sv_modul_tab_zuordnung() {
     return [
         'proposals' => 'proposals', 'opinion' => 'opinion', 'kalender' => 'kalender',
-        'mv_beschluesse' => 'mv_beschluesse', 'texte' => 'texte', 'vertretung' => 'vertretung',
+        'mv_beschluesse' => 'mv_beschluesse', 'texte' => 'texte', 'vertretung' => 'vertretung', 'beitritte' => 'beitritte',
     ];
 }
 
@@ -56,7 +58,9 @@ function sv_module_enabled($pdo, $key, $neu_laden = false) {
             $cache = [];
         }
     }
-    return $cache[$key] ?? true;
+    $defs = sv_modul_definitionen();
+    $vorgabe = isset($defs[$key][3]) ? (bool)$defs[$key][3] : true;
+    return $cache[$key] ?? $vorgabe;
 }
 
 /** Für eigenständige Skripte: bricht mit einer Meldung ab, wenn der Bereich ausgeschaltet ist */

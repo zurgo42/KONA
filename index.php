@@ -464,6 +464,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $active_tab === 'meetings') {
     require_once 'process_meetings.php';
 }
 
+// PROCESS BEITRITTE (Beitritte spezieller Mitglieder): Formulare, danach Weiterleitung
+if ($active_tab === 'beitritte' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once 'process_beitritte.php';
+}
+
 // PROCESS PROJEKTBEWERTUNG (temporäres Feature)
 if ($active_tab === 'projekte' && ($_SERVER['REQUEST_METHOD'] === 'POST' || isset($_GET['csv']))) {
     require_once 'process_projektbewertung.php';
@@ -771,7 +776,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
     $sv_org_logo = $sso_config && !empty($sso_config['logo_path']) ? $sso_config['logo_path'] : sv_org_logo($sv_org_name);
     $sv_bereiche = ['proposals' => 'Anträge/Beschlüsse', 'meetings' => 'Sitzungen', 'agenda' => 'Tagesordnung', 'protokolle' => 'Protokolle',
         'termine' => 'Termin finden', 'todos' => 'ToDo/Erledigen', 'opinion' => 'Meinungsbild', 'kalender' => 'Kalender', 'documents' => 'Dokumente',
-        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'admin' => 'Administration', 'admin_init' => 'Administration'];
+        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'admin' => 'Administration', 'admin_init' => 'Administration'];
     $sv_bereich = $sv_bereiche[$active_tab] ?? ucfirst((string)$active_tab);
     ?>
     <div class="header">
@@ -923,6 +928,17 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         </a>
         <?php endif; ?>
 
+        <!-- Beitritte spezieller Mitglieder (Modul 'beitritte'; rot für Vorstand/GF bei Hinweisen auf entgegenstehende Erkenntnisse) -->
+        <?php
+        require_once 'beitritte_helper.php';
+        if (sv_module_enabled($pdo, 'beitritte') && beitritte_darf_tab_sehen($current_user)):
+            $bt_rot = beitritte_menue_rot($pdo, $current_user); ?>
+        <a href="?tab=beitritte" class="<?php echo $active_tab === 'beitritte' ? 'active' : ''; ?>"
+           <?php if ($bt_rot): ?>style="background:#c62828;color:#fff;" title="Offener Beitrittswunsch mit entgegenstehenden Erkenntnissen"<?php endif; ?>>
+            🤝 Beitritte
+        </a>
+        <?php endif; ?>
+
         <!-- Projektbewertung (temporär, nur für freigeschaltete Personen) -->
         <?php
         require_once 'projektbewertung_helper.php';
@@ -1066,6 +1082,11 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
             case 'vertretung':
                 // Vertretungen & Abwesenheiten anzeigen
                 include 'tab_vertretung.php';
+                break;
+
+            case 'beitritte':
+                // Beitritte spezieller Mitglieder (Wiederaufnahme, Transfer, Gastmitgliedschaft)
+                include 'tab_beitritte.php';
                 break;
 
             case 'projekte':

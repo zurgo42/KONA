@@ -1,0 +1,26 @@
+# Beitritte spezieller Mitglieder
+
+Wiederaufnahmen, Transfers und Gastmitgliedschaften brauchen eine gesonderte Entscheidung des Vorstands.
+
+## Einschalten und einstellen
+- Ein-/Ausschalten: Admin > Grundkonfiguration > Module > „Beitritte spezieller Mitglieder“ (Vorgabe: aus)
+- Einstellungen: Grundkonfiguration > „Beitritte spezieller Mitglieder (Einstellungen)“
+  - MNr der Verwaltung (Vorgabe 0491, mehrere kommagetrennt)
+  - Mailadresse der Verwaltung (Vorgabe office@verein.de)
+  - Reaktionsfrist in Tagen (Vorgabe 7)
+- Tabelle `svbeitritte` wird von `tools/init-db.php` angelegt (und bei Bedarf beim ersten Aufruf).
+
+## Ablauf
+1. Verwaltung oder Assistenz (Rolle assistenz oder Funktion VA) tragen den Wunsch ein. Das System setzt „Einspruch bis“ (heute + Frist, orange).
+2. Vorstand und GF (aktiv >= 18) sehen die Liste und können bis zum Fristende „Einspruch“ erheben.
+   Sind bei „Erkenntnisse“ Einträge vorhanden, ist der Menüpunkt für sie rot.
+3. Einspruch: Feld dunkelrot „Einspruch durch Vorname Name“, Mail an die Verwaltung („Keine Aufnahme des …, das bedarf einer Vorstandsentscheidung“)
+   und interner Vorstandsantrag (Entwurf, Antragsteller Verwaltung) mit dem Beschlusstext „Der Wiederaufnahme/Dem Transfer/Der Gastmitgliedschaft … wird zugestimmt“.
+   Der Antrag muss von der Verwaltung noch ergänzt (Ressort, Verantwortlicher) und eingestellt werden.
+4. Kein Einspruch bis Fristende: Feld gelb „Aufnahme möglich“, die Verwaltung sieht „Aufnahme erfolgt“.
+5. Nach „Aufnahme erfolgt“ erscheint die Person in der Liste der erfolgten Aufnahmen der letzten 10 Wochen.
+
+## Sichtbarkeit
+- Laufende Vorgänge: Verwaltung, Assistenz, Mitglieder mit Vertraulich-Recht, Vorstand/GF (aktiv >= 18)
+- Liste der erfolgten Aufnahmen: alle mit aktiv > 0
+- Die Regeln stehen gebündelt in `beitritte_helper.php` (Funktionen `beitritte_darf_*`).

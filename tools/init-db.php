@@ -1173,6 +1173,12 @@ try {
         }
     }
 
+    // Beitritte spezieller Mitglieder
+    if (file_exists(__DIR__ . '/../beitritte_helper.php')) {
+        require_once __DIR__ . '/../beitritte_helper.php';
+        beitritte_tabellen_sicherstellen($pdo);
+    }
+
     // =========================================================
     // MIGRATIONS: Fehlende Spalten hinzufügen
     // =========================================================
