@@ -334,7 +334,7 @@ function beitritte_einspruch($pdo, $user, $id) {
 
 /** "Aufnahme erfolgt" (nur Verwaltung, nur nach Fristablauf ohne Einspruch) */
 function beitritte_aufnahme_erfolgt($pdo, $user, $id) {
-    if (!beitritte_ist_verwaltung($pdo, $user)) throw new RuntimeException('Nur die Verwaltung kann die Aufnahme bestätigen.');
+    if (!beitritte_darf_eintragen($pdo, $user)) throw new RuntimeException('Nur Verwaltung und Assistenz können die Aufnahme bestätigen.');
     $r = beitritte_laden($pdo, $id);
     if (!in_array(beitritte_status($r), ['frei', 'beschluss'], true)) throw new RuntimeException('Die Aufnahme ist noch nicht freigegeben.');
     $pdo->prepare("UPDATE svbeitritte SET aufgenommen_am = CURDATE(), aufgenommen_von = ? WHERE id = ? AND aufgenommen_am IS NULL")

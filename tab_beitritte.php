@@ -87,7 +87,7 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
                             <button type="submit" class="btn btn-danger" style="font-size:12px;padding:4px 10px;">Einspruch</button>
                         </form>
                     <?php endif; ?>
-                    <?php if (in_array($status, ['frei', 'beschluss'], true) && $bt_ist_verwaltung): ?>
+                    <?php if (in_array($status, ['frei', 'beschluss'], true) && $bt_darf_eintragen): ?>
                         <form method="POST" action="?tab=beitritte" style="margin:0;">
                             <input type="hidden" name="beitritte_aktion" value="aufnahme">
                             <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
