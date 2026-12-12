@@ -38,3 +38,6 @@ Die Tabelle `svbeitritte` erhält dafür die Spalten `ergebnis`, `ergebnis_text`
 
 ## Rechte Verwaltung und Assistenz
 Zur Vertretung haben Verwaltung und Assistenz in diesem Feature dieselben Rechte: eintragen, bearbeiten, löschen, Ergebnis nach Einspruch eintragen und „Aufnahme erfolgt“ bestätigen.
+
+## Sortierung der unteren Tabelle
+Wie oben: erst Wiederaufnahmen, dann Transfers, dann Gastmitgliedschaften, jeweils mit eigener Kopfzeile. Innerhalb der Art nach PLZ (dann Name). „Kein Beitritt“-Einträge stehen in ihrer Art, ebenfalls nach PLZ einsortiert.
