@@ -68,6 +68,34 @@ if (!function_exists('fg_beleg_links')) {
         }
         return $h;
     }
+    /** Kompakte Listenzeile (Zahlungen zeigen): eine Zeile pro Vorgang, Belege als Symbole, Bemerkung gekürzt (voller Text als Tooltip) */
+    function fg_zeile_kompakt($pdo, $z, $td, $kasse) {
+        $b = '<td style="' . $td . 'white-space:nowrap;"><strong>' . fg_h($z['belegnr']) . '</strong>';
+        for ($i = 1; $i <= 4; $i++) {
+            $d = (string)($z["scan$i"] ?? '');
+            if (strlen($d) < 4) continue;
+            $b .= ' <a href="' . fg_h(fg_scan_link($d)) . '" target="_blank" rel="noopener" title="' . fg_h(fg_ist_eigenbeleg($d) ? 'Beleg (System)' : $d) . '" style="text-decoration:none;">📎</a>';
+        }
+        if ($kasse) $b .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;">edit</a>';
+        $b .= '</td>';
+        $st = fg_h($z['stichwort']);
+        if ((string)$z['termin'] !== '') $st .= ' <span style="color:#c62828;" title="Termin">⏰' . fg_h(fg_dw($z['termin'])) . '</span>';
+        if ((string)$z['skonto'] !== '') $st .= ' <strong style="color:#c62828;">Skonto!</strong>';
+        $b .= '<td style="' . $td . '">' . $st . '</td>';
+        $b .= '<td style="' . $td . 'text-align:right;white-space:nowrap;">' . fg_euro($z['betrag']) . '</td>';
+        $voll = trim(html_entity_decode(strip_tags(str_ireplace(['<br>', '<br/>', '<br />'], ' | ', (string)$z['bemerkung'])), ENT_QUOTES, 'UTF-8'));
+        $kurz = mb_strlen($voll) > 70 ? mb_substr($voll, 0, 70) . '…' : $voll;
+        $b .= '<td style="' . $td . 'color:#555;" title="' . fg_h($voll) . '">' . fg_h($kurz) . '</td>';
+        $v = [];
+        for ($i = 1; $i <= 6; $i++) {
+            if ((string)$z["f$i"] === '' || (int)$z["f$i"] === 0) continue;
+            $vo = (string)$z["vf$i"]; $c = $GLOBALS['fg_farben'][$vo] ?? '#333';
+            $v[] = '<span style="color:' . $c . ';white-space:nowrap;">' . fg_h(fg_name($pdo, $z["f$i"])) . ' <strong>' . fg_h($vo) . '</strong></span>';
+        }
+        $b .= '<td style="' . $td . '">' . implode(', ', $v) . '</td>';
+        $b .= '<td style="' . $td . 'white-space:nowrap;">' . ((string)$z['bezahlt'] === '' ? '<em>offen</em>' : fg_h(fg_dw($z['bezahlt']))) . '</td>';
+        return $b;
+    }
     function fg_kopfzeile($th, $mit_gezahlt = false) {
         return '<thead><tr><th style="' . $th . '">Beleg</th><th style="' . $th . '">Empfänger / Stichwort</th><th style="' . $th . 'text-align:right;">Betrag €</th>'
             . '<th style="' . $th . '">Bemerkungen</th><th style="' . $th . '">Freigaben</th>' . ($mit_gezahlt ? '<th style="' . $th . '">gezahlt</th>' : '') . '</tr></thead>';
@@ -192,27 +220,28 @@ elseif ($fg_ansicht === 'liste'):
           'auch_offene' => !empty($_GET['offene']), 'auf' => (($_GET['order'] ?? '0') === '1')];
     $zeilen = freigaben_liste($pdo, $fg_user, $f);
 ?>
-    <h3>Alle Freigaben anzeigen</h3>
-    <p style="color:#555;font-size:13px;">Liste der Freigaben und Zahlungsvorgänge seit 2015, auch aus dem bisherigen Freigabetool. Filter nach Zeitraum und Stichwort. Wer nicht Vorstand, GF, Kasse oder Finanzprüfer ist, sieht die eigenen Freigaben.</p>
-    <form method="GET" action="index.php" style="margin-bottom:14px;line-height:2;">
+    <h3 style="margin:0 0 6px 0;">Zahlungen zeigen <small style="font-weight:normal;color:#777;font-size:12px;">(seit 2015, auch Altdaten; ohne Berechtigung „alle“ nur die eigenen Freigaben)</small></h3>
+    <form method="GET" action="index.php" style="margin:0 0 8px 0;line-height:1.7;font-size:13px;">
         <input type="hidden" name="tab" value="freigaben"><input type="hidden" name="ansicht" value="liste">
         von <input type="text" name="start" value="<?= fg_h(fg_dw($start)) ?>" size="10"> bis <input type="text" name="ende" value="<?= fg_h(fg_dw($ende)) ?>" size="10">
         – <label><input type="radio" name="order" value="1"<?= $f['auf'] ? ' checked' : '' ?>> aufsteigend</label>
-        <label><input type="radio" name="order" value="0"<?= !$f['auf'] ? ' checked' : '' ?>> absteigend</label><br>
+        <label><input type="radio" name="order" value="0"<?= !$f['auf'] ? ' checked' : '' ?>> absteigend</label> &nbsp;|
         Suche: <input type="text" name="stichwort" value="<?= fg_h($f['stichwort']) ?>" size="20"> in
         <label><input type="checkbox" name="in[]" value="empf"<?= in_array('empf', $in, true) ? ' checked' : '' ?>> Empfängern</label>
         <label><input type="checkbox" name="in[]" value="stichw"<?= in_array('stichw', $in, true) ? ' checked' : '' ?>> Stichworten</label>
-        <label><input type="checkbox" name="in[]" value="bemerk"<?= in_array('bemerk', $in, true) ? ' checked' : '' ?>> Bemerkungen</label><br>
+        <label><input type="checkbox" name="in[]" value="bemerk"<?= in_array('bemerk', $in, true) ? ' checked' : '' ?>> Bemerkungen</label> &nbsp;|
         <?php if ($alle): ?>Filter: <label><input type="radio" name="filter" value="eigene"<?= $f['nur_eigene'] ? ' checked' : '' ?>> nur meine Freigaben</label>
-        <label><input type="radio" name="filter" value="alle"<?= !$f['nur_eigene'] ? ' checked' : '' ?>> alle Freigaben</label><br><?php endif; ?>
+        <label><input type="radio" name="filter" value="alle"<?= !$f['nur_eigene'] ? ' checked' : '' ?>> alle Freigaben</label> &nbsp;|<?php endif; ?>
         <label><input type="checkbox" name="offene" value="1"<?= $f['auch_offene'] ? ' checked' : '' ?>> auch noch nicht bezahlte Vorgänge</label>
         <button type="submit" class="btn btn-primary" style="font-size:13px;">anzeigen</button>
     </form>
     <?php if (!$zeilen): ?><p style="color:#666;">Keine Datensätze mit diesem Filter gefunden.</p><?php else: ?>
     <p style="font-size:13px;color:#555;"><?= count($zeilen) ?> Datensätze<?= count($zeilen) >= 2000 ? ' (Anzeige auf 2000 begrenzt – bitte Zeitraum eingrenzen)' : '' ?></p>
-    <table style="width:100%;border-collapse:collapse;"><?= fg_kopfzeile($fg_th, true) ?><tbody>
-        <?php foreach ($zeilen as $z): ?><tr><?= fg_zeile_start($pdo, $z, $fg_td, $fg_kasse, false) ?><td style="<?= $fg_td ?>"><?= fg_stimmen($pdo, $z) ?></td>
-            <td style="<?= $fg_td ?>"><?= (string)$z['bezahlt'] === '' ? '<em>offen</em>' : fg_h(fg_dw($z['bezahlt'])) ?></td></tr><?php endforeach; ?>
+    <?php $kth = 'padding:2px 5px;text-align:left;border-bottom:2px solid #ddd;font-size:12px;'; $ktd = 'padding:2px 5px;border-bottom:1px solid #eee;vertical-align:top;font-size:12px;line-height:1.3;'; ?>
+    <table style="width:100%;border-collapse:collapse;"><thead><tr>
+        <th style="<?= $kth ?>">Beleg</th><th style="<?= $kth ?>">Empfänger / Stichwort</th><th style="<?= $kth ?>text-align:right;">Betrag €</th>
+        <th style="<?= $kth ?>">Bemerkung</th><th style="<?= $kth ?>">Freigaben</th><th style="<?= $kth ?>">gezahlt</th></tr></thead><tbody>
+        <?php foreach ($zeilen as $z): ?><tr><?= fg_zeile_kompakt($pdo, $z, $ktd, $fg_kasse) ?></tr><?php endforeach; ?>
     </tbody></table>
     <?php endif;
 
@@ -292,7 +321,14 @@ elseif ($fg_ansicht === 'edit'):
         $kand = [];
         foreach (get_all_members($pdo) as $m) { if ((int)($m['aktiv'] ?? 0) > 0) $kand[] = $m; }
         usort($kand, function ($x, $y) { return strcasecmp($x['last_name'] . $x['first_name'], $y['last_name'] . $y['first_name']); });
-        $nxt = freigaben_naechster_unbearbeiteter($pdo, $belegnr); ?>
+        $nxt = freigaben_naechster_unbearbeiteter($pdo, $belegnr);
+        ob_start(); ?>
+        <div style="grid-column:1/-1;">
+            <?php if ((string)$z['bemerkung'] !== ''): ?><strong>Bisherige Bemerkungen</strong><div style="background:#f6f8fa;padding:8px;border-radius:6px;margin-bottom:6px;"><?= fg_text($z['bemerkung']) ?></div><?php endif; ?>
+            <label><strong>Bemerkung</strong> <small style="color:#888;">(optional<?= (string)$z['bemerkung'] !== '' ? ', wird den bisherigen Bemerkungen angehängt' : '' ?>)</small><br>
+            <textarea name="bemerkung" rows="3" style="width:100%;max-width:700px;padding:6px;"><?= fg_h($fg_ev('bemerkung', '')) ?></textarea></label>
+        </div>
+        <?php $fg_bembox = ob_get_clean(); ?>
     <h3>Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
     <?php if ($nxt): ?><p style="font-size:13px;">Nächster noch nicht bearbeiteter Importvorgang: <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=<?= rawurlencode($nxt['belegnr']) ?>"><?= fg_h($nxt['belegnr']) ?> – <?= fg_h($nxt['stichwort']) ?></a></p><?php endif; ?>
     <?php if (function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3): ?><div style="background:#f6f8fa;padding:10px;margin-bottom:12px;border-radius:6px;"><?= freigaben_iq_html($pdo, $z['ereignr']) ?></div><?php endif; ?>
@@ -305,10 +341,12 @@ elseif ($fg_ansicht === 'edit'):
         <label style="align-self:end;"><input type="checkbox" name="skonto" value="J"<?= ($fg_alt_e !== null ? !empty($fg_alt_e['skonto']) : (string)$z['skonto'] !== '') ? ' checked' : '' ?>> Skonto vereinbart</label>
         <div>Zahlung durch<br><label><input type="radio" name="wer" value="V"<?= $fg_ev('wer', $z['wer'] ?? 'V') !== 'S' ? ' checked' : '' ?>> Verein</label>
             <label><input type="radio" name="wer" value="S"<?= $fg_ev('wer', $z['wer'] ?? '') === 'S' ? ' checked' : '' ?>> Stiftung</label></div>
-        <label>Zahlungsempfänger<br><input type="text" name="ktoinhab" value="<?= fg_h($fg_ev('ktoinhab', $z['ktoinhab'])) ?>" style="width:100%;padding:6px;"></label>
-        <label>IBAN<br><input type="text" name="iban" value="<?= fg_h($fg_ev('iban', $z['iban'])) ?>" style="width:100%;padding:6px;"></label>
-        <label>BIC (falls nötig)<br><input type="text" name="bic" value="<?= fg_h($fg_ev('bic', $z['bic'])) ?>" style="width:100%;padding:6px;"></label>
-        <label style="grid-column:1/-1;">Verwendungszweck<br><input type="text" name="zweck" value="<?= fg_h($fg_ev('zweck', $z['zweck'])) ?>" style="width:100%;padding:6px;"></label>
+        <div style="grid-column:1/-1;max-width:460px;"><strong>Bankdaten</strong> <small style="color:#888;">(optional – für eine spätere SEPA-Überweisung durch das System)</small>
+            <label style="display:block;margin-top:4px;">Zahlungsempfänger<br><input type="text" name="ktoinhab" value="<?= fg_h($fg_ev('ktoinhab', $z['ktoinhab'])) ?>" style="width:100%;padding:6px;"></label>
+            <label style="display:block;margin-top:4px;">IBAN<br><input type="text" name="iban" value="<?= fg_h($fg_ev('iban', $z['iban'])) ?>" style="width:100%;padding:6px;"></label>
+            <label style="display:block;margin-top:4px;">BIC (falls nötig)<br><input type="text" name="bic" value="<?= fg_h($fg_ev('bic', $z['bic'])) ?>" style="width:100%;padding:6px;"></label>
+            <label style="display:block;margin-top:4px;">Verwendungszweck<br><input type="text" name="zweck" value="<?= fg_h($fg_ev('zweck', $z['zweck'])) ?>" style="width:100%;padding:6px;"></label></div>
+        <?= $fg_bembox ?>
         <div style="grid-column:1/-1;"><strong>Freigebende</strong> (bis zu 6)<br>
             <?php for ($i = 1; $i <= 6; $i++): $fid = (int)$z["f$i"]; ?>
             <div style="margin:4px 0;"><?= $i ?>.
@@ -319,6 +357,7 @@ elseif ($fg_ansicht === 'edit'):
             <?php endfor; ?></div>
         <?php else: ?>
         <div style="grid-column:1/-1;"><strong><?= fg_h($z['stichwort']) ?></strong> – <?= fg_euro($z['betrag']) ?> €<br><?= fg_stimmen($pdo, $z) ?><p style="color:#666;font-size:13px;">Bezahlte Vorgänge können nur noch um Belege und Bemerkungen ergänzt werden.</p></div>
+        <?= $fg_bembox ?>
         <?php endif; ?>
         <div style="grid-column:1/-1;"><strong>Belege</strong>
             <?php for ($i = 1; $i <= 4; $i++): $d = (string)$z["scan$i"]; ?>
@@ -326,8 +365,6 @@ elseif ($fg_ansicht === 'edit'):
                     <?php else: ?>Beleg hinzufügen: <input type="file" name="scan<?= $i ?>"><?php endif; ?></div>
             <?php endfor; ?>
             <small style="color:#888;">Erlaubt: <?= fg_h(implode(', ', fg_scan_endungen())) ?></small></div>
-        <div style="grid-column:1/-1;"><strong>Bisherige Bemerkungen</strong><div style="background:#f6f8fa;padding:8px;border-radius:6px;"><?= (string)$z['bemerkung'] !== '' ? fg_text($z['bemerkung']) : '<em>keine</em>' ?></div></div>
-        <label style="grid-column:1/-1;">Neue Bemerkung<br><textarea name="bemerkung" rows="3" style="width:100%;padding:6px;"><?= fg_h($fg_ev('bemerkung', '')) ?></textarea></label>
         <div style="grid-column:1/-1;"><button type="submit" class="btn btn-primary">Speichern</button></div>
     </form>
     <?php if (freigaben_ist_leer($z)): ?>
