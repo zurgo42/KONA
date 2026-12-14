@@ -130,6 +130,9 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
 <?php else: ?>
     <a href="?tab=freigaben&amp;ansicht=<?= $m[0] ?>" class="btn <?= $aktiv_m ? 'btn-primary' : 'btn-secondary' ?>" style="font-size:13px;padding:6px 12px;text-decoration:none;"><?= $m[1] ?></a>
 <?php endif; endforeach; ?>
+    <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="font-size:13px;padding:6px 12px;margin-left:auto;text-decoration:none;"
+       onclick="var w = window.open(this.href, 'vs_beschlussbuch', 'popup=yes,width=1100,height=900,scrollbars=yes,resizable=yes'); if (w) { w.focus(); return false; } return true;"
+       title="Öffnet das Vorstands-Beschlussbuch immer im selben separaten Fenster">📚 Vorstands-Beschlussbuch</a>
 </div>
 
 <?php if ($fg_flash && $fg_flash[1] !== ''): ?>
@@ -329,12 +332,7 @@ elseif ($fg_ansicht === 'edit'):
             <textarea name="bemerkung" rows="3" style="width:100%;max-width:700px;padding:6px;"><?= fg_h($fg_ev('bemerkung', '')) ?></textarea></label>
         </div>
         <?php $fg_bembox = ob_get_clean(); ?>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <h3 style="margin:0;">Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
-        <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="margin-left:auto;text-decoration:none;"
-           onclick="var w = window.open(this.href, 'vs_beschlussbuch', 'popup=yes,width=1100,height=900,scrollbars=yes,resizable=yes'); if (w) { w.focus(); return false; } return true;"
-           title="Öffnet das Vorstands-Beschlussbuch immer im selben separaten Fenster">📚 Vorstands-Beschlussbuch</a>
-    </div>
+    <h3>Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
     <?php if ($nxt): ?><p style="font-size:13px;">Nächster noch nicht bearbeiteter Importvorgang: <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=<?= rawurlencode($nxt['belegnr']) ?>"><?= fg_h($nxt['belegnr']) ?> – <?= fg_h($nxt['stichwort']) ?></a></p><?php endif; ?>
     <?php if (function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3): ?><div style="background:#f6f8fa;padding:10px;margin-bottom:12px;border-radius:6px;"><?= freigaben_iq_html($pdo, $z['ereignr']) ?></div><?php endif; ?>
     <form method="POST" action="?tab=freigaben" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:980px;">
