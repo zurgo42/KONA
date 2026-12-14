@@ -54,6 +54,14 @@ try {
     }
 } catch (\Throwable $e) {
     $fg_flash = ['fehler', $e->getMessage()];
+    // Eingaben nicht verlieren: zurück ins Formular (Dateien können nicht erhalten bleiben)
+    $fg_art = (string)($_POST['freigaben_aktion'] ?? '');
+    if (in_array($fg_art, ['voten', 'offene', 'edit_speichern'], true)) {
+        $_SESSION['freigaben_eingabe'] = ['aktion' => $fg_art, 'belegnr' => (string)($_POST['belegnr'] ?? ''), 'daten' => $_POST];
+        if ($fg_art === 'voten') $fg_ziel .= '&ansicht=meine';
+        if ($fg_art === 'offene') $fg_ziel .= '&ansicht=offene';
+        foreach ((array)($_FILES ?? []) as $fd) if (!empty($fd['name'])) { $fg_flash[1] .= "\nHinweis: Ausgewählte Beleg-Dateien müssen erneut gewählt werden."; break; }
+    }
     if (($_POST['freigaben_aktion'] ?? '') === 'edit_speichern') $fg_ziel .= '&ansicht=edit&belegnr=' . rawurlencode((string)($_POST['belegnr'] ?? ''));
 }
 

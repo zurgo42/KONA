@@ -18,6 +18,13 @@ if ($fg_ansicht === 'meine' && !freigaben_darf_freigeben($fg_user)) $fg_ansicht 
 
 $fg_flash = $_SESSION['freigaben_flash'] ?? null;
 unset($_SESSION['freigaben_flash']);
+// Eingaben nach einer Fehlermeldung wieder einsetzen
+$fg_alt = $_SESSION['freigaben_eingabe'] ?? null;
+unset($_SESSION['freigaben_eingabe']);
+if ($fg_alt && !$fg_flash) $fg_alt = null;
+$fg_alt_d = ($fg_alt && $fg_alt['aktion'] === 'voten' && $fg_ansicht === 'meine') || ($fg_alt && $fg_alt['aktion'] === 'offene' && $fg_ansicht === 'offene') ? (array)$fg_alt['daten'] : [];
+$fg_alt_e = ($fg_alt && $fg_alt['aktion'] === 'edit_speichern' && $fg_ansicht === 'edit' && $fg_alt['belegnr'] === (string)($_GET['belegnr'] ?? '')) ? (array)$fg_alt['daten'] : null;
+$fg_ev = function ($k, $default) use ($fg_alt_e) { return ($fg_alt_e !== null && array_key_exists($k, $fg_alt_e)) ? $fg_alt_e[$k] : $default; };
 
 $fg_th = 'padding:6px;text-align:left;border-bottom:2px solid #ddd;font-size:13px;';
 $fg_td = 'padding:6px;border-bottom:1px solid #eee;vertical-align:top;font-size:13px;';
@@ -116,14 +123,14 @@ if ($fg_ansicht === 'meine'):
                     <td style="<?= $fg_td ?>">
                         <strong>ich:</strong>
                         <select name="vote[<?= fg_h($b) ?>]" style="font-size:13px;">
-                            <?php foreach (FG_VOTEN as $k => $txt): ?><option value="<?= $k ?>"<?= $meinvotum === $k ? ' selected' : '' ?>><?= fg_h($txt) ?></option><?php endforeach; ?>
+                            <?php foreach (FG_VOTEN as $k => $txt): ?><option value="<?= $k ?>"<?= (string)($fg_alt_d['vote'][$b] ?? $meinvotum) === $k ? ' selected' : '' ?>><?= fg_h($txt) ?></option><?php endforeach; ?>
                         </select>
                         <?= fg_stimmen($pdo, $z, $me) ?>
-                        <div style="margin-top:6px;"><textarea name="bem[<?= fg_h($b) ?>]" rows="3" cols="30" placeholder="Meine Bemerkung (optional)"></textarea></div>
+                        <div style="margin-top:6px;"><textarea name="bem[<?= fg_h($b) ?>]" rows="3" cols="30" placeholder="Meine Bemerkung (optional)"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></div>
                         <?php if ($kandidaten): ?>
                         <div style="margin-top:6px;font-size:12px;">Zusätzlich soll freigeben:
                             <select name="zus[<?= fg_h($b) ?>]"><option value="0">– niemand –</option>
-                                <?php foreach ($kandidaten as $m): ?><option value="<?= (int)$m['member_id'] ?>"><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?>
+                                <?php foreach ($kandidaten as $m): ?><option value="<?= (int)$m['member_id'] ?>"<?= (int)($fg_alt_d['zus'][$b] ?? 0) === (int)$m['member_id'] ? ' selected' : '' ?>><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?>
                             </select></div>
                         <?php endif; ?>
                     </td></tr>
@@ -237,10 +244,10 @@ elseif ($fg_ansicht === 'offene'):
                 <td style="<?= $fg_td ?>"><?= fg_stimmen($pdo, $z) ?>
                     <?php if ($s['anzahl'] === 0): ?><div style="color:#c62828;font-size:12px;">Noch keine Freigebenden eingetragen.</div><?php endif; ?>
                     <div style="margin-top:6px;font-size:12px;">
-                        <label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="" checked> keine Aktion</label><br>
-                        <?php if ($s['alle_frei']): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="bezahlt"> als bezahlt markieren</label><br><?php endif; ?>
-                        <?php if ($s['alle_frei'] || $s['abgelehnt']): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="storno"> Vorgang stornieren</label><br><?php endif; ?>
-                        <textarea name="bem[<?= fg_h($b) ?>]" rows="2" cols="28" placeholder="weitere Bemerkung"></textarea></div></td></tr>
+                        <label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value=""<?= ($fg_alt_d['kasse'][$b] ?? '') === '' ? ' checked' : '' ?>> keine Aktion</label><br>
+                        <?php if ($s['alle_frei']): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="bezahlt"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'bezahlt' ? ' checked' : '' ?>> als bezahlt markieren</label><br><?php endif; ?>
+                        <?php if ($s['alle_frei'] || $s['abgelehnt']): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="storno"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'storno' ? ' checked' : '' ?>> Vorgang stornieren</label><br><?php endif; ?>
+                        <textarea name="bem[<?= fg_h($b) ?>]" rows="2" cols="28" placeholder="weitere Bemerkung"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></div></td></tr>
         <?php endforeach; ?>
         </tbody></table>
         <p style="text-align:right;"><button type="submit" class="btn btn-primary">erledigen</button></p>
@@ -265,22 +272,22 @@ elseif ($fg_ansicht === 'edit'):
     <form method="POST" action="?tab=freigaben" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:980px;">
         <input type="hidden" name="freigaben_aktion" value="edit_speichern"><input type="hidden" name="belegnr" value="<?= fg_h($belegnr) ?>">
         <?php if (!$bezahlt): ?>
-        <label>Empfänger / Stichwort<br><input type="text" name="stichwort" maxlength="64" value="<?= fg_h($z['stichwort']) ?>" style="width:100%;padding:6px;"></label>
-        <label>Betrag (Euro)<br><input type="text" name="betrag" value="<?= fg_h((string)(fg_betrag($z['betrag']) ?: '')) ?>" style="width:100%;padding:6px;text-align:right;"></label>
-        <label>Termin (TT.MM.JJJJ)<br><input type="text" name="termin" value="<?= fg_h(fg_dw($z['termin'])) ?>" style="width:100%;padding:6px;"></label>
-        <label style="align-self:end;"><input type="checkbox" name="skonto" value="J"<?= (string)$z['skonto'] !== '' ? ' checked' : '' ?>> Skonto vereinbart</label>
-        <div>Zahlung durch<br><label><input type="radio" name="wer" value="V"<?= ($z['wer'] ?? 'V') !== 'S' ? ' checked' : '' ?>> Verein</label>
-            <label><input type="radio" name="wer" value="S"<?= ($z['wer'] ?? '') === 'S' ? ' checked' : '' ?>> Stiftung</label></div>
-        <label>Zahlungsempfänger<br><input type="text" name="ktoinhab" value="<?= fg_h($z['ktoinhab']) ?>" style="width:100%;padding:6px;"></label>
-        <label>IBAN<br><input type="text" name="iban" value="<?= fg_h($z['iban']) ?>" style="width:100%;padding:6px;"></label>
-        <label>BIC (falls nötig)<br><input type="text" name="bic" value="<?= fg_h($z['bic']) ?>" style="width:100%;padding:6px;"></label>
-        <label style="grid-column:1/-1;">Verwendungszweck<br><input type="text" name="zweck" value="<?= fg_h($z['zweck']) ?>" style="width:100%;padding:6px;"></label>
+        <label>Empfänger / Stichwort<br><input type="text" name="stichwort" maxlength="64" value="<?= fg_h($fg_ev('stichwort', $z['stichwort'])) ?>" style="width:100%;padding:6px;"></label>
+        <label>Betrag (Euro)<br><input type="text" name="betrag" value="<?= fg_h($fg_ev('betrag', (string)(fg_betrag($z['betrag']) ?: ''))) ?>" style="width:100%;padding:6px;text-align:right;"></label>
+        <label>Termin (TT.MM.JJJJ)<br><input type="text" name="termin" value="<?= fg_h($fg_ev('termin', fg_dw($z['termin']))) ?>" style="width:100%;padding:6px;"></label>
+        <label style="align-self:end;"><input type="checkbox" name="skonto" value="J"<?= ($fg_alt_e !== null ? !empty($fg_alt_e['skonto']) : (string)$z['skonto'] !== '') ? ' checked' : '' ?>> Skonto vereinbart</label>
+        <div>Zahlung durch<br><label><input type="radio" name="wer" value="V"<?= $fg_ev('wer', $z['wer'] ?? 'V') !== 'S' ? ' checked' : '' ?>> Verein</label>
+            <label><input type="radio" name="wer" value="S"<?= $fg_ev('wer', $z['wer'] ?? '') === 'S' ? ' checked' : '' ?>> Stiftung</label></div>
+        <label>Zahlungsempfänger<br><input type="text" name="ktoinhab" value="<?= fg_h($fg_ev('ktoinhab', $z['ktoinhab'])) ?>" style="width:100%;padding:6px;"></label>
+        <label>IBAN<br><input type="text" name="iban" value="<?= fg_h($fg_ev('iban', $z['iban'])) ?>" style="width:100%;padding:6px;"></label>
+        <label>BIC (falls nötig)<br><input type="text" name="bic" value="<?= fg_h($fg_ev('bic', $z['bic'])) ?>" style="width:100%;padding:6px;"></label>
+        <label style="grid-column:1/-1;">Verwendungszweck<br><input type="text" name="zweck" value="<?= fg_h($fg_ev('zweck', $z['zweck'])) ?>" style="width:100%;padding:6px;"></label>
         <div style="grid-column:1/-1;"><strong>Freigebende</strong> (bis zu 6)<br>
             <?php for ($i = 1; $i <= 6; $i++): $fid = (int)$z["f$i"]; ?>
             <div style="margin:4px 0;"><?= $i ?>.
-                <?php if ($fid > 0): ?><strong><?= fg_h(fg_name($pdo, $fid)) ?></strong> (Votum <?= fg_h($z["vf$i"]) ?>) <label><input type="checkbox" name="loeschenf<?= $i ?>" value="1"> entfernen</label>
+                <?php if ($fid > 0): ?><strong><?= fg_h(fg_name($pdo, $fid)) ?></strong> (Votum <?= fg_h($z["vf$i"]) ?>) <label><input type="checkbox" name="loeschenf<?= $i ?>" value="1"<?= !empty($fg_alt_e["loeschenf$i"]) ? ' checked' : '' ?>> entfernen</label>
                 <?php else: ?><select name="f<?= $i ?>"><option value="0">– keine Person –</option>
-                    <?php foreach ($kand as $m): ?><option value="<?= (int)$m['member_id'] ?>"><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?></select><?php endif; ?>
+                    <?php foreach ($kand as $m): ?><option value="<?= (int)$m['member_id'] ?>"<?= (int)$fg_ev("f$i", 0) === (int)$m['member_id'] ? ' selected' : '' ?>><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?></select><?php endif; ?>
             </div>
             <?php endfor; ?></div>
         <?php else: ?>
@@ -293,7 +300,7 @@ elseif ($fg_ansicht === 'edit'):
             <?php endfor; ?>
             <small style="color:#888;">Erlaubt: <?= fg_h(implode(', ', fg_scan_endungen())) ?></small></div>
         <div style="grid-column:1/-1;"><strong>Bisherige Bemerkungen</strong><div style="background:#f6f8fa;padding:8px;border-radius:6px;"><?= (string)$z['bemerkung'] !== '' ? fg_text($z['bemerkung']) : '<em>keine</em>' ?></div></div>
-        <label style="grid-column:1/-1;">Neue Bemerkung<br><textarea name="bemerkung" rows="3" style="width:100%;padding:6px;"></textarea></label>
+        <label style="grid-column:1/-1;">Neue Bemerkung<br><textarea name="bemerkung" rows="3" style="width:100%;padding:6px;"><?= fg_h($fg_ev('bemerkung', '')) ?></textarea></label>
         <div style="grid-column:1/-1;"><button type="submit" class="btn btn-primary">Speichern</button></div>
     </form>
     <?php endif;
