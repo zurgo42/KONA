@@ -102,6 +102,20 @@ if ($should_run) {
             error_log('Audit-Log-Bereinigung: ' . $e->getMessage());
         }
 
+        // ---- Zahlungsfreigaben: Abrechnungsdaten täglich ab 4 Uhr aus der Mitgliederdatenbank holen ----
+        try {
+            if (function_exists('sv_module_enabled') && sv_module_enabled($pdo, 'freigaben') && file_exists(__DIR__ . '/freigaben_helper.php')) {
+                require_once __DIR__ . '/freigaben_helper.php';
+                if (!function_exists('multipartmail') && file_exists(__DIR__ . '/mail_functions.php')) require_once __DIR__ . '/mail_functions.php';
+                freigaben_tabellen_sicherstellen($pdo);
+                if (freigaben_import_faellig($pdo)) {
+                    freigaben_import_lauf($pdo);
+                }
+            }
+        } catch (\Throwable $e) {
+            @file_put_contents(__DIR__ . '/pseudo_cron.log', "[" . date('Y-m-d H:i:s') . "] Freigaben-Import: " . $e->getMessage() . "\n", FILE_APPEND);
+        }
+
         // ---- Abstimmungsfrist-Check ----
         // Abstimmungsdauer aus svconfig lesen (Default: 7 Tage)
         $dauer_stmt = @$pdo->query("SELECT config_value FROM svconfig WHERE config_key = 'bart_B_abstimmung_tage' LIMIT 1");

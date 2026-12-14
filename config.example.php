@@ -74,6 +74,14 @@ define('SESSION_TIMEOUT', 3600);  // in Sekunden (1 Stunde)
 // Altsystem/Legacy: __DIR__ . '/../Scans/'       → Scans/ liegt eine Ebene höher (Kompatibilität)
 define('SCANS_DIR', __DIR__ . '/Scans/');
 
+// ============= ZAHLUNGSFREIGABEN: ZUGANG ZUR EXTERNEN MITGLIEDERDATENBANK =============
+// Nur nötig, wenn das Modul "Zahlungsfreigaben" die Abrechnungsdaten automatisch abrufen soll.
+// Diese Werte gehören NUR in die lokale config.php (nicht ins Repository!).
+// define('IQPLUS_BENUTZER', '');
+// define('IQPLUS_PASSWORT', '');
+// define('IQPLUS_ZIP_PASSWORT', '');
+// define('IQPLUS_URL', 'https://db.mensa.de/buchhaltungsdaten');  // optional
+
 // Tabs aktivieren/deaktivieren
 define('ENABLE_DOCUMENTS_TAB', true);  // Dokumenten-Verwaltung aktivieren/deaktivieren
 
