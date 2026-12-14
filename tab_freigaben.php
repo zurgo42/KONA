@@ -16,6 +16,7 @@ $fg_import = freigaben_import_aktiv($pdo);   // Datenimport ist vereinsspezifisc
 if ($fg_ansicht === 'import' && !$fg_import) $fg_ansicht = 'meine';
 if ($fg_ansicht === 'meine' && !freigaben_darf_freigeben($fg_user)) $fg_ansicht = 'liste';
 
+$fg_mit_beleg = (($_COOKIE['fg_beleganzeige'] ?? '1') !== '0');   // Anzeige der Belege in "Meine Freigaben" (Vorgabe: mit)
 $fg_flash = $_SESSION['freigaben_flash'] ?? null;
 unset($_SESSION['freigaben_flash']);
 // Eingaben nach einer Fehlermeldung wieder einsetzen
@@ -41,6 +42,19 @@ if (!function_exists('fg_beleg_links')) {
             $h .= '<br><a href="' . fg_h(fg_scan_link($d)) . '" target="_blank" rel="noopener">' . fg_h($anz) . '</a>';
         }
         return $h;
+    }
+    /** Belege direkt anzeigen (PDF und Bilder eingebettet, andere Dateitypen als Link); der Eigenbeleg des Systems bleibt ein Link */
+    function fg_beleg_inline($z) {
+        $h = '';
+        for ($i = 1; $i <= 4; $i++) {
+            $d = (string)($z["scan$i"] ?? '');
+            if (strlen($d) < 4 || fg_ist_eigenbeleg($d)) continue;
+            $ext = strtolower(pathinfo($d, PATHINFO_EXTENSION)); $u = fg_h(fg_scan_link($d));
+            if ($ext === 'pdf') $h .= '<iframe src="' . $u . '" title="' . fg_h($d) . '" style="width:100%;max-width:900px;height:80vh;min-height:500px;border:1px solid #ccc;margin:6px 0;"></iframe><br>';
+            elseif (in_array($ext, ['jpg', 'jpeg', 'png', 'gif'], true)) $h .= '<a href="' . $u . '" target="_blank" rel="noopener"><img src="' . $u . '" alt="' . fg_h($d) . '" style="max-width:100%;max-height:80vh;border:1px solid #ccc;margin:6px 0;"></a><br>';
+            else $h .= '<a href="' . $u . '" target="_blank" rel="noopener">' . fg_h($d) . '</a> (Dateityp wird nicht eingebettet)<br>';
+        }
+        return $h !== '' ? $h : '<em style="color:#888;">Keine Belege vorhanden.</em>';
     }
     function fg_stimmen($pdo, $z, $ausser = 0) {
         global $fg_farben;
@@ -107,6 +121,11 @@ if ($fg_ansicht === 'meine'):
     }
 ?>
     <h3>Meine offenen Freigaben</h3>
+    <form method="POST" action="?tab=freigaben" style="margin:0 0 10px 0;font-size:13px;">
+        <input type="hidden" name="freigaben_aktion" value="beleganzeige"><input type="hidden" name="mit" value="<?= $fg_mit_beleg ? '0' : '1' ?>">
+        Darstellung: <strong><?= $fg_mit_beleg ? 'mit Belegen direkt in der Seite' : 'als Tabelle ohne Belegansicht' ?></strong>
+        <button type="submit" class="btn btn-secondary" style="font-size:12px;padding:2px 8px;"><?= $fg_mit_beleg ? 'Als Tabelle ohne Belege zeigen' : 'Belege direkt anzeigen' ?></button>
+    </form>
     <p style="color:#555;font-size:13px;">Hier stehen die von der Kasse eingestellten Rechnungen, für die du (ggf. mit anderen) freigabeberechtigt bist. Jeder sieht nur seine eigenen Vorgänge. Bitte Rechnung prüfen, Unklarheiten klären und dann freigeben. Danach findest du den Vorgang unter „Warteschlange“, bis er bezahlt ist.</p>
     <?php if (!$offen): ?>
         <p style="color:#2e7d32;"><strong>Aktuell keine Freigaben offen.</strong></p>
@@ -134,6 +153,7 @@ if ($fg_ansicht === 'meine'):
                             </select></div>
                         <?php endif; ?>
                     </td></tr>
+                <?php if ($fg_mit_beleg): ?><tr><td colspan="5" style="<?= $fg_td ?>background:#fafafa;"><strong><?= fg_h($b) ?> – Belege</strong><br><?= fg_beleg_inline($z) ?></td></tr><?php endif; ?>
             <?php endforeach; ?>
             </tbody>
         </table>
