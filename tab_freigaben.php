@@ -105,21 +105,22 @@ if (!function_exists('fg_beleg_links')) {
         }
         if ($kasse) $b .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;">edit</a>';
         $b .= '</td>';
-        $st = fg_h($z['stichwort']);
+        $st = '<span title="' . fg_h($z['stichwort']) . '">' . fg_h($z['stichwort']) . '</span>';
         if ((string)$z['termin'] !== '') $st .= ' <span style="color:#c62828;" title="Termin">⏰' . fg_h(fg_dw($z['termin'])) . '</span>';
         if ((string)$z['skonto'] !== '') $st .= ' <strong style="color:#c62828;">Skonto!</strong>';
-        $b .= '<td style="' . $td . '">' . $st . '</td>';
+        $b .= '<td style="' . $td . '"><div style="max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' . $st . '</div></td>';
         $b .= '<td style="' . $td . 'text-align:right;white-space:nowrap;">' . fg_euro($z['betrag']) . '</td>';
         $voll = trim(html_entity_decode(strip_tags(str_ireplace(['<br>', '<br/>', '<br />'], ' | ', (string)$z['bemerkung'])), ENT_QUOTES, 'UTF-8'));
-        $kurz = mb_strlen($voll) > 70 ? mb_substr($voll, 0, 70) . '…' : $voll;
-        $b .= '<td style="' . $td . 'color:#555;" title="' . fg_h($voll) . '">' . fg_h($kurz) . '</td>';
+        $b .= '<td style="' . $td . 'color:#555;" title="' . fg_h($voll) . '"><div style="max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' . fg_h($voll) . '</div></td>';
         $v = [];
         for ($i = 1; $i <= 6; $i++) {
             if ((string)$z["f$i"] === '' || (int)$z["f$i"] === 0) continue;
             $vo = (string)$z["vf$i"]; $c = $GLOBALS['fg_farben'][$vo] ?? '#333';
-            $v[] = '<span style="color:' . $c . ';white-space:nowrap;">' . fg_h(fg_name($pdo, $z["f$i"])) . ' <strong>' . fg_h($vo) . '</strong></span>';
+            $nm = trim((string)fg_name($pdo, $z["f$i"])); $teile = preg_split('/\s+/u', $nm);
+            $kn = count($teile) > 1 ? mb_substr($teile[0], 0, 1) . '. ' . implode(' ', array_slice($teile, 1)) : $nm;   // "A. Vorname-Nachname" statt Volltext
+            $v[] = '<span style="color:' . $c . ';" title="' . fg_h($nm) . '">' . fg_h($kn) . ' <strong>' . fg_h($vo) . '</strong></span>';
         }
-        $b .= '<td style="' . $td . '">' . implode(', ', $v) . '</td>';
+        $b .= '<td style="' . $td . 'white-space:nowrap;"><div style="max-width:30vw;overflow:hidden;text-overflow:ellipsis;">' . implode(' · ', $v) . '</div></td>';
         $b .= '<td style="' . $td . 'white-space:nowrap;">' . ((string)$z['bezahlt'] === '' ? '<em>offen</em>' : fg_h(fg_dw($z['bezahlt']))) . '</td>';
         return $b;
     }
@@ -256,23 +257,23 @@ elseif ($fg_ansicht === 'liste'):
     $zeilen = freigaben_liste($pdo, $fg_user, $f);
 ?>
     <h3 style="margin:0 0 6px 0;">Zahlungen zeigen <small style="font-weight:normal;color:#777;font-size:12px;">(seit 2015, auch Altdaten; ohne Berechtigung „alle“ nur die eigenen Freigaben)</small></h3>
-    <form method="GET" action="index.php" style="margin:0 0 8px 0;line-height:1.7;font-size:13px;">
+    <form method="GET" action="index.php" style="margin:0 0 4px 0;line-height:1.5;font-size:12px;">
         <input type="hidden" name="tab" value="freigaben"><input type="hidden" name="ansicht" value="liste">
-        von <input type="text" name="start" value="<?= fg_h(fg_dw($start)) ?>" size="10"> bis <input type="text" name="ende" value="<?= fg_h(fg_dw($ende)) ?>" size="10">
-        – <label><input type="radio" name="order" value="1"<?= $f['auf'] ? ' checked' : '' ?>> aufsteigend</label>
-        <label><input type="radio" name="order" value="0"<?= !$f['auf'] ? ' checked' : '' ?>> absteigend</label> &nbsp;|
-        Suche: <input type="text" name="stichwort" value="<?= fg_h($f['stichwort']) ?>" size="20"> in
-        <label><input type="checkbox" name="in[]" value="empf"<?= in_array('empf', $in, true) ? ' checked' : '' ?>> Empfängern</label>
-        <label><input type="checkbox" name="in[]" value="stichw"<?= in_array('stichw', $in, true) ? ' checked' : '' ?>> Stichworten</label>
-        <label><input type="checkbox" name="in[]" value="bemerk"<?= in_array('bemerk', $in, true) ? ' checked' : '' ?>> Bemerkungen</label> &nbsp;|
-        <?php if ($alle): ?>Filter: <label><input type="radio" name="filter" value="eigene"<?= $f['nur_eigene'] ? ' checked' : '' ?>> nur meine Freigaben</label>
-        <label><input type="radio" name="filter" value="alle"<?= !$f['nur_eigene'] ? ' checked' : '' ?>> alle Freigaben</label> &nbsp;|<?php endif; ?>
-        <label><input type="checkbox" name="offene" value="1"<?= $f['auch_offene'] ? ' checked' : '' ?>> auch noch nicht bezahlte Vorgänge</label>
-        <button type="submit" class="btn btn-primary" style="font-size:13px;">anzeigen</button>
+        von <input type="text" name="start" value="<?= fg_h(fg_dw($start)) ?>" size="10" style="width:auto;padding:1px 4px;font-size:12px;"> bis <input type="text" name="ende" value="<?= fg_h(fg_dw($ende)) ?>" size="10" style="width:auto;padding:1px 4px;font-size:12px;">
+        – <label style="display:inline;margin:0;font-weight:normal;"><input type="radio" name="order" value="1"<?= $f['auf'] ? ' checked' : '' ?>> aufsteigend</label>
+        <label style="display:inline;margin:0;font-weight:normal;"><input type="radio" name="order" value="0"<?= !$f['auf'] ? ' checked' : '' ?>> absteigend</label> &nbsp;|
+        Suche: <input type="text" name="stichwort" value="<?= fg_h($f['stichwort']) ?>" size="20" style="width:auto;padding:1px 4px;font-size:12px;"> in
+        <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="in[]" value="empf"<?= in_array('empf', $in, true) ? ' checked' : '' ?>> Empfängern</label>
+        <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="in[]" value="stichw"<?= in_array('stichw', $in, true) ? ' checked' : '' ?>> Stichworten</label>
+        <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="in[]" value="bemerk"<?= in_array('bemerk', $in, true) ? ' checked' : '' ?>> Bemerkungen</label> &nbsp;|
+        <?php if ($alle): ?>Filter: <label style="display:inline;margin:0;font-weight:normal;"><input type="radio" name="filter" value="eigene"<?= $f['nur_eigene'] ? ' checked' : '' ?>> nur meine Freigaben</label>
+        <label style="display:inline;margin:0;font-weight:normal;"><input type="radio" name="filter" value="alle"<?= !$f['nur_eigene'] ? ' checked' : '' ?>> alle Freigaben</label> &nbsp;|<?php endif; ?>
+        <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="offene" value="1"<?= $f['auch_offene'] ? ' checked' : '' ?>> auch noch nicht bezahlte Vorgänge</label>
+        <button type="submit" class="btn btn-primary" style="font-size:12px;padding:2px 10px;">anzeigen</button>
     </form>
     <?php if (!$zeilen): ?><p style="color:#666;">Keine Datensätze mit diesem Filter gefunden.</p><?php else: ?>
-    <p style="font-size:13px;color:#555;"><?= count($zeilen) ?> Datensätze<?= count($zeilen) >= 2000 ? ' (Anzeige auf 2000 begrenzt – bitte Zeitraum eingrenzen)' : '' ?></p>
-    <?php $kth = 'padding:2px 5px;text-align:left;border-bottom:2px solid #ddd;font-size:12px;'; $ktd = 'padding:2px 5px;border-bottom:1px solid #eee;vertical-align:top;font-size:12px;line-height:1.3;'; ?>
+    <p style="font-size:12px;color:#555;margin:2px 0;"><?= count($zeilen) ?> Datensätze<?= count($zeilen) >= 2000 ? ' (Anzeige auf 2000 begrenzt – bitte Zeitraum eingrenzen)' : '' ?></p>
+    <?php $kth = 'padding:1px 5px;text-align:left;border-bottom:2px solid #ddd;font-size:12px;'; $ktd = 'padding:1px 5px;border-bottom:1px solid #eee;vertical-align:middle;font-size:12px;line-height:1.2;'; ?>
     <table style="width:100%;border-collapse:collapse;"><thead><tr>
         <th style="<?= $kth ?>">Beleg</th><th style="<?= $kth ?>">Empfänger / Stichwort</th><th style="<?= $kth ?>text-align:right;">Betrag €</th>
         <th style="<?= $kth ?>">Bemerkung</th><th style="<?= $kth ?>">Freigaben</th><th style="<?= $kth ?>">gezahlt</th></tr></thead><tbody>
