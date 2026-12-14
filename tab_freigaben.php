@@ -329,7 +329,12 @@ elseif ($fg_ansicht === 'edit'):
             <textarea name="bemerkung" rows="3" style="width:100%;max-width:700px;padding:6px;"><?= fg_h($fg_ev('bemerkung', '')) ?></textarea></label>
         </div>
         <?php $fg_bembox = ob_get_clean(); ?>
-    <h3>Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h3 style="margin:0;">Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
+        <a href="beschlussbuch.php" target="vs_beschlussbuch" class="btn btn-secondary" style="margin-left:auto;text-decoration:none;"
+           onclick="var w = window.open(this.href, 'vs_beschlussbuch', 'popup=yes,width=1100,height=900,scrollbars=yes,resizable=yes'); if (w) { w.focus(); return false; } return true;"
+           title="Öffnet das Vorstands-Beschlussbuch immer im selben separaten Fenster">📚 Vorstands-Beschlussbuch</a>
+    </div>
     <?php if ($nxt): ?><p style="font-size:13px;">Nächster noch nicht bearbeiteter Importvorgang: <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=<?= rawurlencode($nxt['belegnr']) ?>"><?= fg_h($nxt['belegnr']) ?> – <?= fg_h($nxt['stichwort']) ?></a></p><?php endif; ?>
     <?php if (function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3): ?><div style="background:#f6f8fa;padding:10px;margin-bottom:12px;border-radius:6px;"><?= freigaben_iq_html($pdo, $z['ereignr']) ?></div><?php endif; ?>
     <form method="POST" action="?tab=freigaben" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:980px;">
@@ -340,21 +345,24 @@ elseif ($fg_ansicht === 'edit'):
         <label>Betrag (Euro)<br><input type="text" name="betrag" value="<?= fg_h($fg_ev('betrag', (string)(fg_betrag($z['betrag']) ?: ''))) ?>" style="width:100%;padding:6px;text-align:right;"></label>
         <label>Termin (TT.MM.JJJJ)<br><input type="text" name="termin" value="<?= fg_h($fg_ev('termin', fg_dw($z['termin']))) ?>" style="width:100%;padding:6px;"></label>
         <label style="align-self:end;"><input type="checkbox" name="skonto" value="J"<?= ($fg_alt_e !== null ? !empty($fg_alt_e['skonto']) : (string)$z['skonto'] !== '') ? ' checked' : '' ?>> Skonto vereinbart</label>
-        <div style="grid-column:1/-1;">Zahlung durch: <label><input type="radio" name="wer" value="V"<?= $fg_ev('wer', $z['wer'] ?? 'V') !== 'S' ? ' checked' : '' ?>> Verein</label>
-            <label><input type="radio" name="wer" value="S"<?= $fg_ev('wer', $z['wer'] ?? '') === 'S' ? ' checked' : '' ?>> Stiftung</label></div>
-        <div style="grid-column:1/-1;max-width:460px;"><strong>Bankdaten</strong> <small style="color:#888;">(optional – für eine spätere SEPA-Überweisung durch das System)</small>
-            <label style="display:block;margin-top:4px;">Zahlungsempfänger<br><input type="text" name="ktoinhab" value="<?= fg_h($fg_ev('ktoinhab', $z['ktoinhab'])) ?>" style="width:100%;padding:6px;"></label>
-            <label style="display:block;margin-top:4px;">IBAN<br><input type="text" name="iban" value="<?= fg_h($fg_ev('iban', $z['iban'])) ?>" style="width:100%;padding:6px;"></label>
-            <label style="display:block;margin-top:4px;">BIC (falls nötig)<br><input type="text" name="bic" value="<?= fg_h($fg_ev('bic', $z['bic'])) ?>" style="width:100%;padding:6px;"></label>
-            <label style="display:block;margin-top:4px;">Verwendungszweck<br><input type="text" name="zweck" value="<?= fg_h($fg_ev('zweck', $z['zweck'])) ?>" style="width:100%;padding:6px;"></label></div>
-        <div style="grid-column:1/-1;"><strong>Freigebende</strong> (bis zu 6)<br>
+        <div style="grid-column:1/-1;display:flex;gap:16px;align-items:center;flex-wrap:wrap;"><span>Zahlung durch:</span>
+            <label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="radio" name="wer" value="V"<?= $fg_ev('wer', $z['wer'] ?? 'V') !== 'S' ? ' checked' : '' ?>> Verein</label>
+            <label style="display:inline-flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="radio" name="wer" value="S"<?= $fg_ev('wer', $z['wer'] ?? '') === 'S' ? ' checked' : '' ?>> Stiftung</label></div>
+        <div style="grid-column:1/-1;max-width:760px;"><strong>Bankdaten</strong> <small style="color:#888;">(optional – für eine spätere SEPA-Überweisung durch das System)</small>
+            <label style="display:block;margin:4px 0 0 0;">Zahlungsempfänger<br><input type="text" name="ktoinhab" value="<?= fg_h($fg_ev('ktoinhab', $z['ktoinhab'])) ?>" style="width:100%;padding:6px;"></label>
+            <div style="display:flex;gap:10px;margin-top:4px;">
+                <label style="flex:2;margin:0;">IBAN<br><input type="text" name="iban" value="<?= fg_h($fg_ev('iban', $z['iban'])) ?>" style="width:100%;padding:6px;"></label>
+                <label style="flex:1;margin:0;">BIC (falls nötig)<br><input type="text" name="bic" value="<?= fg_h($fg_ev('bic', $z['bic'])) ?>" style="width:100%;padding:6px;"></label></div>
+            <label style="display:block;margin:4px 0 0 0;">Verwendungszweck<br><input type="text" name="zweck" value="<?= fg_h($fg_ev('zweck', $z['zweck'])) ?>" style="width:100%;padding:6px;"></label></div>
+        <div style="grid-column:1/-1;"><strong>Freigebende</strong> (bis zu 6)
+            <div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;">
             <?php for ($i = 1; $i <= 6; $i++): $fid = (int)$z["f$i"]; ?>
-            <div style="margin:4px 0;">
-                <?php if ($fid > 0): ?><strong><?= fg_h(fg_name($pdo, $fid)) ?></strong> (Votum <?= fg_h($z["vf$i"]) ?>) <label><input type="checkbox" name="loeschenf<?= $i ?>" value="1"<?= !empty($fg_alt_e["loeschenf$i"]) ? ' checked' : '' ?>> entfernen</label>
-                <?php else: ?><select name="f<?= $i ?>"><option value="0">– keine Person –</option>
+            <div style="min-width:210px;">
+                <?php if ($fid > 0): ?><strong><?= fg_h(fg_name($pdo, $fid)) ?></strong> (Votum <?= fg_h($z["vf$i"]) ?>) <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="loeschenf<?= $i ?>" value="1"<?= !empty($fg_alt_e["loeschenf$i"]) ? ' checked' : '' ?>> entfernen</label>
+                <?php else: ?><select name="f<?= $i ?>" style="width:auto;min-width:200px;max-width:260px;padding:4px;font-size:13px;"><option value="0">– keine Person –</option>
                     <?php foreach ($kand as $m): ?><option value="<?= (int)$m['member_id'] ?>"<?= (int)$fg_ev("f$i", 0) === (int)$m['member_id'] ? ' selected' : '' ?>><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?></select><?php endif; ?>
             </div>
-            <?php endfor; ?></div>
+            <?php endfor; ?></div></div>
         <?php else: ?>
         <div style="grid-column:1/-1;"><strong><?= fg_h($z['stichwort']) ?></strong> – <?= fg_euro($z['betrag']) ?> €<br><?= fg_stimmen($pdo, $z) ?><p style="color:#666;font-size:13px;">Bezahlte Vorgänge können nur noch um Belege und Bemerkungen ergänzt werden.</p></div>
         <?= $fg_bembox ?>
