@@ -469,6 +469,11 @@ if ($active_tab === 'beitritte' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     require_once 'process_beitritte.php';
 }
 
+// PROCESS FREIGABEN (Zahlungsfreigaben): Formulare, danach Weiterleitung
+if ($active_tab === 'freigaben' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once 'process_freigaben.php';
+}
+
 // PROCESS PROJEKTBEWERTUNG (temporäres Feature)
 if ($active_tab === 'projekte' && ($_SERVER['REQUEST_METHOD'] === 'POST' || isset($_GET['csv']))) {
     require_once 'process_projektbewertung.php';
@@ -776,7 +781,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
     $sv_org_logo = $sso_config && !empty($sso_config['logo_path']) ? $sso_config['logo_path'] : sv_org_logo($sv_org_name);
     $sv_bereiche = ['proposals' => 'Anträge/Beschlüsse', 'meetings' => 'Sitzungen', 'agenda' => 'Tagesordnung', 'protokolle' => 'Protokolle',
         'termine' => 'Termin finden', 'todos' => 'ToDo/Erledigen', 'opinion' => 'Meinungsbild', 'kalender' => 'Kalender', 'documents' => 'Dokumente',
-        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'admin' => 'Administration', 'admin_init' => 'Administration'];
+        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'admin' => 'Administration', 'admin_init' => 'Administration'];
     $sv_bereich = $sv_bereiche[$active_tab] ?? ucfirst((string)$active_tab);
     ?>
     <div class="header">
@@ -939,6 +944,17 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         </a>
         <?php endif; ?>
 
+        <!-- Zahlungsfreigaben (Modul 'freigaben'; rot, wenn eigene Freigaben offen sind) -->
+        <?php
+        require_once 'freigaben_helper.php';
+        if (sv_module_enabled($pdo, 'freigaben') && freigaben_darf_tab_sehen($current_user)):
+            $fg_offen = freigaben_darf_freigeben($current_user) ? freigaben_anzahl_offen($pdo, $current_user) : 0; ?>
+        <a href="?tab=freigaben" class="<?php echo $active_tab === 'freigaben' ? 'active' : ''; ?>"
+           <?php if ($fg_offen > 0): ?>style="background:#c62828;color:#fff;" title="<?php echo (int)$fg_offen; ?> offene Freigabe(n)"<?php endif; ?>>
+            💶 Zahlungen<?php if ($fg_offen > 0): ?> (<?php echo (int)$fg_offen; ?>)<?php endif; ?>
+        </a>
+        <?php endif; ?>
+
         <!-- Projektbewertung (temporär, nur für freigeschaltete Personen) -->
         <?php
         require_once 'projektbewertung_helper.php';
@@ -1087,6 +1103,11 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
             case 'beitritte':
                 // Beitritte spezieller Mitglieder (Wiederaufnahme, Transfer, Gastmitgliedschaft)
                 include 'tab_beitritte.php';
+                break;
+
+            case 'freigaben':
+                // Zahlungsfreigaben (Freigabe, Liste, Import, Kasse)
+                include 'tab_freigaben.php';
                 break;
 
             case 'projekte':

@@ -17,6 +17,26 @@ if (!isset($_SESSION['member_id'])) {
 
 $raw = $_GET['f'] ?? '';
 
+// Belege der Zahlungsfreigaben: nur für Berechtigte des Moduls (Freigebende, Kasse, Vorstand, Finanzprüfer ...)
+if (isset($pdo) && is_file(__DIR__ . '/freigaben_helper.php')) {
+    try {
+        $fg_st = $pdo->prepare("SELECT 1 FROM freigabe WHERE scan1 = ? OR scan2 = ? OR scan3 = ? OR scan4 = ? LIMIT 1");
+        $fg_name = basename($raw);
+        $fg_st->execute([$fg_name, $fg_name, $fg_name, $fg_name]);
+        if ($fg_st->fetchColumn()) {
+            require_once __DIR__ . '/member_functions.php';
+            require_once __DIR__ . '/freigaben_helper.php';
+            $fg_u = get_member_by_id($pdo, $_SESSION['member_id']);
+            if (!$fg_u || !freigaben_darf_liste($fg_u)) {
+                header('HTTP/1.1 403 Forbidden');
+                exit('Zugriff verweigert.');
+            }
+        }
+    } catch (\Throwable $e) {
+        // Tabelle freigabe existiert nicht (Modul nicht genutzt): normale Prüfung
+    }
+}
+
 // Sicherheit: Nur Dateien aus Scans/ erlaubt, keine Pfad-Traversal
 $filename = basename($raw); // Entfernt jedes Verzeichnis
 if ($filename === '' || $filename === '.' || $filename === '..') {

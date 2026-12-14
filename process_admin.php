@@ -78,7 +78,7 @@ if (isset($_POST['init_system_password'])) {
 
 // Alle Aktionen der Grundkonfiguration nur mit gültigem System-Admin-Passwort
 foreach (['add_ressort', 'edit_ressort', 'delete_ressort', 'save_terminology', 'save_aktiv_levels', 'save_antragstypen',
-          'save_voting_rules', 'send_test_mail_form', 'save_modules', 'save_documents_config', 'save_notifications', 'save_beitritte_config'] as $__init_aktion) {
+          'save_voting_rules', 'send_test_mail_form', 'save_modules', 'save_documents_config', 'save_notifications', 'save_beitritte_config', 'save_freigaben_config'] as $__init_aktion) {
     if (isset($_POST[$__init_aktion]) && !sv_init_passwort_ok()) {
         $_SESSION['error'] = 'Zugriff verweigert: Für die Grundkonfiguration ist das System-Admin-Passwort erforderlich.';
         header('Location: ?tab=admin_init');
@@ -1988,6 +1988,22 @@ if (isset($_POST['save_beitritte_config'])) {
     try {
         beitritte_config_speichern($pdo, $_POST['beitritte_verwaltung_mnr'] ?? '', $_POST['beitritte_verwaltung_mail'] ?? '', $_POST['beitritte_frist_tage'] ?? BEITRITTE_VORGABE_FRIST);
         $success_message = 'Einstellungen für Beitritte gespeichert.';
+    } catch (InvalidArgumentException $e) {
+        $error_message = $e->getMessage();
+    } catch (PDOException $e) {
+        $error_message = "Fehler beim Speichern: " . $e->getMessage();
+    }
+}
+
+// ============================================================
+// Zahlungsfreigaben: Einstellungen speichern
+// POST-Parameter: save_freigaben_config, freigaben_schwelle, freigaben_import_mail
+// ============================================================
+if (isset($_POST['save_freigaben_config'])) {
+    require_once __DIR__ . '/freigaben_helper.php';
+    try {
+        freigaben_config_speichern($pdo, $_POST['freigaben_schwelle'] ?? FG_SCHWELLE_VORGABE, $_POST['freigaben_import_mail'] ?? '');
+        $success_message = 'Einstellungen für Zahlungsfreigaben gespeichert.';
     } catch (InvalidArgumentException $e) {
         $error_message = $e->getMessage();
     } catch (PDOException $e) {

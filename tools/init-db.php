@@ -1179,6 +1179,12 @@ try {
         beitritte_tabellen_sicherstellen($pdo);
     }
 
+    // Zahlungsfreigaben (Tabellen wie im alten VTool; vorhandene Altdaten bleiben unberührt)
+    if (file_exists(__DIR__ . '/../freigaben_helper.php')) {
+        require_once __DIR__ . '/../freigaben_helper.php';
+        freigaben_tabellen_sicherstellen($pdo);
+    }
+
     // =========================================================
     // MIGRATIONS: Fehlende Spalten hinzufügen
     // =========================================================
