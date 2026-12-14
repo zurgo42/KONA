@@ -43,18 +43,45 @@ if (!function_exists('fg_beleg_links')) {
         }
         return $h;
     }
-    /** Belege direkt anzeigen (PDF und Bilder eingebettet, andere Dateitypen als Link); der Eigenbeleg des Systems bleibt ein Link */
+    /** Belege direkt anzeigen: links eine schmale Vorschauleiste (Anzahl und Auswahl der Dokumente), rechts das gewählte Dokument groß
+     *  (PDF/Bilder eingebettet, andere Dateitypen als Link); der vom System erzeugte Eigenbeleg bleibt ein Link */
     function fg_beleg_inline($z) {
-        $h = '';
+        static $js = false;
+        $docs = []; $andere = '';
         for ($i = 1; $i <= 4; $i++) {
             $d = (string)($z["scan$i"] ?? '');
             if (strlen($d) < 4 || fg_ist_eigenbeleg($d)) continue;
-            $ext = strtolower(pathinfo($d, PATHINFO_EXTENSION)); $u = fg_h(fg_scan_link($d));
-            if ($ext === 'pdf') $h .= '<iframe src="' . $u . '" title="' . fg_h($d) . '" style="width:100%;max-width:900px;height:80vh;min-height:500px;border:1px solid #ccc;margin:6px 0;"></iframe><br>';
-            elseif (in_array($ext, ['jpg', 'jpeg', 'png', 'gif'], true)) $h .= '<a href="' . $u . '" target="_blank" rel="noopener"><img src="' . $u . '" alt="' . fg_h($d) . '" style="max-width:100%;max-height:80vh;border:1px solid #ccc;margin:6px 0;"></a><br>';
-            else $h .= '<a href="' . $u . '" target="_blank" rel="noopener">' . fg_h($d) . '</a> (Dateityp wird nicht eingebettet)<br>';
+            $ext = strtolower(pathinfo($d, PATHINFO_EXTENSION));
+            if (in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'gif'], true)) $docs[] = [$d, $ext];
+            else $andere .= '<div style="margin-top:4px;"><a href="' . fg_h(fg_scan_link($d)) . '" target="_blank" rel="noopener">📄 ' . fg_h($d) . '</a> <small style="color:#888;">(Dateityp wird nicht eingebettet)</small></div>';
         }
-        return $h !== '' ? $h : '<em style="color:#888;">Keine Belege vorhanden.</em>';
+        if (!$docs) return $andere !== '' ? $andere : '<em style="color:#888;">Keine Belege vorhanden.</em>';
+        $id = 'fgdoc' . substr(md5((string)$z['belegnr']), 0, 8);
+        $h = '';
+        if (!$js) {
+            $js = true;
+            $h .= '<script>function fgDoc(id,url,el){var f=document.getElementById(id);if(f){f.src=url;}var l=document.querySelectorAll("#"+id+"-leiste .fgtile");for(var i=0;i<l.length;i++){l[i].style.outline="";}el.style.outline="3px solid #1976d2";}</script>';
+        }
+        $url = function ($d, $ext) { $u = fg_scan_link($d); return $ext === 'pdf' ? $u . '#view=FitH&navpanes=0' : $u; };
+        $h .= '<div style="display:flex;gap:10px;align-items:flex-start;">';
+        // schmale Vorschauleiste
+        $h .= '<div id="' . $id . '-leiste" style="flex:0 0 96px;display:flex;flex-direction:column;gap:6px;">'
+            . '<div style="font-size:11px;color:#666;">' . count($docs) . ' ' . (count($docs) === 1 ? 'Dokument' : 'Dokumente') . '</div>';
+        foreach ($docs as $n => $dd) {
+            $u = fg_h($url($dd[0], $dd[1]));
+            $inh = in_array($dd[1], ['jpg', 'jpeg', 'png', 'gif'], true)
+                ? '<img src="' . fg_h(fg_scan_link($dd[0])) . '" alt="" style="width:100%;height:64px;object-fit:cover;display:block;">'
+                : '<div style="height:64px;display:flex;align-items:center;justify-content:center;font-size:28px;background:#fff;">📄</div>';
+            $h .= '<div class="fgtile" role="button" tabindex="0" onclick="fgDoc(\'' . $id . '\',\'' . $u . '\',this)" title="' . fg_h($dd[0]) . '" style="cursor:pointer;border:1px solid #bbb;border-radius:4px;overflow:hidden;background:#fff;' . ($n === 0 ? 'outline:3px solid #1976d2;' : '') . '">'
+                . $inh . '<div style="font-size:10px;padding:2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#333;">' . fg_h($dd[0]) . '</div></div>';
+        }
+        $h .= '</div>';
+        // große Anzeige rechts
+        $h .= '<div style="flex:1;min-width:0;background:#e3e3e3;padding:6px;border-radius:4px;">'
+            . '<iframe id="' . $id . '" src="' . fg_h($url($docs[0][0], $docs[0][1])) . '" title="Beleg" style="width:100%;height:85vh;min-height:560px;border:1px solid #bbb;background:#e3e3e3;display:block;"></iframe>'
+            . '<div style="font-size:11px;margin-top:4px;"><a href="' . fg_h(fg_scan_link($docs[0][0])) . '" target="_blank" rel="noopener">in neuem Fenster öffnen</a></div></div>';
+        $h .= '</div>' . $andere;
+        return $h;
     }
     function fg_stimmen($pdo, $z, $ausser = 0) {
         global $fg_farben;
@@ -173,7 +200,7 @@ if ($fg_ansicht === 'meine'):
                     <td style="<?= $fg_sp ?>border-top:3px solid #ccc;vertical-align:top;"><?= fg_stimmen($pdo, $z, $me) ?: '<span style="color:#888;font-size:12px;">keine weiteren Freigebenden</span>' ?></td></tr>
                 <tr><td colspan="4" style="<?= $fg_sp ?>"><strong style="font-size:12px;color:#555;">Bisherige Bemerkungen</strong>
                     <div style="margin-top:2px;"><?= (string)$z['bemerkung'] !== '' ? fg_text($z['bemerkung']) : '<em style="color:#888;">keine</em>' ?></div></td></tr>
-                <?php if ($fg_mit_beleg): ?><tr><td colspan="4" style="<?= $fg_sp ?>background:#fafafa;"><strong style="font-size:12px;color:#555;">Dokumente</strong><br><?= fg_beleg_inline($z) ?></td></tr><?php endif; ?>
+                <?php if ($fg_mit_beleg): ?><tr><td colspan="4" style="<?= $fg_sp ?>background:#ececec;"><strong style="font-size:12px;color:#555;">Dokumente</strong><br><?= fg_beleg_inline($z) ?></td></tr><?php endif; ?>
                 <tr><td colspan="4" style="<?= $fg_sp ?>padding-bottom:16px;">
                     <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;">
                         <label style="margin:0;font-weight:normal;"><strong>Meine Freigabe</strong><br>
@@ -181,12 +208,13 @@ if ($fg_ansicht === 'meine'):
                                 <?php foreach (FG_VOTEN as $k => $txt): ?><option value="<?= $k ?>"<?= (string)($fg_alt_d['vote'][$b] ?? $meinvotum) === $k ? ' selected' : '' ?>><?= fg_h($txt) ?></option><?php endforeach; ?>
                             </select></label>
                         <label style="margin:0;font-weight:normal;flex:1;min-width:300px;"><strong>Meine Bemerkung</strong> <small style="color:#888;">(optional)</small><br>
-                            <textarea name="bem[<?= fg_h($b) ?>]" rows="4" style="width:100%;padding:6px;min-height:90px;"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></label>
-                        <?php if ($kandidaten): ?>
-                        <label style="margin:0;font-weight:normal;"><strong>Weitere Freigabe durch</strong><br>
+                            <textarea name="bem[<?= fg_h($b) ?>]" rows="2" style="width:100%;padding:6px;min-height:50px;"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></label>
+                        <?php if ($kandidaten): $fehlt = []; for ($i = 1; $i <= 6; $i++) { if ((int)$z["f$i"] > 0 && !in_array((string)$z["vf$i"], ['F', 'N'], true)) $fehlt[] = fg_name($pdo, $z["f$i"]); } ?>
+                        <label style="margin:0;font-weight:normal;"><strong>Weitere Freigabe durch</strong> <small style="color:#888;">(noch fehlende Freigebende ergänzen)</small><br>
                             <select name="zus[<?= fg_h($b) ?>]" style="width:auto;max-width:260px;padding:5px;font-size:13px;"><option value="0">– niemand –</option>
                                 <?php foreach ($kandidaten as $m): ?><option value="<?= (int)$m['member_id'] ?>"<?= (int)($fg_alt_d['zus'][$b] ?? 0) === (int)$m['member_id'] ? ' selected' : '' ?>><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?>
-                            </select></label>
+                            </select>
+                            <?php if ($fehlt): ?><div style="font-size:11px;color:#8a5a00;margin-top:3px;">Freigabe steht noch aus: <?= fg_h(implode(', ', $fehlt)) ?></div><?php endif; ?></label>
                         <?php endif; ?>
                     </div></td></tr>
             <?php endforeach; ?>
