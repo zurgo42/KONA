@@ -97,6 +97,37 @@ function display_with_links($text, $search = null) {
     return $text;
 }
 
+/**
+ * Angaben zur "Vereinfachten Freigabe" (sofort sichtbar) und Unterlagen des Antrags.
+ * Die Unterlagen öffnen immer im selben zweiten Fenster ("vs_antragsdatei"), damit z. B. Angebot und Rechnung nebeneinander verglichen werden können.
+ */
+function bb_zusatz(array $b) {
+    $a = $b['antrag'] ?? null;
+    if (!$a) return '';
+    $h = '';
+    if (!empty($a['sofort']) || !empty($a['zufin']) || !empty($a['zbem']) || !empty($a['vorher'])) {
+        $h .= '<div style="margin:8px 0;padding:8px 10px;background:#fff8dc;border-left:3px solid #ffa500;border-radius:4px;font-size:13px;color:#333;">'
+            . '<strong>Vereinfachte Freigabe</strong>';
+        if ((int)($a['sofort'] ?? 0) === 1) $h .= '<div>✓ Wenn Rechnungsbetrag = Angebot → sofort überweisen</div>';
+        elseif ((int)($a['sofort'] ?? 0) === 2) $h .= '<div>✓ Nach Vorprüfung durch <strong>' . h($a['durch'] ?? '') . '</strong> überweisen</div>';
+        else $h .= '<div>keine vereinfachte Freigabe beschlossen</div>';
+        if (!empty($a['vorher'])) $h .= '<div style="color:#2e7d32;">✓ Zustimmung Finanzvorstand liegt vor</div>';
+        elseif ((int)($a['sofort'] ?? 0) > 0) $h .= '<div style="color:#b26a00;">⚠️ Zustimmung Finanzvorstand (FVo/FVv) fehlt noch</div>';
+        if (!empty($a['zufin'])) $h .= '<div style="color:#b26a00;">⚠️ Freigabe durch GF zusätzlich erforderlich</div>';
+        if (!empty($a['zbem'])) $h .= '<div style="margin-top:4px;color:#555;"><strong>Bemerkung Finanzreferat:</strong> ' . h($a['zbem']) . '</div>';
+        $h .= '</div>';
+    }
+    $dat = '';
+    for ($i = 1; $i <= 4; $i++) {
+        if (empty($a["file$i"])) continue;
+        $u = 'download_scan.php?f=' . urlencode(basename($a["file$i"]));
+        $dat .= '<div><a href="' . h($u) . '" target="vs_antragsdatei" onclick="return bbDatei(this.href);" style="color:#0066cc;font-weight:600;font-size:13px;text-decoration:none;">📎 '
+            . h(basename($a["file$i"])) . '</a>' . (!empty($a["filetext$i"]) ? ' <span style="font-size:12px;color:#666;">' . h($a["filetext$i"]) . '</span>' : '') . '</div>';
+    }
+    if ($dat !== '') $h .= '<div style="margin:8px 0;font-size:13px;"><strong>Unterlagen zum Antrag</strong> <small style="color:#888;">(öffnen in einem weiteren Fenster)</small>' . $dat . '</div>';
+    return $h;
+}
+
 // Berechtigungen
 $kann_intern_sehen = (
     ($user['is_admin'] ?? 0) == 1 ||
@@ -160,9 +191,14 @@ $beschluesse = $stmt->fetchAll();
 // Ursprungsantrag aus antraege-Tabelle holen (gleiche Nummer)
 foreach ($beschluesse as &$b) {
     // Der Ursprungsantrag hat die gleiche antrnr in der antraege-Tabelle
-    $check_stmt = $pdo->prepare("SELECT COUNT(*) FROM " . TABLE_ANTRAEGE . " WHERE antrnr = ?");
-    $check_stmt->execute([$b['antrnr']]);
-    $b['ursprung_exists'] = ($check_stmt->fetchColumn() > 0);
+    // (zugleich: Angaben zur vereinfachten Freigabe und die Unterlagen des Antrags für die Kassenführung)
+    $b['antrag'] = null;
+    try {
+        $check_stmt = $pdo->prepare("SELECT * FROM " . TABLE_ANTRAEGE . " WHERE antrnr = ? LIMIT 1");
+        $check_stmt->execute([$b['antrnr']]);
+        $b['antrag'] = $check_stmt->fetch() ?: null;
+    } catch (\Throwable $e) { /* Spalten fehlen: keine Zusatzangaben */ }
+    $b['ursprung_exists'] = ($b['antrag'] !== null);
 
     // Finanzielle Auswirkungen: Betrag aus fintext extrahieren
     $b['fin'] = 0;
@@ -484,6 +520,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['duplizieren']) && $ka
             }
         }
     </style>
+    <script>
+    // Unterlagen immer im selben zweiten Fenster öffnen (zum Vergleich von Angebot und Rechnung)
+    function bbDatei(url) {
+        var w = window.open(url, 'vs_antragsdatei', 'popup=yes,width=900,height=950,left=60,top=40,scrollbars=yes,resizable=yes');
+        if (w) { w.focus(); return false; }
+        return true;
+    }
+    </script>
 </head>
 <body>
     <!-- Dark Mode wird automatisch von index.php übernommen -->
@@ -570,6 +614,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['duplizieren']) && $ka
                 Ressort: <?= highlightWords2(h($ressort_text), $search) ?><br>
                 <b>Beschlusstitel: <?= highlightWords2(h($b['titel']), $search) ?></b><br>
                 Beschluss: <?= display_with_links(h($b['beschluss']), $search) ?><br>
+                <?= bb_zusatz($b) ?>
                 <?php if (!empty($b['fintext'])): ?>
                     Finanzielle Auswirkungen: <?= display_with_links(h($b['fintext']), $search) ?><br>
                 <?php else: ?>
@@ -634,6 +679,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['duplizieren']) && $ka
                 <strong style="font-size: 11px; text-transform: uppercase; color: #495057; display: block; margin-bottom: 4px;">Beschlusswortlaut:</strong>
                 <?= display_with_links(nl2br(h($b['beschluss'])), $search) ?>
             </div>
+            <?= bb_zusatz($b) ?>
 
             <?php if (!empty($b['fintext']) || $b['fin'] > 0 || !empty($b['sach']) || !empty($b['pers'])): ?>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 15px;">
