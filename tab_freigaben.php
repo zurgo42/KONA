@@ -335,21 +335,21 @@ elseif ($fg_ansicht === 'edit'):
     <form method="POST" action="?tab=freigaben" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:980px;">
         <input type="hidden" name="freigaben_aktion" value="edit_speichern"><input type="hidden" name="belegnr" value="<?= fg_h($belegnr) ?>">
         <?php if (!$bezahlt): ?>
-        <label>Empfänger / Stichwort<br><input type="text" name="stichwort" maxlength="64" value="<?= fg_h($fg_ev('stichwort', $z['stichwort'])) ?>" style="width:100%;padding:6px;"></label>
+        <label style="grid-column:1/-1;max-width:700px;">Empfänger / Stichwort<br><input type="text" name="stichwort" maxlength="64" value="<?= fg_h($fg_ev('stichwort', $z['stichwort'])) ?>" style="width:100%;padding:6px;"></label>
+        <?= $fg_bembox ?>
         <label>Betrag (Euro)<br><input type="text" name="betrag" value="<?= fg_h($fg_ev('betrag', (string)(fg_betrag($z['betrag']) ?: ''))) ?>" style="width:100%;padding:6px;text-align:right;"></label>
         <label>Termin (TT.MM.JJJJ)<br><input type="text" name="termin" value="<?= fg_h($fg_ev('termin', fg_dw($z['termin']))) ?>" style="width:100%;padding:6px;"></label>
         <label style="align-self:end;"><input type="checkbox" name="skonto" value="J"<?= ($fg_alt_e !== null ? !empty($fg_alt_e['skonto']) : (string)$z['skonto'] !== '') ? ' checked' : '' ?>> Skonto vereinbart</label>
-        <div>Zahlung durch<br><label><input type="radio" name="wer" value="V"<?= $fg_ev('wer', $z['wer'] ?? 'V') !== 'S' ? ' checked' : '' ?>> Verein</label>
+        <div style="grid-column:1/-1;">Zahlung durch: <label><input type="radio" name="wer" value="V"<?= $fg_ev('wer', $z['wer'] ?? 'V') !== 'S' ? ' checked' : '' ?>> Verein</label>
             <label><input type="radio" name="wer" value="S"<?= $fg_ev('wer', $z['wer'] ?? '') === 'S' ? ' checked' : '' ?>> Stiftung</label></div>
         <div style="grid-column:1/-1;max-width:460px;"><strong>Bankdaten</strong> <small style="color:#888;">(optional – für eine spätere SEPA-Überweisung durch das System)</small>
             <label style="display:block;margin-top:4px;">Zahlungsempfänger<br><input type="text" name="ktoinhab" value="<?= fg_h($fg_ev('ktoinhab', $z['ktoinhab'])) ?>" style="width:100%;padding:6px;"></label>
             <label style="display:block;margin-top:4px;">IBAN<br><input type="text" name="iban" value="<?= fg_h($fg_ev('iban', $z['iban'])) ?>" style="width:100%;padding:6px;"></label>
             <label style="display:block;margin-top:4px;">BIC (falls nötig)<br><input type="text" name="bic" value="<?= fg_h($fg_ev('bic', $z['bic'])) ?>" style="width:100%;padding:6px;"></label>
             <label style="display:block;margin-top:4px;">Verwendungszweck<br><input type="text" name="zweck" value="<?= fg_h($fg_ev('zweck', $z['zweck'])) ?>" style="width:100%;padding:6px;"></label></div>
-        <?= $fg_bembox ?>
         <div style="grid-column:1/-1;"><strong>Freigebende</strong> (bis zu 6)<br>
             <?php for ($i = 1; $i <= 6; $i++): $fid = (int)$z["f$i"]; ?>
-            <div style="margin:4px 0;"><?= $i ?>.
+            <div style="margin:4px 0;">
                 <?php if ($fid > 0): ?><strong><?= fg_h(fg_name($pdo, $fid)) ?></strong> (Votum <?= fg_h($z["vf$i"]) ?>) <label><input type="checkbox" name="loeschenf<?= $i ?>" value="1"<?= !empty($fg_alt_e["loeschenf$i"]) ? ' checked' : '' ?>> entfernen</label>
                 <?php else: ?><select name="f<?= $i ?>"><option value="0">– keine Person –</option>
                     <?php foreach ($kand as $m): ?><option value="<?= (int)$m['member_id'] ?>"<?= (int)$fg_ev("f$i", 0) === (int)$m['member_id'] ? ' selected' : '' ?>><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?></select><?php endif; ?>
