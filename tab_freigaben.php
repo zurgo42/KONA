@@ -12,6 +12,8 @@ $fg_kasse = freigaben_ist_kasse($fg_user);
 $fg_ansicht = $_GET['ansicht'] ?? 'meine';
 if (!in_array($fg_ansicht, ['meine', 'liste', 'import', 'offene', 'edit'], true)) $fg_ansicht = 'meine';
 if (in_array($fg_ansicht, ['import', 'offene', 'edit'], true) && !$fg_kasse) $fg_ansicht = 'meine';
+$fg_import = freigaben_import_aktiv($pdo);   // Datenimport ist vereinsspezifisch und per Admin-Schalter zu aktivieren
+if ($fg_ansicht === 'import' && !$fg_import) $fg_ansicht = 'meine';
 if ($fg_ansicht === 'meine' && !freigaben_darf_freigeben($fg_user)) $fg_ansicht = 'liste';
 
 $fg_flash = $_SESSION['freigaben_flash'] ?? null;
@@ -55,7 +57,7 @@ if (!function_exists('fg_beleg_links')) {
         if ($kasse) $h .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;">(edit)</a>';
         $h .= fg_beleg_links($z) . '</td>';
         $h .= '<td style="' . $td . '">';
-        if ($iq && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3) $h .= freigaben_iq_html($pdo, $z['ereignr']);
+        if ($iq && function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3) $h .= freigaben_iq_html($pdo, $z['ereignr']);
         else $h .= fg_h($z['stichwort']);
         if ((string)$z['termin'] !== '') $h .= '<br><span style="color:#c62828;">Termin: ' . fg_h(fg_dw($z['termin'])) . '</span>';
         if ((string)$z['skonto'] !== '') $h .= '<br><span style="color:#c62828;"><strong>Skonto!</strong></span>';
@@ -66,7 +68,7 @@ if (!function_exists('fg_beleg_links')) {
 }
 
 $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)], ['liste', '📋 Zahlungen zeigen', freigaben_darf_liste($fg_user)],
-             ['import', '⬇️ Importierte Daten', $fg_kasse], ['offene', '💶 Offene Vorgänge', $fg_kasse], ['edit', '➕ Neue Freigabe', $fg_kasse]];
+             ['import', '⬇️ Importierte Daten', $fg_kasse && $fg_import], ['offene', '💶 Offene Vorgänge', $fg_kasse], ['edit', '➕ Neue Freigabe', $fg_kasse]];
 ?>
 <h2>💶 Zahlungsfreigaben</h2>
 
@@ -259,7 +261,7 @@ elseif ($fg_ansicht === 'edit'):
         $nxt = freigaben_naechster_unbearbeiteter($pdo, $belegnr); ?>
     <h3>Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
     <?php if ($nxt): ?><p style="font-size:13px;">Nächster noch nicht bearbeiteter Importvorgang: <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=<?= rawurlencode($nxt['belegnr']) ?>"><?= fg_h($nxt['belegnr']) ?> – <?= fg_h($nxt['stichwort']) ?></a></p><?php endif; ?>
-    <?php if ((string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3): ?><div style="background:#f6f8fa;padding:10px;margin-bottom:12px;border-radius:6px;"><?= freigaben_iq_html($pdo, $z['ereignr']) ?></div><?php endif; ?>
+    <?php if (function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3): ?><div style="background:#f6f8fa;padding:10px;margin-bottom:12px;border-radius:6px;"><?= freigaben_iq_html($pdo, $z['ereignr']) ?></div><?php endif; ?>
     <form method="POST" action="?tab=freigaben" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:980px;">
         <input type="hidden" name="freigaben_aktion" value="edit_speichern"><input type="hidden" name="belegnr" value="<?= fg_h($belegnr) ?>">
         <?php if (!$bezahlt): ?>

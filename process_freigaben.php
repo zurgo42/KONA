@@ -16,6 +16,8 @@ try {
         if (!freigaben_darf_freigeben($u)) throw new RuntimeException('Keine Berechtigung.');
         $n = freigaben_speichern($pdo, $u, (array)($_POST['vote'] ?? []), (array)($_POST['bem'] ?? []), (array)($_POST['zus'] ?? []));
         $fg_flash = ['ok', $n > 0 ? 'Deine Eingaben wurden gespeichert (' . $n . ($n > 1 ? ' Vorgänge' : ' Vorgang') . ').' : 'Es gab nichts zu speichern.'];
+    } elseif (in_array($aktion, ['import_holen', 'import_einstellen'], true) && !freigaben_import_aktiv($pdo)) {
+        throw new RuntimeException('Der Datenimport ist nicht eingeschaltet.');
     } elseif ($aktion === 'import_holen') {
         if (!freigaben_ist_kasse($u)) throw new RuntimeException('Keine Berechtigung.');
         $b = freigaben_import_lauf($pdo);
