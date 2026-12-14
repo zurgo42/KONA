@@ -101,7 +101,7 @@ if (!function_exists('fg_beleg_links')) {
             . '<th style="' . $th . '">Bemerkungen</th><th style="' . $th . '">Freigaben</th>' . ($mit_gezahlt ? '<th style="' . $th . '">gezahlt</th>' : '') . '</tr></thead>';
     }
     /** Die ersten Spalten einer Zeile: Beleg, Empfänger/Stichwort, Betrag, Bemerkungen */
-    function fg_zeile_start($pdo, $z, $td, $kasse, $iq = true) {
+    function fg_zeile_start($pdo, $z, $td, $kasse, $iq = true, $mit_bem = true) {
         $h = '<td style="' . $td . '"><strong>' . fg_h($z['belegnr']) . '</strong>';
         if ($kasse) $h .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;">(edit)</a>';
         $h .= fg_beleg_links($z) . '</td>';
@@ -111,7 +111,7 @@ if (!function_exists('fg_beleg_links')) {
         if ((string)$z['termin'] !== '') $h .= '<br><span style="color:#c62828;">Termin: ' . fg_h(fg_dw($z['termin'])) . '</span>';
         if ((string)$z['skonto'] !== '') $h .= '<br><span style="color:#c62828;"><strong>Skonto!</strong></span>';
         $h .= '</td><td style="' . $td . 'text-align:right;white-space:nowrap;">' . fg_euro($z['betrag']) . '</td>';
-        $h .= '<td style="' . $td . 'max-width:320px;">' . fg_text($z['bemerkung']) . '</td>';
+        if ($mit_bem) $h .= '<td style="' . $td . 'max-width:320px;">' . fg_text($z['bemerkung']) . '</td>';
         return $h;
     }
 }
@@ -165,26 +165,30 @@ if ($fg_ansicht === 'meine'):
     <form method="POST" action="?tab=freigaben">
         <input type="hidden" name="freigaben_aktion" value="voten">
         <table style="width:100%;border-collapse:collapse;">
-            <?= fg_kopfzeile($fg_th) ?>
             <tbody>
             <?php foreach ($offen as $z): $b = $z['belegnr']; $meinvotum = 'o';
-                for ($i = 1; $i <= 6; $i++) if ((int)$z["f$i"] === $me) { $meinvotum = (string)$z["vf$i"]; break; } ?>
-                <tr><?= fg_zeile_start($pdo, $z, $fg_td, false) ?>
-                    <td style="<?= $fg_td ?>">
-                        <strong>ich:</strong>
-                        <select name="vote[<?= fg_h($b) ?>]" style="font-size:13px;">
-                            <?php foreach (FG_VOTEN as $k => $txt): ?><option value="<?= $k ?>"<?= (string)($fg_alt_d['vote'][$b] ?? $meinvotum) === $k ? ' selected' : '' ?>><?= fg_h($txt) ?></option><?php endforeach; ?>
-                        </select>
-                        <?= fg_stimmen($pdo, $z, $me) ?>
-                        <div style="margin-top:6px;"><textarea name="bem[<?= fg_h($b) ?>]" rows="3" cols="30" placeholder="Meine Bemerkung (optional)"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></div>
+                for ($i = 1; $i <= 6; $i++) if ((int)$z["f$i"] === $me) { $meinvotum = (string)$z["vf$i"]; break; }
+                $fg_sp = 'padding:6px;font-size:13px;'; ?>
+                <tr style="background:#f6f8fa;"><?= fg_zeile_start($pdo, $z, $fg_sp . 'border-top:3px solid #ccc;vertical-align:top;', false, true, false) ?>
+                    <td style="<?= $fg_sp ?>border-top:3px solid #ccc;vertical-align:top;"><?= fg_stimmen($pdo, $z, $me) ?: '<span style="color:#888;font-size:12px;">keine weiteren Freigebenden</span>' ?></td></tr>
+                <tr><td colspan="4" style="<?= $fg_sp ?>"><strong style="font-size:12px;color:#555;">Bisherige Bemerkungen</strong>
+                    <div style="margin-top:2px;"><?= (string)$z['bemerkung'] !== '' ? fg_text($z['bemerkung']) : '<em style="color:#888;">keine</em>' ?></div></td></tr>
+                <?php if ($fg_mit_beleg): ?><tr><td colspan="4" style="<?= $fg_sp ?>background:#fafafa;"><strong style="font-size:12px;color:#555;">Dokumente</strong><br><?= fg_beleg_inline($z) ?></td></tr><?php endif; ?>
+                <tr><td colspan="4" style="<?= $fg_sp ?>padding-bottom:16px;">
+                    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;">
+                        <label style="margin:0;font-weight:normal;"><strong>Meine Freigabe</strong><br>
+                            <select name="vote[<?= fg_h($b) ?>]" style="width:auto;padding:5px;font-size:13px;">
+                                <?php foreach (FG_VOTEN as $k => $txt): ?><option value="<?= $k ?>"<?= (string)($fg_alt_d['vote'][$b] ?? $meinvotum) === $k ? ' selected' : '' ?>><?= fg_h($txt) ?></option><?php endforeach; ?>
+                            </select></label>
+                        <label style="margin:0;font-weight:normal;flex:1;min-width:300px;"><strong>Meine Bemerkung</strong> <small style="color:#888;">(optional)</small><br>
+                            <textarea name="bem[<?= fg_h($b) ?>]" rows="4" style="width:100%;padding:6px;min-height:90px;"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></label>
                         <?php if ($kandidaten): ?>
-                        <div style="margin-top:6px;font-size:12px;">Zusätzlich soll freigeben:
-                            <select name="zus[<?= fg_h($b) ?>]"><option value="0">– niemand –</option>
+                        <label style="margin:0;font-weight:normal;"><strong>Weitere Freigabe durch</strong><br>
+                            <select name="zus[<?= fg_h($b) ?>]" style="width:auto;max-width:260px;padding:5px;font-size:13px;"><option value="0">– niemand –</option>
                                 <?php foreach ($kandidaten as $m): ?><option value="<?= (int)$m['member_id'] ?>"<?= (int)($fg_alt_d['zus'][$b] ?? 0) === (int)$m['member_id'] ? ' selected' : '' ?>><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?>
-                            </select></div>
+                            </select></label>
                         <?php endif; ?>
-                    </td></tr>
-                <?php if ($fg_mit_beleg): ?><tr><td colspan="5" style="<?= $fg_td ?>background:#fafafa;"><strong><?= fg_h($b) ?> – Belege</strong><br><?= fg_beleg_inline($z) ?></td></tr><?php endif; ?>
+                    </div></td></tr>
             <?php endforeach; ?>
             </tbody>
         </table>
