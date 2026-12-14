@@ -108,20 +108,16 @@ if (!function_exists('fg_beleg_links')) {
         $st = '<span title="' . fg_h($z['stichwort']) . '">' . fg_h($z['stichwort']) . '</span>';
         if ((string)$z['termin'] !== '') $st .= ' <span style="color:#c62828;" title="Termin">⏰' . fg_h(fg_dw($z['termin'])) . '</span>';
         if ((string)$z['skonto'] !== '') $st .= ' <strong style="color:#c62828;">Skonto!</strong>';
-        $b .= '<td style="' . $td . '"><div style="max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' . $st . '</div></td>';
+        $b .= '<td style="' . $td . '">' . $st . '</td>';
         $b .= '<td style="' . $td . 'text-align:right;white-space:nowrap;">' . fg_euro($z['betrag']) . '</td>';
         $voll = trim(html_entity_decode(strip_tags(str_ireplace(['<br>', '<br/>', '<br />'], ' | ', (string)$z['bemerkung'])), ENT_QUOTES, 'UTF-8'));
-        $b .= '<td style="' . $td . 'color:#555;" title="' . fg_h($voll) . '"><div style="max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' . fg_h($voll) . '</div></td>';
-        $v = [];
-        for ($i = 1; $i <= 6; $i++) {
-            if ((string)$z["f$i"] === '' || (int)$z["f$i"] === 0) continue;
-            $vo = (string)$z["vf$i"]; $c = $GLOBALS['fg_farben'][$vo] ?? '#333';
-            $nm = trim((string)fg_name($pdo, $z["f$i"])); $teile = preg_split('/\s+/u', $nm);
-            $kn = count($teile) > 1 ? mb_substr($teile[0], 0, 1) . '. ' . implode(' ', array_slice($teile, 1)) : $nm;   // "A. Vorname-Nachname" statt Volltext
-            $v[] = '<span style="color:' . $c . ';" title="' . fg_h($nm) . '">' . fg_h($kn) . ' <strong>' . fg_h($vo) . '</strong></span>';
-        }
-        $b .= '<td style="' . $td . 'white-space:nowrap;"><div style="max-width:30vw;overflow:hidden;text-overflow:ellipsis;">' . implode(' · ', $v) . '</div></td>';
-        $b .= '<td style="' . $td . 'white-space:nowrap;">' . ((string)$z['bezahlt'] === '' ? '<em>offen</em>' : fg_h(fg_dw($z['bezahlt']))) . '</td>';
+        $b .= '<td style="' . $td . 'color:#555;">' . fg_h($voll) . '</td>';
+        $bz = trim((string)$z['bezahlt']);
+        if ($bz === '') $zv = '<em style="color:#c62828;">offen</em>';
+        elseif ($bz === 'X') $zv = '<span style="color:#757575;">storniert</span>';
+        elseif ($bz === 'V') $zv = '<span style="color:#2e7d32;">✓ bezahlt</span>';
+        else $zv = '<span style="color:#2e7d32;">✓ bezahlt ' . fg_h(fg_dw(substr($bz, 0, 10))) . '</span>';
+        $b .= '<td style="' . $td . 'white-space:nowrap;">' . $zv . '</td>';
         return $b;
     }
     function fg_kopfzeile($th, $mit_gezahlt = false) {
@@ -265,7 +261,7 @@ elseif ($fg_ansicht === 'liste'):
         Suche: <input type="text" name="stichwort" value="<?= fg_h($f['stichwort']) ?>" size="20" style="width:auto;padding:1px 4px;font-size:12px;"> in
         <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="in[]" value="empf"<?= in_array('empf', $in, true) ? ' checked' : '' ?>> Empfängern</label>
         <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="in[]" value="stichw"<?= in_array('stichw', $in, true) ? ' checked' : '' ?>> Stichworten</label>
-        <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="in[]" value="bemerk"<?= in_array('bemerk', $in, true) ? ' checked' : '' ?>> Bemerkungen</label> &nbsp;|
+        <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="in[]" value="bemerk"<?= in_array('bemerk', $in, true) ? ' checked' : '' ?>> Bemerkungen</label><br>
         <?php if ($alle): ?>Filter: <label style="display:inline;margin:0;font-weight:normal;"><input type="radio" name="filter" value="eigene"<?= $f['nur_eigene'] ? ' checked' : '' ?>> nur meine Freigaben</label>
         <label style="display:inline;margin:0;font-weight:normal;"><input type="radio" name="filter" value="alle"<?= !$f['nur_eigene'] ? ' checked' : '' ?>> alle Freigaben</label> &nbsp;|<?php endif; ?>
         <label style="display:inline;margin:0;font-weight:normal;"><input type="checkbox" name="offene" value="1"<?= $f['auch_offene'] ? ' checked' : '' ?>> auch noch nicht bezahlte Vorgänge</label>
@@ -276,7 +272,7 @@ elseif ($fg_ansicht === 'liste'):
     <?php $kth = 'padding:1px 5px;text-align:left;border-bottom:2px solid #ddd;font-size:12px;'; $ktd = 'padding:1px 5px;border-bottom:1px solid #eee;vertical-align:middle;font-size:12px;line-height:1.2;'; ?>
     <table style="width:100%;border-collapse:collapse;"><thead><tr>
         <th style="<?= $kth ?>">Beleg</th><th style="<?= $kth ?>">Empfänger / Stichwort</th><th style="<?= $kth ?>text-align:right;">Betrag €</th>
-        <th style="<?= $kth ?>">Bemerkung</th><th style="<?= $kth ?>">Freigaben</th><th style="<?= $kth ?>">gezahlt</th></tr></thead><tbody>
+        <th style="<?= $kth ?>">Bemerkung</th><th style="<?= $kth ?>">Zahlung</th></tr></thead><tbody>
         <?php foreach ($zeilen as $z): ?><tr><?= fg_zeile_kompakt($pdo, $z, $ktd, $fg_kasse) ?></tr><?php endforeach; ?>
     </tbody></table>
     <?php endif;
