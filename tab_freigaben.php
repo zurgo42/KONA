@@ -83,14 +83,14 @@ if (!function_exists('fg_beleg_links')) {
         $h .= '</div>' . $andere;
         return $h;
     }
-    function fg_stimmen($pdo, $z, $ausser = 0) {
+    function fg_stimmen($pdo, $z, $ausser = 0, $ich = 0) {
         global $fg_farben;
         $h = '';
         for ($i = 1; $i <= 6; $i++) {
             if ((string)$z["f$i"] === '' || (int)$z["f$i"] === 0) continue;
             if ($ausser && (int)$z["f$i"] === $ausser) continue;
             $v = (string)$z["vf$i"];
-            $h .= '<div style="color:' . ($fg_farben[$v] ?? '#333') . ';font-size:12px;">' . fg_h(fg_name($pdo, $z["f$i"])) . ': <strong>' . fg_h($v) . '</strong>'
+            $h .= '<div style="color:' . ($fg_farben[$v] ?? '#333') . ';font-size:12px;">' . fg_h(fg_name($pdo, $z["f$i"])) . ((int)$ich > 0 && (int)$z["f$i"] === (int)$ich ? ' <em>(ich)</em>' : '') . ': <strong>' . fg_h($v) . '</strong>'
                 . ($v !== 'o' && $v !== '' ? ' ' . fg_h(fg_dw(substr((string)$z["df$i"], 0, 10))) : '') . '</div>';
         }
         return $h;
@@ -197,7 +197,7 @@ if ($fg_ansicht === 'meine'):
                 for ($i = 1; $i <= 6; $i++) if ((int)$z["f$i"] === $me) { $meinvotum = (string)$z["vf$i"]; break; }
                 $fg_sp = 'padding:6px;font-size:13px;'; ?>
                 <tr style="background:#f6f8fa;"><?= fg_zeile_start($pdo, $z, $fg_sp . 'border-top:3px solid #ccc;vertical-align:top;', false, true, false) ?>
-                    <td style="<?= $fg_sp ?>border-top:3px solid #ccc;vertical-align:top;"><?= fg_stimmen($pdo, $z, $me) ?: '<span style="color:#888;font-size:12px;">keine weiteren Freigebenden</span>' ?></td></tr>
+                    <td style="<?= $fg_sp ?>border-top:3px solid #ccc;vertical-align:top;min-width:200px;"><strong style="font-size:12px;color:#555;">Freigebende für diesen Beleg</strong><?= fg_stimmen($pdo, $z, 0, $me) ?: '<div style="color:#888;font-size:12px;">noch keine eingetragen</div>' ?></td></tr>
                 <tr><td colspan="4" style="<?= $fg_sp ?>"><strong style="font-size:12px;color:#555;">Bisherige Bemerkungen</strong>
                     <div style="margin-top:2px;"><?= (string)$z['bemerkung'] !== '' ? fg_text($z['bemerkung']) : '<em style="color:#888;">keine</em>' ?></div></td></tr>
                 <?php if ($fg_mit_beleg): ?><tr><td colspan="4" style="<?= $fg_sp ?>background:#ececec;"><strong style="font-size:12px;color:#555;">Dokumente</strong><br><?= fg_beleg_inline($z) ?></td></tr><?php endif; ?>
@@ -209,12 +209,12 @@ if ($fg_ansicht === 'meine'):
                             </select></label>
                         <label style="margin:0;font-weight:normal;flex:1;min-width:300px;"><strong>Meine Bemerkung</strong> <small style="color:#888;">(optional)</small><br>
                             <textarea name="bem[<?= fg_h($b) ?>]" rows="2" style="width:100%;padding:6px;min-height:50px;"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></label>
-                        <?php if ($kandidaten): $fehlt = []; for ($i = 1; $i <= 6; $i++) { if ((int)$z["f$i"] > 0 && !in_array((string)$z["vf$i"], ['F', 'N'], true)) $fehlt[] = fg_name($pdo, $z["f$i"]); } ?>
-                        <label style="margin:0;font-weight:normal;"><strong>Weitere Freigabe durch</strong> <small style="color:#888;">(noch fehlende Freigebende ergänzen)</small><br>
+                        <?php if ($kandidaten): ?>
+                        <label style="margin:0;font-weight:normal;"><strong>Weitere Freigabe durch</strong><br>
                             <select name="zus[<?= fg_h($b) ?>]" style="width:auto;max-width:260px;padding:5px;font-size:13px;"><option value="0">– niemand –</option>
                                 <?php foreach ($kandidaten as $m): ?><option value="<?= (int)$m['member_id'] ?>"<?= (int)($fg_alt_d['zus'][$b] ?? 0) === (int)$m['member_id'] ? ' selected' : '' ?>><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?>
                             </select>
-                            <?php if ($fehlt): ?><div style="font-size:11px;color:#8a5a00;margin-top:3px;">Freigabe steht noch aus: <?= fg_h(implode(', ', $fehlt)) ?></div><?php endif; ?></label>
+                            </label>
                         <?php endif; ?>
                     </div></td></tr>
             <?php endforeach; ?>
