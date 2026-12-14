@@ -331,7 +331,7 @@ elseif ($fg_ansicht === 'edit'):
         <?php $fg_bembox = ob_get_clean(); ?>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <h3 style="margin:0;">Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
-        <a href="beschlussbuch.php" target="vs_beschlussbuch" class="btn btn-secondary" style="margin-left:auto;text-decoration:none;"
+        <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="margin-left:auto;text-decoration:none;"
            onclick="var w = window.open(this.href, 'vs_beschlussbuch', 'popup=yes,width=1100,height=900,scrollbars=yes,resizable=yes'); if (w) { w.focus(); return false; } return true;"
            title="Öffnet das Vorstands-Beschlussbuch immer im selben separaten Fenster">📚 Vorstands-Beschlussbuch</a>
     </div>

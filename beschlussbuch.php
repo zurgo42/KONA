@@ -102,6 +102,8 @@ function display_with_links($text, $search = null) {
  * Die Unterlagen öffnen immer im selben zweiten Fenster ("vs_antragsdatei"), damit z. B. Angebot und Rechnung nebeneinander verglichen werden können.
  */
 function bb_zusatz(array $b) {
+    global $zeige_freigabe;
+    if (empty($zeige_freigabe)) return '';   // nur auf Wunsch (Schalter fg=1) und nur für Kasse/Freigebende
     $a = $b['antrag'] ?? null;
     if (!$a) return '';
     $h = '';
@@ -137,6 +139,13 @@ $kann_intern_sehen = (
     ($user['funktion'] ?? $user['Funktion'] ?? '') === 'VA'
 );
 $kann_duplizieren = ($user['aktiv'] >= 9);
+
+// Schalter fg=1 (Link aus den Zahlungsfreigaben): vereinfachte Freigabe und Antragsunterlagen zeigen - nur für unmittelbar Beteiligte (Kasse, Freigebende)
+$zeige_freigabe = false;
+if (($_POST['fg'] ?? ($_GET['fg'] ?? '')) === '1' && is_file(__DIR__ . '/freigaben_helper.php')) {
+    require_once __DIR__ . '/freigaben_helper.php';
+    $zeige_freigabe = freigaben_darf_freigeben($user);
+}
 
 // Filter - POST statt GET für Kompatibilität mit altem System
 $filter_von = $_POST['von'] ?? ($_GET['von'] ?? (date('Y') - 1) . '-01-01');
@@ -547,6 +556,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['duplizieren']) && $ka
     </div>
 
     <form method="POST" class="filters">
+        <?php if ($zeige_freigabe): ?><input type="hidden" name="fg" value="1"><?php endif; ?>
         <div>
             <div class="filter-label">Von Datum:</div>
             <input type="date" name="von" value="<?= h($filter_von) ?>">
@@ -581,7 +591,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['duplizieren']) && $ka
         <?php endif; ?>
         <div style="display: flex; gap: 10px; align-items: end;">
             <button type="submit" class="btn">Filtern</button>
-            <a href="beschlussbuch.php" class="btn btn-secondary">Zurücksetzen</a>
+            <a href="beschlussbuch.php<?= $zeige_freigabe ? '?fg=1' : '' ?>" class="btn btn-secondary">Zurücksetzen</a>
         </div>
     </form>
 
