@@ -2002,7 +2002,7 @@ if (isset($_POST['save_beitritte_config'])) {
 if (isset($_POST['save_freigaben_config'])) {
     require_once __DIR__ . '/freigaben_helper.php';
     try {
-        freigaben_config_speichern($pdo, $_POST['freigaben_schwelle'] ?? FG_SCHWELLE_VORGABE, $_POST['freigaben_import_mail'] ?? '');
+        freigaben_config_speichern($pdo, $_POST['freigaben_schwelle'] ?? FG_SCHWELLE_VORGABE, $_POST['freigaben_import_mail'] ?? '', !empty($_POST['freigaben_import_aktiv']));
         $success_message = 'Einstellungen für Zahlungsfreigaben gespeichert.';
     } catch (InvalidArgumentException $e) {
         $error_message = $e->getMessage();

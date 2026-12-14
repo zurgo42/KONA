@@ -1235,14 +1235,14 @@ body.dark-mode .init-danger-list {
             $fg_cfg = freigaben_config($pdo);
             ?>
             <p style="color:#555;font-size:13px;margin-bottom:14px;">
-                Ein- und ausgeschaltet wird die Funktion oben bei den Modulen („Zahlungsfreigaben“). Die Zugangsdaten für den Abruf der
-                Abrechnungsdaten stehen in der config.php (siehe docs/FREIGABEN.md): <?= freigaben_import_moeglich() ? '<strong style="color:#2e7d32;">Schnittstelle eingerichtet</strong>' : '<strong style="color:#c62828;">Schnittstelle nicht eingerichtet</strong>' ?>.
+                Ein- und ausgeschaltet wird die Funktion oben bei den Modulen („Zahlungsfreigaben“). Der automatische Datenimport ist eine eigene, vereinsspezifische Option (Datei freigaben_import.php, siehe docs/FREIGABEN.md). Die Zugangsdaten stehen in der config.php: <?= !function_exists('freigaben_import_moeglich') ? '<strong style="color:#c62828;">Importdatei fehlt</strong>' : (freigaben_import_moeglich() ? '<strong style="color:#2e7d32;">Schnittstelle eingerichtet</strong>' : '<strong style="color:#c62828;">Schnittstelle nicht eingerichtet</strong>') ?>.
             </p>
             <form method="POST" action="?tab=admin_init" style="display:flex;flex-direction:column;gap:12px;max-width:560px;">
                 <input type="hidden" name="save_freigaben_config" value="1">
                 <label>Betragsgrenze in Euro: darüber kommt zusätzlich der Finanzvorstand (Funktion FVo, sonst Vertreter FVv) als Freigebender dazu<br>
                     <input type="text" name="freigaben_schwelle" value="<?= htmlspecialchars((string)$fg_cfg['schwelle']) ?>" style="width:140px;padding:6px;">
                     <small style="color:#888;">Vorgabe: <?= (int)FG_SCHWELLE_VORGABE ?></small></label>
+                <label><input type="checkbox" name="freigaben_import_aktiv" value="1"<?= $fg_cfg['import_aktiv'] === '1' ? ' checked' : '' ?><?= function_exists('freigaben_import_lauf') ? '' : ' disabled' ?>> Datenimport aus der externen Mitgliederdatenbank einschalten (täglich ab 4 Uhr; vereinsspezifisch)</label>
                 <label>Mailadresse für den Bericht nach jedem Datenabruf (leer = kein Bericht)<br>
                     <input type="email" name="freigaben_import_mail" value="<?= htmlspecialchars($fg_cfg['import_mail']) ?>" style="width:100%;padding:6px;"></label>
                 <div><button type="submit" class="btn-primary">Speichern</button></div>

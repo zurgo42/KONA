@@ -15,7 +15,14 @@ Einschalten: Grundkonfiguration → Module → „Zahlungsfreigaben“ (Vorgabe:
 Altdaten enthalten Texte teils als HTML-Entities (`&auml;`); die Anzeige entschlüsselt und escaped sie.
 Die Altspalten des früheren Freigabetools (`v1`…, `gf1`… usw.) werden von KONA nicht gebraucht und bei Neuinstallation nicht angelegt.
 
-## Zugang zur Mitgliederdatenbank
+## Datenimport (vereinsspezifisch, eigene Admin-Option)
+
+Der Abruf der Abrechnungsdaten steckt vollständig in der Datei `freigaben_import.php`. Er ist eine eigene Option: Admin-Bereich →
+„Zahlungsfreigaben (Einstellungen)“ → „Datenimport … einschalten“ (Vorgabe: aus). Ohne Schalter oder ohne die Datei läuft das Modul
+ohne Import; die Kasse legt Freigaben dann von Hand an („Neue Freigabe“). Andere Vereine passen `freigaben_import.php` an oder
+ersetzen sie; die Schnittstelle zum Modul steht im Kopfkommentar der Datei.
+
+## Zugang zur Mitgliederdatenbank (nur für den Import)
 In die **lokale** `config.php` (nicht ins Repository):
 
 ```php
@@ -37,7 +44,8 @@ außerdem per Knopf „Daten jetzt abrufen“ (Kasse). Geholt werden die letzten
 | Alle Vorgänge in der Liste | aktiv ab 17, aktiv 2 und 3, Kasse |
 | Weitere Freigebende eintragen | aktiv ab 17 |
 
-Belege liegen im Verzeichnis `SCANS_DIR`. `download_scan.php` liefert Belege der Freigaben nur an Berechtigte aus.
+Belege liegen im Verzeichnis `SCANS_DIR` (in der `config.php` definieren, Verzeichnis anlegen und für den Webserver beschreibbar machen;
+Dateigröße begrenzen `upload_max_filesize` und `post_max_size` der PHP-Konfiguration). `download_scan.php` liefert Belege der Freigaben nur an Berechtigte aus.
 
 ## Ablauf
 1. **Importierte Daten** (Kasse): Vorgänge zur Freigabe einstellen oder als erledigt markieren (Dublettenwarnung bei gleichem Betrag
@@ -48,3 +56,7 @@ Belege liegen im Verzeichnis `SCANS_DIR`. `download_scan.php` liefert Belege der
 3. **Offene Vorgänge** (Kasse): Sind alle Freigaben da (`N` zählt nicht), kann der Vorgang als bezahlt markiert werden. Stornieren
    geht bei vollständiger Freigabe oder bei einer Ablehnung (`X`).
 4. **Zahlungen zeigen**: Liste nach Zeitraum und Stichwort, einschließlich aller Altdaten.
+
+## Freigebende
+
+Eine Person kann pro Vorgang nur einmal als Freigebender eingetragen sein (Bearbeiten, „Zusätzlich soll freigeben“ und automatische Zuordnung prüfen das).

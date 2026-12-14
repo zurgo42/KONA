@@ -108,7 +108,7 @@ if ($should_run) {
                 require_once __DIR__ . '/freigaben_helper.php';
                 if (!function_exists('multipartmail') && file_exists(__DIR__ . '/mail_functions.php')) require_once __DIR__ . '/mail_functions.php';
                 freigaben_tabellen_sicherstellen($pdo);
-                if (freigaben_import_faellig($pdo)) {
+                if (freigaben_import_aktiv($pdo) && freigaben_import_faellig($pdo)) {
                     freigaben_import_lauf($pdo);
                 }
             }
