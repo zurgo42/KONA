@@ -18,6 +18,12 @@ try {
         $fg_flash = ['ok', $n > 0 ? 'Deine Eingaben wurden gespeichert (' . $n . ($n > 1 ? ' Vorgänge' : ' Vorgang') . ').' : 'Es gab nichts zu speichern.'];
     } elseif (in_array($aktion, ['import_holen', 'import_einstellen'], true) && !freigaben_import_aktiv($pdo)) {
         throw new RuntimeException('Der Datenimport ist nicht eingeschaltet.');
+    } elseif ($aktion === 'beleganzeige') {
+        // Persönliche Vorgabe: Belege in "Meine Freigaben" direkt zeigen oder nur als Tabelle (Cookie, 1 Jahr)
+        $mit = (($_POST['mit'] ?? '1') === '0') ? '0' : '1';
+        setcookie('fg_beleganzeige', $mit, ['expires' => time() + 365 * 86400, 'path' => '/', 'samesite' => 'Lax']);
+        $fg_flash = ['ok', ''];
+        $fg_ziel .= '&ansicht=meine';
     } elseif ($aktion === 'import_holen') {
         if (!freigaben_ist_kasse($u)) throw new RuntimeException('Keine Berechtigung.');
         $b = freigaben_import_lauf($pdo);
