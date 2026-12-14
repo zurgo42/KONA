@@ -48,6 +48,15 @@ try {
         }
         $fg_flash = [$fehler ? 'fehler' : 'ok', $erledigt . ' Vorgang/Vorgänge erledigt.' . ($fehler ? ' ' . implode(' ', $fehler) : '')];
         $fg_ziel .= '&ansicht=offene';
+    } elseif ($aktion === 'loeschen') {
+        $b = (string)($_POST['belegnr'] ?? '');
+        freigaben_loeschen($pdo, $u, $b);
+        $fg_flash = ['ok', 'Der leere Datensatz ' . $b . ' wurde gelöscht.'];
+        $fg_ziel .= '&ansicht=offene';
+    } elseif ($aktion === 'leere_loeschen') {
+        $weg = freigaben_leere_loeschen($pdo, $u);
+        $fg_flash = ['ok', $weg ? count($weg) . ' leere ' . (count($weg) > 1 ? 'Datensätze' : 'Datensatz') . ' gelöscht (' . implode(', ', $weg) . ').' : 'Es gab keine leeren Datensätze.'];
+        $fg_ziel .= '&ansicht=offene';
     } elseif ($aktion === 'neu') {
         $b = freigaben_neu_anlegen($pdo, $u);
         $fg_ziel .= '&ansicht=edit&belegnr=' . rawurlencode($b);

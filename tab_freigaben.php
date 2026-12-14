@@ -266,12 +266,19 @@ elseif ($fg_ansicht === 'offene'):
                     <div style="margin-top:6px;font-size:12px;">
                         <label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value=""<?= ($fg_alt_d['kasse'][$b] ?? '') === '' ? ' checked' : '' ?>> keine Aktion</label><br>
                         <?php if ($s['alle_frei']): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="bezahlt"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'bezahlt' ? ' checked' : '' ?>> als bezahlt markieren</label><br><?php endif; ?>
+                        <?php if (freigaben_ist_leer($z)): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="loeschen"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'loeschen' ? ' checked' : '' ?>> leeren Datensatz löschen</label><br><?php endif; ?>
                         <?php if ($s['alle_frei'] || $s['abgelehnt']): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="storno"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'storno' ? ' checked' : '' ?>> Vorgang stornieren</label><br><?php endif; ?>
                         <textarea name="bem[<?= fg_h($b) ?>]" rows="2" cols="28" placeholder="weitere Bemerkung"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></div></td></tr>
         <?php endforeach; ?>
         </tbody></table>
         <p style="text-align:right;"><button type="submit" class="btn btn-primary">erledigen</button></p>
     </form>
+    <?php if (array_filter($offene, 'freigaben_ist_leer')): ?>
+    <form method="POST" action="?tab=freigaben" onsubmit="return confirm('Alle leeren Datensätze (ohne Angaben, Belege und Voten) löschen?');">
+        <input type="hidden" name="freigaben_aktion" value="leere_loeschen">
+        <button type="submit" class="btn btn-secondary">🗑 Alle leeren Datensätze löschen</button>
+    </form>
+    <?php endif; ?>
     <?php endif;
 
 // =====================================================================================================
@@ -323,6 +330,12 @@ elseif ($fg_ansicht === 'edit'):
         <label style="grid-column:1/-1;">Neue Bemerkung<br><textarea name="bemerkung" rows="3" style="width:100%;padding:6px;"><?= fg_h($fg_ev('bemerkung', '')) ?></textarea></label>
         <div style="grid-column:1/-1;"><button type="submit" class="btn btn-primary">Speichern</button></div>
     </form>
+    <?php if (freigaben_ist_leer($z)): ?>
+    <form method="POST" action="?tab=freigaben" style="margin-top:14px;" onsubmit="return confirm('Diesen leeren Datensatz löschen?');">
+        <input type="hidden" name="freigaben_aktion" value="loeschen"><input type="hidden" name="belegnr" value="<?= fg_h($belegnr) ?>">
+        <button type="submit" class="btn btn-secondary">🗑 Leeren Datensatz löschen</button>
+    </form>
+    <?php endif; ?>
     <?php endif;
 endif; ?>
 </div>
