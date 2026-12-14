@@ -391,34 +391,9 @@ $second_entity = $second_entity_stmt ? ($second_entity_stmt->fetchColumn() ?: ''
             </div>
 
             <?php
-            // Wartezeit-Anzeige wenn noch laufend (nur bei B-Anträgen) - prominente Box
+            // Hinweis: Mit dem Einstellen zur Abstimmung ist jede Wartezeit vorbei; ab dann läuft die Abstimmungsfrist.
+            // Darum gibt es hier (B-Anträge) bewusst keine Wartezeit-Anzeige mehr.
             $prefix = substr($antrnr, 0, 1);
-            if ($prefix === 'B' && preg_match('/^B(\d{6})/', $antrnr, $matches)) {
-                $datum_str = $matches[1];
-                $abstimmung_seit = '20' . substr($datum_str, 0, 2) . '-' . substr($datum_str, 2, 2) . '-' . substr($datum_str, 4, 2);
-
-                // Wartezeit aus Config holen
-                $wartezeit_tage = $bart_config["bart_{$antrag['bart']}_wartezeit_tage"] ?? 7;
-                $wartezeit_ende = date('Y-m-d H:i:s', strtotime($abstimmung_seit . ' + ' . $wartezeit_tage . ' days'));
-
-                // Prüfen ob Wartezeit noch läuft
-                if (strtotime($wartezeit_ende) > time()) {
-                    $tage_verbleibend = ceil((strtotime($wartezeit_ende) - time()) / 86400);
-                    ?>
-                    <div style="background: #ffebee; border: 2px solid #d32f2f; border-radius: 8px; padding: 15px; margin: 20px 0; text-align: center;">
-                        <div style="font-size: 18px; font-weight: 700; color: #d32f2f; margin-bottom: 5px;">
-                            ⏳ Wartezeit
-                        </div>
-                        <div style="font-size: 16px; color: #c62828; font-weight: 600;">
-                            Endet am <?= date('d.m.Y', strtotime($wartezeit_ende)) ?> um <?= date('H:i', strtotime($wartezeit_ende)) ?> Uhr
-                        </div>
-                        <div style="font-size: 14px; color: #666; margin-top: 5px;">
-                            (noch <?= $tage_verbleibend ?> <?= $tage_verbleibend == 1 ? 'Tag' : 'Tage' ?>)
-                        </div>
-                    </div>
-                    <?php
-                }
-            }
             ?>
 
             <?php if ($prefix === 'V'): ?>
