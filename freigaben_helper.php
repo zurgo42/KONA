@@ -169,6 +169,8 @@ function fg_clean($v, $max = 0) {
 /** Datum im DB-Format des alten Tools: 2026.12.14 - 09:30 ; dw(): 14.12.2026 */
 function fg_jetzt() { return date('Y.m.d - H:i'); }
 function fg_heute() { return date('Y.m.d'); }
+/** Datum und Uhrzeit für Bemerkungen: TT.MM.JJJJ HH:MM (Altbemerkungen behalten ihr reines Datum) */
+function fg_dwz() { return date('d.m.Y H:i'); }
 function fg_dw($d) {
     $d = trim((string)$d);
     if (strlen($d) < 10 || substr($d, 2, 1) === '.') return $d;
@@ -300,7 +302,7 @@ function freigaben_speichern($pdo, $user, array $votes, array $bem, array $zus) 
         $text = fg_clean($bem[$b] ?? '', 2000);
         if (mb_strlen($text) > 1) {
             $set[] = "bemerkung = ?";
-            $par[] = (string)$z['bemerkung'] . ((string)$z['bemerkung'] !== '' ? '<br>' : '') . fg_dw(fg_heute()) . ' ' . fg_name($pdo, $me) . ': ' . $text;
+            $par[] = (string)$z['bemerkung'] . ((string)$z['bemerkung'] !== '' ? '<br>' : '') . fg_dwz() . ' ' . fg_name($pdo, $me) . ': ' . $text;
         }
         if ($set) {
             $par[] = $b;
@@ -370,7 +372,7 @@ function freigaben_kasse_aktion($pdo, $user, $belegnr, $aktion, $bemerkung = '')
     } elseif ($aktion === 'storno') {
         if (!$stand['alle_frei'] && !$stand['abgelehnt']) throw new RuntimeException($belegnr . ': Stornieren geht nur bei vollständiger Freigabe oder bei einer Ablehnung.');
         $pdo->prepare("UPDATE freigabe SET bezahlt = 'X', bemerkung = CONCAT(COALESCE(bemerkung,''), '<br>- storniert am ', ?, ' durch ', ?) WHERE belegnr = ? AND bezahlt IS NULL")
-            ->execute([fg_dw(fg_heute()), $wer, $belegnr]);
+            ->execute([fg_dwz(), $wer, $belegnr]);
     } else {
         throw new InvalidArgumentException('Unbekannte Aktion.');
     }
@@ -382,7 +384,7 @@ function freigaben_bemerkung_anhaengen($pdo, $user, $belegnr, $text) {
     $text = fg_clean($text, 2000);
     if (mb_strlen($text) < 2) return false;
     $pdo->prepare("UPDATE freigabe SET bemerkung = CONCAT(COALESCE(bemerkung,''), IF(COALESCE(bemerkung,'')='','','<br>'), ?) WHERE belegnr = ?")
-        ->execute([fg_dw(fg_heute()) . ' ' . fg_name($pdo, $user['member_id']) . ': ' . $text, $belegnr]);
+        ->execute([fg_dwz() . ' ' . fg_name($pdo, $user['member_id']) . ': ' . $text, $belegnr]);
     return true;
 }
 
@@ -469,7 +471,7 @@ function freigaben_bearbeiten($pdo, $user, $belegnr, array $in, array $files) {
     $bem = fg_clean($in['bemerkung'] ?? '', 2000);
     if (mb_strlen($bem) > 2) {
         $set[] = "bemerkung = ?";
-        $par[] = (string)$z['bemerkung'] . ((string)$z['bemerkung'] !== '' ? '<br>' : '') . fg_dw(fg_heute()) . ' ' . fg_name($pdo, $user['member_id']) . ': ' . $bem;
+        $par[] = (string)$z['bemerkung'] . ((string)$z['bemerkung'] !== '' ? '<br>' : '') . fg_dwz() . ' ' . fg_name($pdo, $user['member_id']) . ': ' . $bem;
     }
     $set[] = 'log = ?'; $par[] = fg_heute();
     $par[] = $belegnr;
