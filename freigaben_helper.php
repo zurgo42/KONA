@@ -325,12 +325,42 @@ function freigaben_stand(array $z) {
     return ['anzahl' => $anz, 'alle_frei' => $anz > 0 && $alle_f, 'abgelehnt' => $x];
 }
 
+/** Leerer Datensatz: nicht bezahlt, nicht importiert, ohne Stichwort, Betrag, Belege und abgegebene Voten (nur solche dürfen gelöscht werden) */
+function freigaben_ist_leer(array $z) {
+    if ((string)$z['bezahlt'] !== '' || strlen(trim((string)$z['ereignr'])) > 0) return false;
+    if (trim((string)$z['stichwort']) !== '' || fg_betrag($z['betrag']) > 0) return false;
+    for ($i = 1; $i <= 4; $i++) if (strlen((string)($z["scan$i"] ?? '')) > 0) return false;
+    for ($i = 1; $i <= 6; $i++) if (in_array((string)$z["vf$i"], ['F', 'X', 'P', 'N'], true)) return false;
+    return true;
+}
+
+/** Kasse: leeren Datensatz löschen */
+function freigaben_loeschen($pdo, $user, $belegnr) {
+    if (!freigaben_ist_kasse($user)) throw new RuntimeException('Keine Berechtigung.');
+    $z = freigaben_laden($pdo, $belegnr);
+    if (!$z) throw new RuntimeException('Beleg ' . $belegnr . ' nicht gefunden.');
+    if (!freigaben_ist_leer($z)) throw new RuntimeException($belegnr . ' ist nicht leer (Angaben, Belege, Voten oder Zahlung vorhanden) und kann nicht gelöscht werden.');
+    $pdo->prepare("DELETE FROM freigabe WHERE belegnr = ? AND bezahlt IS NULL")->execute([$belegnr]);
+    fg_protokoll($pdo, $user, 'Freigabe-Loeschen', $belegnr);
+}
+
+/** Kasse: alle leeren Datensätze löschen; liefert die gelöschten Belegnummern */
+function freigaben_leere_loeschen($pdo, $user) {
+    if (!freigaben_ist_kasse($user)) throw new RuntimeException('Keine Berechtigung.');
+    $weg = [];
+    foreach (freigaben_alle_offenen($pdo) as $z) {
+        if (freigaben_ist_leer($z)) { freigaben_loeschen($pdo, $user, $z['belegnr']); $weg[] = $z['belegnr']; }
+    }
+    return $weg;
+}
+
 /** Kasse: Vorgang als bezahlt markieren oder stornieren; $aktion 'bezahlt' | 'storno' */
 function freigaben_kasse_aktion($pdo, $user, $belegnr, $aktion, $bemerkung = '') {
     if (!freigaben_ist_kasse($user)) throw new RuntimeException('Keine Berechtigung.');
     $st = $pdo->prepare("SELECT * FROM freigabe WHERE belegnr = ?"); $st->execute([$belegnr]);
     $z = $st->fetch(PDO::FETCH_ASSOC);
     if (!$z) throw new RuntimeException('Beleg ' . $belegnr . ' nicht gefunden.');
+    if ($aktion === 'loeschen') { freigaben_loeschen($pdo, $user, $belegnr); return; }
     if ($z['bezahlt'] !== null && $z['bezahlt'] !== '') throw new RuntimeException($belegnr . ' ist bereits erledigt.');
     $stand = freigaben_stand($z);
     $wer = fg_name($pdo, $user['member_id']);
