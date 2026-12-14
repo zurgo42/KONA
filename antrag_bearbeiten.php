@@ -670,10 +670,12 @@ if ($antrag['bart'] === 'R') {
     }
 }
 
-$kann_finalisieren = !$blockiert && $wartezeit_erfuellt && substr($antrnr, 0, 1) === 'A' &&
+// Vorstandsbeschlüsse (B): Die Wartezeit wird angezeigt, blockiert aber das verbindliche Einstellen nicht
+$wartezeit_hindert = !$wartezeit_erfuellt && $antrag['bart'] !== 'B';
+$kann_finalisieren = !$blockiert && !$wartezeit_hindert && substr($antrnr, 0, 1) === 'A' &&
                      ($antrag['antrst'] == $user['member_id'] || $user['aktiv'] >= 18);
 // Anträge aus einem Einspruch bei "Beitritte spezieller Mitglieder": GF oder Admin stellen sie zur Abstimmung ein
-if (!$kann_finalisieren && !$blockiert && $wartezeit_erfuellt && substr($antrnr, 0, 1) === 'A'
+if (!$kann_finalisieren && !$blockiert && !$wartezeit_hindert && substr($antrnr, 0, 1) === 'A'
     && ($user['is_admin'] ?? 0) == 1 && is_file(__DIR__ . '/beitritte_helper.php')) {
     require_once __DIR__ . '/beitritte_helper.php';
     $kann_finalisieren = beitritte_ist_beitrittsantrag($pdo, $antrnr);
@@ -1324,6 +1326,7 @@ if ($user['aktiv'] >= 19) {
                         ?>
                         <div style="font-size: 11px; color: #666; margin-top: 4px;">
                             (Konfigurierte Wartezeit für diesen Antragstyp: <?= $wz_tage ?> Tage)
+                            <?php if ($antrag['bart'] === 'B'): ?><br>Bei Vorstandsbeschlüssen ist die Wartezeit nur ein Hinweis – der Antrag kann trotzdem schon jetzt verbindlich eingestellt werden.<?php endif; ?>
                         </div>
                     </div>
                 <?php endif; ?>
@@ -1410,7 +1413,7 @@ if ($user['aktiv'] >= 19) {
                         </button>
                     <?php elseif (substr($antrnr, 0, 1) === 'A'): ?>
                         <button type="button" class="btn btn-success" disabled title="<?= implode(', ', $blockierung_grund) ?>">
-                            Verbindlich einstellen <?= !$wartezeit_erfuellt ? '(Wartezeit)' : '' ?>
+                            Verbindlich einstellen <?= $wartezeit_hindert ? '(Wartezeit)' : '' ?>
                         </button>
                     <?php endif; ?>
 
