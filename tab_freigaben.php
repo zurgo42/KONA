@@ -103,7 +103,7 @@ if (!function_exists('fg_beleg_links')) {
             if (strlen($d) < 4) continue;
             $b .= ' <a href="' . fg_h(fg_scan_link($d)) . '" target="_blank" rel="noopener" title="' . fg_h(fg_ist_eigenbeleg($d) ? 'Beleg (System)' : $d) . '" style="text-decoration:none;">📎</a>';
         }
-        if ($kasse) $b .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;">edit</a>';
+        if ($kasse) $b .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;text-decoration:none;" title="Datensatz bearbeiten">✏️ bearbeiten</a>';
         $b .= '</td>';
         $st = '<span title="' . fg_h($z['stichwort']) . '">' . fg_h($z['stichwort']) . '</span>';
         if ((string)$z['termin'] !== '') $st .= ' <span style="color:#c62828;" title="Termin">⏰' . fg_h(fg_dw($z['termin'])) . '</span>';
@@ -127,7 +127,7 @@ if (!function_exists('fg_beleg_links')) {
     /** Die ersten Spalten einer Zeile: Beleg, Empfänger/Stichwort, Betrag, Bemerkungen */
     function fg_zeile_start($pdo, $z, $td, $kasse, $iq = true, $mit_bem = true) {
         $h = '<td style="' . $td . '"><strong>' . fg_h($z['belegnr']) . '</strong>';
-        if ($kasse) $h .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;">(edit)</a>';
+        if ($kasse) $h .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;text-decoration:none;" title="Datensatz bearbeiten">✏️ bearbeiten</a>';
         $h .= fg_beleg_links($z) . '</td>';
         $h .= '<td style="' . $td . '">';
         if ($iq && function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3) $h .= freigaben_iq_html($pdo, $z['ereignr']);
@@ -154,7 +154,14 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
 <?php else: ?>
     <a href="?tab=freigaben&amp;ansicht=<?= $m[0] ?>" class="btn <?= $aktiv_m ? 'btn-primary' : 'btn-secondary' ?>" style="font-size:13px;padding:6px 12px;text-decoration:none;"><?= $m[1] ?></a>
 <?php endif; endforeach; ?>
-    <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="font-size:13px;padding:6px 12px;margin-left:auto;text-decoration:none;"
+    <?php if ($fg_kasse): ?>
+    <form method="GET" action="index.php" style="margin:0 0 0 auto;display:flex;gap:4px;align-items:center;" title="Vorhandenen Datensatz über die Belegnummer öffnen und bearbeiten">
+        <input type="hidden" name="tab" value="freigaben"><input type="hidden" name="ansicht" value="edit">
+        <input type="text" name="belegnr" placeholder="Belegnr. (BNr…)" size="14" style="width:auto;padding:5px;font-size:13px;">
+        <button type="submit" class="btn btn-secondary" style="font-size:13px;padding:5px 10px;">✏️ bearbeiten</button>
+    </form>
+    <?php endif; ?>
+    <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="font-size:13px;padding:6px 12px;<?= $fg_kasse ? '' : 'margin-left:auto;' ?>text-decoration:none;"
        onclick="var w = window.open(this.href, 'vs_beschlussbuch', 'popup=yes,width=1100,height=900,scrollbars=yes,resizable=yes'); if (w) { w.focus(); return false; } return true;"
        title="Öffnet das Vorstands-Beschlussbuch immer im selben separaten Fenster">📚 Vorstands-Beschlussbuch</a>
 </div>
@@ -344,7 +351,7 @@ elseif ($fg_ansicht === 'offene'):
 
 // =====================================================================================================
 elseif ($fg_ansicht === 'edit'):
-    $belegnr = (string)($_GET['belegnr'] ?? '');
+    $belegnr = trim((string)($_GET['belegnr'] ?? ''));
     $z = $belegnr !== '' ? freigaben_laden($pdo, $belegnr) : null;
     if (!$z): ?>
         <p>Beleg nicht gefunden. Mit „➕ Neue Freigabe“ legst du einen neuen Datensatz an.</p>
