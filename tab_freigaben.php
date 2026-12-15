@@ -423,14 +423,22 @@ elseif ($fg_ansicht === 'edit'):
                     felder.forEach(function (f) { if (f.files && f.files.length) t.push('✓ ' + f.files[0].name); });
                     liste.textContent = t.join('   ');
                 }
+                function schluessel(d) { return d.name + '|' + d.size + '|' + d.lastModified; }
                 function verteile(dateien) {
-                    var meldung = [];
+                    var meldung = [], belegt = {};
+                    felder.forEach(function (f) { if (f.files && f.files.length) belegt[schluessel(f.files[0])] = true; });
                     Array.prototype.slice.call(dateien).forEach(function (d) {
                         var ext = (d.name.split('.').pop() || '').toLowerCase();
                         if (erlaubt.indexOf(ext) < 0) { meldung.push(d.name + ': Dateityp nicht erlaubt'); return; }
+                        if (belegt[schluessel(d)]) return;   // dieselbe Datei nicht doppelt ablegen (z. B. doppelt gemeldetes Drop-Ereignis)
                         var frei = felder.filter(function (f) { return !(f.files && f.files.length); })[0];
-                        if (!frei) { meldung.push(d.name + ': kein freier Platz mehr'); return; }
+                        if (!frei) {
+                            var voll = felder.filter(function (f) { return f.files && f.files.length; }).length;
+                            meldung.push(d.name + ': nicht abgelegt – alle ' + felder.length + ' freien Belegplätze dieses Vorgangs sind schon belegt (' + voll + ' Datei' + (voll === 1 ? '' : 'en') + ' ausgewählt). Je Vorgang sind höchstens 4 Belege möglich.');
+                            return;
+                        }
                         var dt = new DataTransfer(); dt.items.add(d); frei.files = dt.files;
+                        belegt[schluessel(d)] = true;
                     });
                     zeige();
                     if (meldung.length) alert(meldung.join('\n'));
