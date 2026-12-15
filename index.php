@@ -947,11 +947,11 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <!-- Zahlungsfreigaben (Modul 'freigaben'; rot, wenn eigene Freigaben offen sind) -->
         <?php
         require_once 'freigaben_helper.php';
-        if (sv_module_enabled($pdo, 'freigaben') && freigaben_darf_tab_sehen($current_user)):
+        if (sv_module_enabled($pdo, 'freigaben') && freigaben_darf_tab_sehen($current_user) && freigaben_menue_sichtbar($current_user)):
             $fg_offen = freigaben_darf_freigeben($current_user) ? freigaben_anzahl_offen($pdo, $current_user) : 0; ?>
         <a href="?tab=freigaben" class="<?php echo $active_tab === 'freigaben' ? 'active' : ''; ?>"
            <?php if ($fg_offen > 0): ?>style="background:#c62828;color:#fff;" title="<?php echo (int)$fg_offen; ?> offene Freigabe(n)"<?php endif; ?>>
-            💶 Zahlungen<?php if ($fg_offen > 0): ?> (<?php echo (int)$fg_offen; ?>)<?php endif; ?>
+            💶 Freigaben<?php if ($fg_offen > 0): ?> (<?php echo (int)$fg_offen; ?>)<?php endif; ?>
         </a>
         <?php endif; ?>
 
