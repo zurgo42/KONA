@@ -395,10 +395,48 @@ elseif ($fg_ansicht === 'edit'):
         <?= $fg_bembox ?>
         <?php endif; ?>
         <div style="grid-column:1/-1;"><strong>Belege</strong>
-            <?php for ($i = 1; $i <= 4; $i++): $d = (string)$z["scan$i"]; ?>
+            <?php $fg_frei = 0; for ($i = 1; $i <= 4; $i++): $d = (string)$z["scan$i"]; ?>
                 <div style="margin:4px 0;"><?php if (strlen($d) > 3): ?><a href="<?= fg_h(fg_scan_link($d)) ?>" target="_blank" rel="noopener"><?= fg_h($d) ?></a>
-                    <?php else: ?>Beleg hinzufügen: <input type="file" name="scan<?= $i ?>"><?php endif; ?></div>
+                    <?php else: $fg_frei++; ?>Beleg hinzufügen: <input type="file" name="scan<?= $i ?>" class="fg-scan"><?php endif; ?></div>
             <?php endfor; ?>
+            <?php if ($fg_frei > 0): ?>
+            <div id="fg-drop" style="margin:8px 0;padding:16px;max-width:520px;border:2px dashed #9aa5b1;border-radius:8px;background:#f6f8fa;color:#555;text-align:center;font-size:13px;cursor:pointer;"
+                 title="Dateien hierher ziehen oder klicken">
+                📎 Belege hierher ziehen (oder klicken) – bis zu <?= (int)$fg_frei ?> Datei<?= $fg_frei > 1 ? 'en' : '' ?>
+                <div id="fg-drop-liste" style="margin-top:6px;font-size:12px;color:#2e7d32;"></div>
+            </div>
+            <input type="file" id="fg-drop-wahl" multiple style="display:none;">
+            <script>
+            (function () {
+                var zone = document.getElementById('fg-drop'), wahl = document.getElementById('fg-drop-wahl'), liste = document.getElementById('fg-drop-liste');
+                var felder = Array.prototype.slice.call(document.querySelectorAll('input.fg-scan'));
+                var erlaubt = <?= json_encode(fg_scan_endungen()) ?>;
+                function zeige() {
+                    var t = [];
+                    felder.forEach(function (f) { if (f.files && f.files.length) t.push('✓ ' + f.files[0].name); });
+                    liste.textContent = t.join('   ');
+                }
+                function verteile(dateien) {
+                    var meldung = [];
+                    Array.prototype.slice.call(dateien).forEach(function (d) {
+                        var ext = (d.name.split('.').pop() || '').toLowerCase();
+                        if (erlaubt.indexOf(ext) < 0) { meldung.push(d.name + ': Dateityp nicht erlaubt'); return; }
+                        var frei = felder.filter(function (f) { return !(f.files && f.files.length); })[0];
+                        if (!frei) { meldung.push(d.name + ': kein freier Platz mehr'); return; }
+                        var dt = new DataTransfer(); dt.items.add(d); frei.files = dt.files;
+                    });
+                    zeige();
+                    if (meldung.length) alert(meldung.join('\n'));
+                }
+                ['dragenter', 'dragover'].forEach(function (e) { zone.addEventListener(e, function (ev) { ev.preventDefault(); zone.style.background = '#e3f2fd'; zone.style.borderColor = '#1976d2'; }); });
+                ['dragleave', 'drop'].forEach(function (e) { zone.addEventListener(e, function (ev) { ev.preventDefault(); zone.style.background = '#f6f8fa'; zone.style.borderColor = '#9aa5b1'; }); });
+                zone.addEventListener('drop', function (ev) { if (ev.dataTransfer && ev.dataTransfer.files.length) verteile(ev.dataTransfer.files); });
+                zone.addEventListener('click', function () { wahl.click(); });
+                wahl.addEventListener('change', function () { verteile(wahl.files); wahl.value = ''; });
+                felder.forEach(function (f) { f.addEventListener('change', zeige); });
+            })();
+            </script>
+            <?php endif; ?>
             <small style="color:#888;">Erlaubt: <?= fg_h(implode(', ', fg_scan_endungen())) ?></small></div>
         <div style="grid-column:1/-1;"><button type="submit" class="btn btn-primary">Speichern</button></div>
     </form>
