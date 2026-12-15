@@ -27,7 +27,7 @@ $fg_alt_d = ($fg_alt && $fg_alt['aktion'] === 'voten' && $fg_ansicht === 'meine'
 $fg_alt_e = ($fg_alt && $fg_alt['aktion'] === 'edit_speichern' && $fg_ansicht === 'edit' && $fg_alt['belegnr'] === (string)($_GET['belegnr'] ?? '')) ? (array)$fg_alt['daten'] : null;
 $fg_ev = function ($k, $default) use ($fg_alt_e) { return ($fg_alt_e !== null && array_key_exists($k, $fg_alt_e)) ? $fg_alt_e[$k] : $default; };
 
-$fg_th = 'padding:6px;text-align:left;border-bottom:2px solid #ddd;font-size:13px;';
+$fg_th = 'padding:6px;text-align:left;border-bottom:2px solid #ddd;font-size:13px;position:sticky;top:0;z-index:3;background:#f3f5f7;';   // Überschriftzeile bleibt beim Scrollen stehen
 $fg_td = 'padding:6px;border-bottom:1px solid #eee;vertical-align:top;font-size:13px;';
 $fg_farben = ['F' => '#2e7d32', 'X' => '#c62828', 'P' => '#ef6c00', 'o' => '#757575', 'N' => '#757575'];
 
@@ -154,23 +154,25 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
 <?php else: ?>
     <a href="?tab=freigaben&amp;ansicht=<?= $m[0] ?>" class="btn <?= $aktiv_m ? 'btn-primary' : 'btn-secondary' ?>" style="font-size:13px;padding:6px 12px;text-decoration:none;"><?= $m[1] ?></a>
 <?php endif; endforeach; ?>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
     <?php if ($fg_kasse): ?>
-    <form method="GET" action="index.php" style="margin:0 0 0 auto;display:flex;gap:4px;align-items:center;" title="Vorhandenen Datensatz über die Belegnummer öffnen und bearbeiten">
+    <form method="GET" action="index.php" style="margin:0;display:flex;gap:4px;align-items:center;" title="Vorhandenen Datensatz über die Belegnummer öffnen und bearbeiten">
         <input type="hidden" name="tab" value="freigaben"><input type="hidden" name="ansicht" value="edit">
         <input type="text" name="belegnr" placeholder="Belegnr. (BNr…)" size="14" style="width:auto;padding:5px;font-size:13px;">
         <button type="submit" class="btn btn-secondary" style="font-size:13px;padding:5px 10px;">✏️ bearbeiten</button>
     </form>
     <?php endif; ?>
-    <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="font-size:13px;padding:6px 12px;<?= $fg_kasse ? '' : 'margin-left:auto;' ?>text-decoration:none;"
+    <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="font-size:13px;padding:6px 12px;text-decoration:none;"
        onclick="var w = window.open(this.href, 'vs_beschlussbuch', 'popup=yes,width=1100,height=900,scrollbars=yes,resizable=yes'); if (w) { w.focus(); return false; } return true;"
        title="Öffnet das Vorstands-Beschlussbuch immer im selben separaten Fenster">📚 Vorstands-Beschlussbuch</a>
+    </div>
 </div>
 
 <?php if ($fg_flash && $fg_flash[1] !== ''): ?>
     <div class="<?= $fg_flash[0] === 'ok' ? 'message' : 'error-message' ?>" style="white-space:pre-line;"><?= $fg_flash[0] === 'ok' ? '✅ ' : '⚠️ ' ?><?= fg_h($fg_flash[1]) ?></div>
 <?php endif; ?>
 
-<div style="background:white;padding:20px;border-radius:8px;margin-bottom:30px;box-shadow:0 2px 4px rgba(0,0,0,0.1);overflow-x:auto;">
+<div style="background:white;padding:20px;border-radius:8px;margin-bottom:30px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
 <?php
 // =====================================================================================================
 if ($fg_ansicht === 'meine'):
@@ -196,12 +198,13 @@ if ($fg_ansicht === 'meine'):
     <form method="POST" action="?tab=freigaben">
         <input type="hidden" name="freigaben_aktion" value="voten">
         <table style="width:100%;border-collapse:collapse;">
+            <thead><tr><th style="<?= $fg_th ?>">Beleg</th><th style="<?= $fg_th ?>">Empfänger / Stichwort</th><th style="<?= $fg_th ?>text-align:right;">Betrag €</th><th style="<?= $fg_th ?>">Freigebende für diesen Beleg</th></tr></thead>
             <tbody>
             <?php foreach ($offen as $z): $b = $z['belegnr']; $meinvotum = 'o';
                 for ($i = 1; $i <= 6; $i++) if ((int)$z["f$i"] === $me) { $meinvotum = (string)$z["vf$i"]; break; }
                 $fg_sp = 'padding:6px;font-size:13px;'; ?>
                 <tr style="background:#f6f8fa;"><?= fg_zeile_start($pdo, $z, $fg_sp . 'border-top:3px solid #ccc;vertical-align:top;', false, true, false) ?>
-                    <td style="<?= $fg_sp ?>border-top:3px solid #ccc;vertical-align:top;min-width:200px;"><strong style="font-size:12px;color:#555;">Freigebende für diesen Beleg</strong><?= fg_stimmen($pdo, $z, 0, $me) ?: '<div style="color:#888;font-size:12px;">noch keine eingetragen</div>' ?></td></tr>
+                    <td style="<?= $fg_sp ?>border-top:3px solid #ccc;vertical-align:top;min-width:200px;"><?= fg_stimmen($pdo, $z, 0, $me) ?: '<div style="color:#888;font-size:12px;">noch keine eingetragen</div>' ?></td></tr>
                 <tr><td colspan="4" style="<?= $fg_sp ?>"><strong style="font-size:12px;color:#555;">Bisherige Bemerkungen</strong>
                     <div style="margin-top:2px;"><?= (string)$z['bemerkung'] !== '' ? fg_text($z['bemerkung']) : '<em style="color:#888;">keine</em>' ?></div></td></tr>
                 <?php if ($fg_mit_beleg): ?><tr><td colspan="4" style="<?= $fg_sp ?>background:#ececec;"><strong style="font-size:12px;color:#555;">Dokumente</strong><br><?= fg_beleg_inline($z) ?></td></tr><?php endif; ?>
@@ -276,7 +279,7 @@ elseif ($fg_ansicht === 'liste'):
     </form>
     <?php if (!$zeilen): ?><p style="color:#666;">Keine Datensätze mit diesem Filter gefunden.</p><?php else: ?>
     <p style="font-size:12px;color:#555;margin:2px 0;"><?= count($zeilen) ?> Datensätze<?= count($zeilen) >= 2000 ? ' (Anzeige auf 2000 begrenzt – bitte Zeitraum eingrenzen)' : '' ?></p>
-    <?php $kth = 'padding:1px 5px;text-align:left;border-bottom:2px solid #ddd;font-size:12px;'; $ktd = 'padding:1px 5px;border-bottom:1px solid #eee;vertical-align:middle;font-size:12px;line-height:1.2;'; ?>
+    <?php $kth = 'padding:1px 5px;text-align:left;border-bottom:2px solid #ddd;font-size:12px;position:sticky;top:0;z-index:3;background:#f3f5f7;'; $ktd = 'padding:1px 5px;border-bottom:1px solid #eee;vertical-align:middle;font-size:12px;line-height:1.2;'; ?>
     <table style="width:100%;border-collapse:collapse;"><thead><tr>
         <th style="<?= $kth ?>">Beleg</th><th style="<?= $kth ?>">Empfänger / Stichwort</th><th style="<?= $kth ?>text-align:right;">Betrag €</th>
         <th style="<?= $kth ?>">Bemerkung</th><th style="<?= $kth ?>">Zahlung</th></tr></thead><tbody>
