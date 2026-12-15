@@ -155,13 +155,6 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
     <a href="?tab=freigaben&amp;ansicht=<?= $m[0] ?>" class="btn <?= $aktiv_m ? 'btn-primary' : 'btn-secondary' ?>" style="font-size:13px;padding:6px 12px;text-decoration:none;"><?= $m[1] ?></a>
 <?php endif; endforeach; ?>
     <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
-    <?php if ($fg_kasse): ?>
-    <form method="GET" action="index.php" style="margin:0;display:flex;gap:4px;align-items:center;" title="Vorhandenen Datensatz über die Belegnummer öffnen und bearbeiten">
-        <input type="hidden" name="tab" value="freigaben"><input type="hidden" name="ansicht" value="edit">
-        <input type="text" name="belegnr" placeholder="Belegnr. (BNr…)" size="14" style="width:auto;padding:5px;font-size:13px;">
-        <button type="submit" class="btn btn-secondary" style="font-size:13px;padding:5px 10px;">✏️ bearbeiten</button>
-    </form>
-    <?php endif; ?>
     <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="font-size:13px;padding:6px 12px;text-decoration:none;"
        onclick="var w = window.open(this.href, 'vs_beschlussbuch', 'popup=yes,width=1100,height=900,scrollbars=yes,resizable=yes'); if (w) { w.focus(); return false; } return true;"
        title="Öffnet das Vorstands-Beschlussbuch immer im selben separaten Fenster">📚 Vorstands-Beschlussbuch</a>
@@ -217,7 +210,7 @@ if ($fg_ansicht === 'meine'):
                         <label style="margin:0;font-weight:normal;flex:1;min-width:300px;"><strong>Meine Bemerkung</strong> <small style="color:#888;">(optional)</small><br>
                             <textarea name="bem[<?= fg_h($b) ?>]" rows="2" style="width:100%;padding:6px;min-height:50px;"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></label>
                         <?php if ($kandidaten): ?>
-                        <label style="margin:0;font-weight:normal;"><strong>Weitere Freigabe durch</strong><br>
+                        <label style="margin:0;font-weight:normal;"><strong>Zusätzlich freigeben soll</strong><br>
                             <select name="zus[<?= fg_h($b) ?>]" style="width:auto;max-width:260px;padding:5px;font-size:13px;"><option value="0">– niemand –</option>
                                 <?php foreach ($kandidaten as $m): ?><option value="<?= (int)$m['member_id'] ?>"<?= (int)($fg_alt_d['zus'][$b] ?? 0) === (int)$m['member_id'] ? ' selected' : '' ?>><?= fg_h($m['last_name'] . ', ' . $m['first_name']) ?></option><?php endforeach; ?>
                             </select>
