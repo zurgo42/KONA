@@ -28,28 +28,20 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once 'config.php';                    // Datenbankverbindung und Konstanten
 
 // Testhilfe SSO_MNR_UMSETZUNG (config.php): vom SSO übergebene MNr durch eine andere ersetzen (z. B. um die Kasse zu testen).
+// Die echte MNr wurde in session_config.php aus der echten Sitzung gelesen; hier arbeitet eine eigene Test-Sitzung.
 // Muss VOR config_adapter.php geschehen, weil der Adapter den User schon anhand der MNr einloggen kann.
 if (defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG)) {
-    $sv_aktuell = isset($_SESSION['MNr']) ? (string)$_SESSION['MNr'] : '';
-    // Hat eine frühere Umsetzung stattgefunden und liefert das SSO die Original-MNr nicht neu, gilt weiter die gemerkte Original-MNr
-    if ($sv_aktuell !== '' && isset($_SESSION['sso_mnr_ziel'], $_SESSION['sso_mnr_original']) && $sv_aktuell === (string)$_SESSION['sso_mnr_ziel']) {
-        $sv_aktuell = (string)$_SESSION['sso_mnr_original'];
-    }
-    if ($sv_aktuell !== '' && isset(SSO_MNR_UMSETZUNG[$sv_aktuell])) {
-        $sv_ziel = (string)SSO_MNR_UMSETZUNG[$sv_aktuell];
-        if (($_SESSION['sso_mnr_ziel'] ?? null) !== $sv_ziel) {   // anderer Zielwert als bisher: neu einloggen
+    $sv_echt = (string)($GLOBALS['sv_sso_mnr_echt'] ?? '');
+    if ($sv_echt !== '' && isset(SSO_MNR_UMSETZUNG[$sv_echt])) {
+        $sv_ziel = (string)SSO_MNR_UMSETZUNG[$sv_echt];
+        if (($_SESSION['sso_mnr_ziel'] ?? null) !== $sv_ziel) {   // neues oder geändertes Ziel: neu einloggen
             unset($_SESSION['member_id'], $_SESSION['role'], $_SESSION['current_user']);
         }
-        $_SESSION['sso_mnr_original'] = $sv_aktuell;
         $_SESSION['sso_mnr_ziel'] = $sv_ziel;
         $_SESSION['MNr'] = $sv_ziel;
         if (isset($MNr)) $MNr = $sv_ziel;
-    } elseif (isset($_SESSION['sso_mnr_ziel'])) {   // Umsetzung wurde aus der config.php entfernt: zurück zur echten MNr
-        if ($sv_aktuell !== '' && $sv_aktuell === (string)($_SESSION['sso_mnr_original'] ?? '')) {
-            unset($_SESSION['member_id'], $_SESSION['role'], $_SESSION['current_user']);
-            $_SESSION['MNr'] = $sv_aktuell;
-        }
-        unset($_SESSION['sso_mnr_ziel'], $_SESSION['sso_mnr_original']);
+    } elseif ($sv_echt === '') {   // keine echte Anmeldung vorhanden: Test-Sitzung leeren
+        unset($_SESSION['member_id'], $_SESSION['role'], $_SESSION['current_user'], $_SESSION['MNr'], $_SESSION['sso_mnr_ziel']);
     }
 }
 require_once 'branding.php';                  // Anwendungsname (KONA)
