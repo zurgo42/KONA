@@ -13,7 +13,7 @@ $fg_ansicht = $_GET['ansicht'] ?? 'meine';
 if (!in_array($fg_ansicht, ['meine', 'liste', 'import', 'offene', 'edit'], true)) $fg_ansicht = 'meine';
 if (in_array($fg_ansicht, ['import', 'offene', 'edit'], true) && !$fg_kasse) $fg_ansicht = 'meine';
 $fg_import = freigaben_import_aktiv($pdo);   // Datenimport ist vereinsspezifisch und per Admin-Schalter zu aktivieren
-if ($fg_ansicht === 'import' && !$fg_import) $fg_ansicht = 'meine';
+if ($fg_ansicht === 'import' && (!$fg_import || !freigaben_darf_import($fg_user))) $fg_ansicht = 'meine';
 if ($fg_ansicht === 'meine' && !freigaben_darf_freigeben($fg_user)) $fg_ansicht = 'liste';
 
 $fg_mit_beleg = (($_COOKIE['fg_beleganzeige'] ?? '1') !== '0');   // Anzeige der Belege in "Meine Freigaben" (Vorgabe: mit)
@@ -103,7 +103,7 @@ if (!function_exists('fg_beleg_links')) {
             if (strlen($d) < 4) continue;
             $b .= ' <a href="' . fg_h(fg_scan_link($d)) . '" target="_blank" rel="noopener" title="' . fg_h(fg_ist_eigenbeleg($d) ? 'Beleg (System)' : $d) . '" style="text-decoration:none;">📎</a>';
         }
-        if ($kasse) $b .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;text-decoration:none;" title="Datensatz bearbeiten">✏️ bearbeiten</a>';
+        if ($kasse && (string)$z['belegnr'] !== '') $b .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode((string)$z['belegnr']) . '" style="font-size:11px;text-decoration:none;" title="Datensatz bearbeiten">✏️ bearbeiten</a>';
         $b .= '</td>';
         $st = '<span title="' . fg_h($z['stichwort']) . '">' . fg_h($z['stichwort']) . '</span>';
         if ((string)$z['termin'] !== '') $st .= ' <span style="color:#c62828;" title="Termin">⏰' . fg_h(fg_dw($z['termin'])) . '</span>';
@@ -127,7 +127,7 @@ if (!function_exists('fg_beleg_links')) {
     /** Die ersten Spalten einer Zeile: Beleg, Empfänger/Stichwort, Betrag, Bemerkungen */
     function fg_zeile_start($pdo, $z, $td, $kasse, $iq = true, $mit_bem = true) {
         $h = '<td style="' . $td . '"><strong>' . fg_h($z['belegnr']) . '</strong>';
-        if ($kasse) $h .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode($z['belegnr']) . '" style="font-size:11px;text-decoration:none;" title="Datensatz bearbeiten">✏️ bearbeiten</a>';
+        if ($kasse && (string)$z['belegnr'] !== '') $h .= ' <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=' . rawurlencode((string)$z['belegnr']) . '" style="font-size:11px;text-decoration:none;" title="Datensatz bearbeiten">✏️ bearbeiten</a>';
         $h .= fg_beleg_links($z) . '</td>';
         $h .= '<td style="' . $td . '">';
         if ($iq && function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3) $h .= freigaben_iq_html($pdo, $z['ereignr']);
@@ -141,7 +141,7 @@ if (!function_exists('fg_beleg_links')) {
 }
 
 $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)], ['liste', '📋 Zahlungen zeigen', freigaben_darf_liste($fg_user)],
-             ['import', '⬇️ Importierte Daten', $fg_kasse && $fg_import], ['offene', '💶 Offene Vorgänge', $fg_kasse], ['edit', '➕ Neue Freigabe', $fg_kasse]];
+             ['import', '⬇️ Importierte Daten', freigaben_darf_import($fg_user) && $fg_import], ['offene', '💶 Offene Vorgänge', $fg_kasse], ['edit', '➕ Neue Freigabe', $fg_kasse]];
 ?>
 <h2>💶 Zahlungsfreigaben</h2>
 
@@ -276,7 +276,7 @@ elseif ($fg_ansicht === 'liste'):
     <table style="width:100%;border-collapse:collapse;"><thead><tr>
         <th style="<?= $kth ?>">Beleg</th><th style="<?= $kth ?>">Empfänger / Stichwort</th><th style="<?= $kth ?>text-align:right;">Betrag €</th>
         <th style="<?= $kth ?>">Bemerkung</th><th style="<?= $kth ?>">Zahlung</th></tr></thead><tbody>
-        <?php foreach ($zeilen as $z): ?><tr><?= fg_zeile_kompakt($pdo, $z, $ktd, $fg_kasse) ?></tr><?php endforeach; ?>
+        <?php foreach ($zeilen as $z): ?><tr><?= fg_zeile_kompakt($pdo, $z, $ktd, freigaben_ist_kasse_streng($fg_user)) ?></tr><?php endforeach; ?>
     </tbody></table>
     <?php endif;
 
@@ -330,7 +330,7 @@ elseif ($fg_ansicht === 'offene'):
                     <div style="margin-top:6px;font-size:12px;">
                         <label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value=""<?= ($fg_alt_d['kasse'][$b] ?? '') === '' ? ' checked' : '' ?>> keine Aktion</label><br>
                         <?php if ($s['alle_frei']): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="bezahlt"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'bezahlt' ? ' checked' : '' ?>> als bezahlt markieren</label><br><?php endif; ?>
-                        <?php if (freigaben_ist_leer($z)): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="loeschen"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'loeschen' ? ' checked' : '' ?>> leeren Datensatz löschen</label><br><?php endif; ?>
+                        <?php if (freigaben_ist_leer($z) && (string)$b !== ''): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="loeschen"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'loeschen' ? ' checked' : '' ?>> leeren Datensatz löschen</label><br><?php endif; ?>
                         <?php if ($s['alle_frei'] || $s['abgelehnt']): ?><label><input type="radio" name="kasse[<?= fg_h($b) ?>]" value="storno"<?= ($fg_alt_d['kasse'][$b] ?? '') === 'storno' ? ' checked' : '' ?>> Vorgang stornieren</label><br><?php endif; ?>
                         <textarea name="bem[<?= fg_h($b) ?>]" rows="2" cols="28" placeholder="weitere Bemerkung"><?= fg_h($fg_alt_d['bem'][$b] ?? '') ?></textarea></div></td></tr>
         <?php endforeach; ?>
@@ -365,7 +365,7 @@ elseif ($fg_ansicht === 'edit'):
         </div>
         <?php $fg_bembox = ob_get_clean(); ?>
     <h3>Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
-    <?php if ($nxt): ?><p style="font-size:13px;">Nächster noch nicht bearbeiteter Importvorgang: <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=<?= rawurlencode($nxt['belegnr']) ?>"><?= fg_h($nxt['belegnr']) ?> – <?= fg_h($nxt['stichwort']) ?></a></p><?php endif; ?>
+    <?php if ($nxt): ?><p style="font-size:13px;">Nächster noch nicht bearbeiteter Importvorgang: <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=<?= rawurlencode((string)$nxt['belegnr']) ?>"><?= fg_h($nxt['belegnr']) ?> – <?= fg_h($nxt['stichwort']) ?></a></p><?php endif; ?>
     <?php if (function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3): ?><div style="background:#f6f8fa;padding:10px;margin-bottom:12px;border-radius:6px;"><?= freigaben_iq_html($pdo, $z['ereignr']) ?></div><?php endif; ?>
     <form method="POST" action="?tab=freigaben" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:980px;">
         <input type="hidden" name="freigaben_aktion" value="edit_speichern"><input type="hidden" name="belegnr" value="<?= fg_h($belegnr) ?>">

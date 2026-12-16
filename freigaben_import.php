@@ -11,11 +11,31 @@
 
 // ---------------------------------------------------------------- IQPlus-Daten: Darstellung und Übernahme
 
+/** Köpfe und Positionen mehrerer Vorgänge auf einmal laden (vermeidet 2 Abfragen je Zeile) */
+function freigaben_iq_vorladen($pdo, array $ereignrs) {
+    $c = &freigaben_iq_cache();
+    $ids = [];
+    foreach ($ereignrs as $e) { $e = (string)$e; if ($e !== '' && !isset($c['kopf'][$e])) $ids[$e] = true; }
+    $ids = array_keys($ids);
+    foreach (array_chunk($ids, 300) as $chunk) {
+        $in = implode(',', array_fill(0, count($chunk), '?'));
+        foreach ($chunk as $e) { $c['kopf'][$e] = false; $c['posi'][$e] = []; }
+        $st = $pdo->prepare("SELECT * FROM fatkopf WHERE ereignr IN ($in)"); $st->execute($chunk);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) if ($c['kopf'][(string)$r['ereignr']] === false) $c['kopf'][(string)$r['ereignr']] = $r;
+        $st = $pdo->prepare("SELECT * FROM fatposi WHERE ereignr IN ($in) ORDER BY posnr"); $st->execute($chunk);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $c['posi'][(string)$r['ereignr']][] = $r;
+    }
+}
+function &freigaben_iq_cache() { static $c = ['kopf' => [], 'posi' => []]; return $c; }
 function freigaben_iq_kopf($pdo, $ereignr) {
+    $c = &freigaben_iq_cache(); $e = (string)$ereignr;
+    if (isset($c['kopf'][$e])) return $c['kopf'][$e] ?: null;
     $st = $pdo->prepare("SELECT * FROM fatkopf WHERE ereignr = ? LIMIT 1"); $st->execute([$ereignr]);
     return $st->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 function freigaben_iq_posi($pdo, $ereignr) {
+    $c = &freigaben_iq_cache(); $e = (string)$ereignr;
+    if (isset($c['posi'][$e])) return $c['posi'][$e];
     $st = $pdo->prepare("SELECT * FROM fatposi WHERE ereignr = ? ORDER BY posnr"); $st->execute([$ereignr]);
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }

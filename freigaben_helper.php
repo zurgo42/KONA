@@ -126,6 +126,14 @@ function fg_aktiv($u) { return (int)($u['aktiv'] ?? 0); }
 function freigaben_ist_kasse($u) {
     return fg_aktiv($u) === 2 || fg_aktiv($u) === 18 || ($u['funktion'] ?? '') === 'Ka' || (int)($u['is_admin'] ?? 0) === 1;
 }
+/** Kasse im engeren Sinn (aktiv 2 oder Funktion Ka) - ohne GF und Admin */
+function freigaben_ist_kasse_streng($u) {
+    return fg_aktiv($u) === 2 || ($u['funktion'] ?? '') === 'Ka';
+}
+/** Importierte Daten: nur Kasse und User mit Admin-Flag */
+function freigaben_darf_import($u) {
+    return freigaben_ist_kasse_streng($u) || (int)($u['is_admin'] ?? 0) === 1;
+}
 /** Eigene Freigaben bearbeiten */
 function freigaben_darf_freigeben($u) {
     $a = fg_aktiv($u);
@@ -245,7 +253,10 @@ function freigaben_meine_erledigten($pdo, $user) {
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
 function freigaben_alle_offenen($pdo) {
-    return $pdo->query("SELECT * FROM freigabe WHERE bezahlt IS NULL ORDER BY belegnr DESC LIMIT 1000")->fetchAll(PDO::FETCH_ASSOC);
+    // Alt-Datensätze vor Oktober 2019 (Altbestand) sind hier nicht mehr relevant; leere Datensätze ohne Datum bleiben sichtbar
+    $rows = $pdo->query("SELECT * FROM freigabe WHERE bezahlt IS NULL AND (feld2 IS NULL OR feld2 = '' OR feld2 > '2019.10.01') ORDER BY belegnr DESC LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
+    if (function_exists('freigaben_iq_vorladen')) freigaben_iq_vorladen($pdo, array_column($rows, 'ereignr'));
+    return $rows;
 }
 /** Anzahl der eigenen offenen Freigaben (Menüanzeige) */
 function freigaben_anzahl_offen($pdo, $user) {
@@ -341,6 +352,8 @@ function freigaben_ist_leer(array $z) {
 /** Kasse: leeren Datensatz löschen */
 function freigaben_loeschen($pdo, $user, $belegnr) {
     if (!freigaben_ist_kasse($user)) throw new RuntimeException('Keine Berechtigung.');
+    $belegnr = (string)$belegnr;
+    if ($belegnr === '') return freigaben_leere_ohne_belegnr_loeschen($pdo, $user);
     $z = freigaben_laden($pdo, $belegnr);
     if (!$z) throw new RuntimeException('Beleg ' . $belegnr . ' nicht gefunden.');
     if (!freigaben_ist_leer($z)) throw new RuntimeException($belegnr . ' ist nicht leer (Angaben, Belege, Voten oder Zahlung vorhanden) und kann nicht gelöscht werden.');
@@ -348,14 +361,36 @@ function freigaben_loeschen($pdo, $user, $belegnr) {
     fg_protokoll($pdo, $user, 'Freigabe-Loeschen', $belegnr);
 }
 
-/** Kasse: alle leeren Datensätze löschen; liefert die gelöschten Belegnummern */
+/** Leere Datensätze ohne Belegnummer (Altlast) per Bedingung löschen; liefert die Anzahl */
+function freigaben_leere_ohne_belegnr_loeschen($pdo, $user) {
+    $n = 0;
+    $st = $pdo->query("SELECT * FROM freigabe WHERE bezahlt IS NULL AND (belegnr IS NULL OR belegnr = '') LIMIT 2000");
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $z) {
+        if (!freigaben_ist_leer($z)) continue;
+        $cond = []; $par = [];
+        foreach ($z as $k => $v) {
+            if (!preg_match('/^[A-Za-z0-9_]+$/', $k)) continue;
+            if ($v === null) $cond[] = "`$k` IS NULL"; else { $cond[] = "`$k` = ?"; $par[] = $v; }
+        }
+        $d = $pdo->prepare("DELETE FROM freigabe WHERE " . implode(' AND ', $cond) . " LIMIT 1");
+        $d->execute($par);
+        $n += $d->rowCount();
+    }
+    if ($n) fg_protokoll($pdo, $user, 'Freigabe-Loeschen', $n . ' leere Datensätze ohne Belegnummer');
+    return $n;
+}
+
+/** Kasse: alle leeren Datensätze löschen; liefert ['weg' => gelöschte Belegnummern, 'ohne' => Anzahl ohne Belegnr, 'fehler' => Meldungen] */
 function freigaben_leere_loeschen($pdo, $user) {
     if (!freigaben_ist_kasse($user)) throw new RuntimeException('Keine Berechtigung.');
-    $weg = [];
+    $r = ['weg' => [], 'ohne' => 0, 'fehler' => []];
     foreach (freigaben_alle_offenen($pdo) as $z) {
-        if (freigaben_ist_leer($z)) { freigaben_loeschen($pdo, $user, $z['belegnr']); $weg[] = $z['belegnr']; }
+        if (!freigaben_ist_leer($z) || (string)$z['belegnr'] === '') continue;
+        try { freigaben_loeschen($pdo, $user, $z['belegnr']); $r['weg'][] = $z['belegnr']; }
+        catch (\Throwable $e) { $r['fehler'][] = $z['belegnr'] . ': ' . $e->getMessage(); }
     }
-    return $weg;
+    $r['ohne'] = freigaben_leere_ohne_belegnr_loeschen($pdo, $user);
+    return $r;
 }
 
 /** Kasse: Vorgang als bezahlt markieren oder stornieren; $aktion 'bezahlt' | 'storno' */
