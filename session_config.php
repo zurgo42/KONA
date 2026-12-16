@@ -20,3 +20,16 @@ if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') {
 // Session-Laufzeit: 15 Tage (für Jour Fixe mit möglichem übersprungenen Termin)
 ini_set('session.gc_maxlifetime', 15 * 24 * 60 * 60);    // 15 Tage Server-seitig
 ini_set('session.cookie_lifetime', 15 * 24 * 60 * 60);   // 15 Tage Client-seitig
+
+// Testhilfe SSO_MNR_UMSETZUNG (config.php): Läuft die Testumgebung auf derselben Domain wie die echte Seite, teilt sie deren Sitzung.
+// Damit die echte Sitzung unverändert bleibt, wird sie hier nur GELESEN (MNr), danach arbeitet die Testumgebung in einer eigenen Sitzung.
+if (session_status() === PHP_SESSION_NONE && is_file(__DIR__ . '/config.php')) {
+    if (!defined('SV_CONFIG_LOADED')) require_once __DIR__ . '/config.php';
+    if (defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG)) {
+        session_start();
+        $GLOBALS['sv_sso_mnr_echt'] = isset($_SESSION['MNr']) ? (string)$_SESSION['MNr'] : '';
+        session_write_close();
+        session_name('KONA_TEST');
+        session_id(!empty($_COOKIE['KONA_TEST']) && preg_match('/^[A-Za-z0-9,-]{16,128}$/', $_COOKIE['KONA_TEST']) ? $_COOKIE['KONA_TEST'] : session_create_id());
+    }
+}
