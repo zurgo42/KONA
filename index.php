@@ -44,6 +44,20 @@ if (defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG)) {
         unset($_SESSION['member_id'], $_SESSION['role'], $_SESSION['current_user'], $_SESSION['MNr'], $_SESSION['sso_mnr_ziel']);
     }
 }
+// Diagnose der Umsetzung: index.php?sso_debug=1 bzw. sso_direct.php?sso_debug=1 (nur wenn SSO_MNR_UMSETZUNG gesetzt ist)
+if (defined('SSO_MNR_UMSETZUNG') && isset($_GET['sso_debug'])) {
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "Aufgerufene Datei: " . basename($_SERVER['SCRIPT_NAME']) . "\n";
+    echo "Sitzungsname hier: " . session_name() . "\n";
+    echo "Schlüssel der echten Sitzung: " . implode(', ', $GLOBALS['sv_sso_echt_keys'] ?? ['(nicht gelesen)']) . "\n";
+    echo "Echte MNr (\$_SESSION['MNr'] der echten Sitzung): " . var_export($GLOBALS['sv_sso_mnr_echt'] ?? null, true) . "\n";
+    echo "Umsetzungstabelle (nur Schlüssel): " . implode(', ', array_keys(SSO_MNR_UMSETZUNG)) . "\n";
+    echo "Ziel-MNr in der Test-Sitzung: " . var_export($_SESSION['sso_mnr_ziel'] ?? null, true) . "\n";
+    echo "MNr in der Test-Sitzung: " . var_export($_SESSION['MNr'] ?? null, true) . "\n";
+    echo "member_id in der Test-Sitzung: " . var_export($_SESSION['member_id'] ?? null, true) . "\n";
+    echo "REMOTE_USER/PHP_AUTH_USER: " . var_export($_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? null, true) . "\n";
+    exit;
+}
 require_once 'branding.php';                  // Anwendungsname (KONA)
 require_once 'config_adapter.php';            // Konfiguration für Mitgliederquelle
 require_once 'member_functions.php';          // Prozedurale Wrapper-Funktionen für Mitglieder

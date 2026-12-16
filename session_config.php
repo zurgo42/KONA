@@ -28,6 +28,7 @@ if (session_status() === PHP_SESSION_NONE && is_file(__DIR__ . '/config.php')) {
     if (defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG)) {
         session_start();
         $GLOBALS['sv_sso_mnr_echt'] = isset($_SESSION['MNr']) ? (string)$_SESSION['MNr'] : '';
+        $GLOBALS['sv_sso_echt_keys'] = array_keys($_SESSION);
         session_write_close();
         session_name('KONA_TEST');
         session_id(!empty($_COOKIE['KONA_TEST']) && preg_match('/^[A-Za-z0-9,-]{16,128}$/', $_COOKIE['KONA_TEST']) ? $_COOKIE['KONA_TEST'] : session_create_id());
