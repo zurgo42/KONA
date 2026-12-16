@@ -90,7 +90,7 @@ function freigaben_tabellen_sicherstellen(PDO $pdo) {
 // ---------------------------------------------------------------- Einstellungen
 
 function freigaben_config($pdo) {
-    $c = ['schwelle' => FG_SCHWELLE_VORGABE, 'import_mail' => '', 'import_aktiv' => '0', 'letzter_import' => '', 'offene_jahre' => '2'];
+    $c = ['schwelle' => FG_SCHWELLE_VORGABE, 'import_mail' => '', 'import_aktiv' => '0', 'letzter_import' => '', 'offene_jahre' => '2', 'beleg_verzeichnis' => ''];
     try {
         $st = $pdo->query("SELECT config_key, config_value FROM svconfig WHERE config_key LIKE 'freigaben\\_%'");
         foreach ($st ? $st->fetchAll(PDO::FETCH_ASSOC) : [] as $r) {
@@ -109,7 +109,7 @@ function freigaben_config_setzen($pdo, $key, $wert, $beschr) {
         ->execute(['freigaben_' . $key, (string)$wert, $beschr]);
 }
 
-function freigaben_config_speichern($pdo, $schwelle, $mail, $import_aktiv = false, $offene_jahre = null) {
+function freigaben_config_speichern($pdo, $schwelle, $mail, $import_aktiv = false, $offene_jahre = null, $beleg_verzeichnis = null) {
     $mail = trim($mail);
     if ($mail !== '' && !filter_var($mail, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Die Mailadresse für den Importbericht ist ungültig.');
     $schwelle = (float)str_replace(',', '.', (string)$schwelle);
@@ -117,6 +117,7 @@ function freigaben_config_speichern($pdo, $schwelle, $mail, $import_aktiv = fals
     freigaben_config_setzen($pdo, 'schwelle', $schwelle, 'Freigaben: ab diesem Betrag zusätzlich Finanzvorstand');
     freigaben_config_setzen($pdo, 'import_aktiv', $import_aktiv ? '1' : '0', 'Freigaben: Datenimport eingeschaltet');
     freigaben_config_setzen($pdo, 'import_mail', $mail, 'Freigaben: Empfänger des Importberichts');
+    if ($beleg_verzeichnis !== null) freigaben_config_setzen($pdo, 'beleg_verzeichnis', trim((string)$beleg_verzeichnis), 'Freigaben: Verzeichnis der Belege (leer = SCANS_DIR aus config.php)');
     if ($offene_jahre !== null) freigaben_config_setzen($pdo, 'offene_jahre', max(0, (int)$offene_jahre), 'Freigaben: Offene Vorgänge der letzten n Jahre zeigen (0 = alle)');
 }
 
@@ -213,6 +214,13 @@ function fg_name($pdo, $id) {
 /** Ist der Beleg ein vom System erzeugter Eigenbeleg (....001.pdf)? */
 function fg_ist_eigenbeleg($datei) { return (bool)preg_match('/\.001\.pdf$/i', (string)$datei); }
 
+/** Verzeichnis der Belege: Admin-Einstellung (absolut oder relativ zum Programmverzeichnis, z. B. ../Scans), sonst SCANS_DIR; '' wenn nichts bekannt */
+function freigaben_beleg_dir($pdo) {
+    $v = trim((string)freigaben_config($pdo)['beleg_verzeichnis']);
+    if ($v === '') return defined('SCANS_DIR') ? rtrim(SCANS_DIR, '/\\') : '';
+    if (!preg_match('~^(/|[A-Za-z]:[\\\\/])~', $v)) $v = __DIR__ . '/' . $v;
+    return rtrim($v, '/\\');
+}
 function fg_scan_link($datei) { return 'download_scan.php?f=' . rawurlencode($datei); }
 
 /** Neue Belegnummer BNr<Jahr><laufende Nummer>; die Nummer läuft über die Jahre weiter wie im alten Tool */
@@ -464,15 +472,16 @@ function freigaben_bearbeiten($pdo, $user, $belegnr, array $in, array $files) {
         $fe = (int)($files["scan$i"]['error'] ?? 0);
         if ($fe === UPLOAD_ERR_INI_SIZE || $fe === UPLOAD_ERR_FORM_SIZE) throw new RuntimeException('Der Beleg ' . $files["scan$i"]['name'] . ' ist größer als vom Server erlaubt (upload_max_filesize/post_max_size).');
         if ($fe !== UPLOAD_ERR_OK) throw new RuntimeException('Der Beleg ' . $files["scan$i"]['name'] . ' konnte nicht hochgeladen werden (Fehlercode ' . $fe . ').');
-        if (!defined('SCANS_DIR')) throw new RuntimeException('Belege können nicht gespeichert werden: SCANS_DIR ist in der config.php nicht definiert.');
-        if (!is_dir(SCANS_DIR) || !is_writable(SCANS_DIR)) throw new RuntimeException('Belege können nicht gespeichert werden: Das Verzeichnis SCANS_DIR existiert nicht oder ist für den Webserver nicht beschreibbar.');
+        $bdir = freigaben_beleg_dir($pdo);
+        if ($bdir === '') throw new RuntimeException('Belege können nicht gespeichert werden: Das Belegverzeichnis ist weder im Admin-Bereich noch (SCANS_DIR) in der config.php festgelegt.');
+        if (!is_dir($bdir) || !is_writable($bdir)) throw new RuntimeException('Belege können nicht gespeichert werden: Das Belegverzeichnis existiert nicht oder ist für den Webserver nicht beschreibbar.');
         {
             $orig = $files["scan$i"]['name'];
             $ext = strtolower(pathinfo($orig, PATHINFO_EXTENSION));
             if (!in_array($ext, fg_scan_endungen(), true)) throw new RuntimeException('Dateityp .' . $ext . ' ist nicht erlaubt.');
             $basis = preg_replace('/[^A-Za-z0-9._-]/', '', str_replace(['ä', 'ö', 'ü', 'Ä', 'Ö', 'Ü', 'ß', ' '], ['ae', 'oe', 'ue', 'Ae', 'Oe', 'Ue', 'ss', ''], pathinfo($orig, PATHINFO_FILENAME)));
             $name = $belegnr . '_' . substr($basis !== '' ? $basis : 'beleg', 0, 40) . '.' . $ext;
-            if (!is_dir(SCANS_DIR) || !move_uploaded_file($files["scan$i"]['tmp_name'], rtrim(SCANS_DIR, '/\\') . DIRECTORY_SEPARATOR . $name)) {
+            if (!move_uploaded_file($files["scan$i"]['tmp_name'], $bdir . DIRECTORY_SEPARATOR . $name)) {
                 throw new RuntimeException('Der Beleg ' . $orig . ' konnte nicht gespeichert werden.');
             }
             $set[] = "scan$i = ?"; $par[] = $name;

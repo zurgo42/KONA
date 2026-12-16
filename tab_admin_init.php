@@ -1246,6 +1246,9 @@ body.dark-mode .init-danger-list {
                 <label>Offene Vorgänge: Vorgänge der letzten wie vieler Jahre zeigen (0 = auch den gesamten Altbestand)<br>
                     <input type="number" min="0" name="freigaben_offene_jahre" value="<?= (int)$fg_cfg['offene_jahre'] ?>" style="width:100px;padding:6px;">
                     <small style="color:#888;">Vorgabe: 2</small></label>
+                <label>Verzeichnis der Belege (leer = SCANS_DIR aus der config.php: <code><?= htmlspecialchars(defined('SCANS_DIR') ? SCANS_DIR : 'nicht definiert') ?></code>). Absoluter Pfad oder relativ zum Programmverzeichnis, z. B. <code>../Scans</code> für das Altsystem<br>
+                    <input type="text" name="freigaben_beleg_verzeichnis" value="<?= htmlspecialchars((string)$fg_cfg['beleg_verzeichnis']) ?>" style="width:100%;padding:6px;">
+                    <?php $fg_bd = freigaben_beleg_dir($pdo); ?><small style="color:<?= ($fg_bd !== '' && is_dir($fg_bd) && is_writable($fg_bd)) ? '#2e7d32' : '#c62828' ?>;">Aktuell wirksam: <?= htmlspecialchars($fg_bd) ?> – <?= $fg_bd === '' ? 'nicht festgelegt' : (!is_dir($fg_bd) ? 'Verzeichnis existiert nicht' : (is_writable($fg_bd) ? 'vorhanden und beschreibbar' : 'vorhanden, aber nicht beschreibbar')) ?></small></label>
                 <label>Mailadresse für den Bericht nach jedem Datenabruf (leer = kein Bericht)<br>
                     <input type="email" name="freigaben_import_mail" value="<?= htmlspecialchars($fg_cfg['import_mail']) ?>" style="width:100%;padding:6px;"></label>
                 <div><button type="submit" class="btn-primary">Speichern</button></div>
