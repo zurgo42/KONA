@@ -32,6 +32,7 @@ require_once 'config.php';                    // Datenbankverbindung und Konstan
 // Muss VOR config_adapter.php geschehen, weil der Adapter den User schon anhand der MNr einloggen kann.
 if (defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG)) {
     $sv_echt = (string)($GLOBALS['sv_sso_mnr_echt'] ?? '');
+    if ($sv_echt === '') $sv_echt = (string)($_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? '');   // SSO über HTTP-Authentifizierung
     if ($sv_echt !== '' && isset(SSO_MNR_UMSETZUNG[$sv_echt])) {
         $sv_ziel = (string)SSO_MNR_UMSETZUNG[$sv_echt];
         if (($_SESSION['sso_mnr_ziel'] ?? null) !== $sv_ziel) {   // neues oder geändertes Ziel: neu einloggen
@@ -40,6 +41,8 @@ if (defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG)) {
         $_SESSION['sso_mnr_ziel'] = $sv_ziel;
         $_SESSION['MNr'] = $sv_ziel;
         if (isset($MNr)) $MNr = $sv_ziel;
+        // SSO über HTTP-Authentifizierung: auch dort die Ziel-MNr liefern
+        foreach (['REMOTE_USER', 'PHP_AUTH_USER', 'REDIRECT_REMOTE_USER'] as $sv_k) if (isset($_SERVER[$sv_k])) $_SERVER[$sv_k] = $sv_ziel;
     } elseif ($sv_echt === '') {   // keine echte Anmeldung vorhanden: Test-Sitzung leeren
         unset($_SESSION['member_id'], $_SESSION['role'], $_SESSION['current_user'], $_SESSION['MNr'], $_SESSION['sso_mnr_ziel']);
     }
@@ -62,6 +65,14 @@ require_once 'branding.php';                  // Anwendungsname (KONA)
 require_once 'config_adapter.php';            // Konfiguration für Mitgliederquelle
 require_once 'member_functions.php';          // Prozedurale Wrapper-Funktionen für Mitglieder
 require_once 'functions.php';                 // Wiederverwendbare Funktionen
+if (defined('SSO_MNR_UMSETZUNG') && ($_GET['sso_debug'] ?? '') === '2') {   // Diagnose 2: wer ist tatsächlich eingeloggt?
+    header('Content-Type: text/plain; charset=utf-8');
+    $sv_u = isset($_SESSION['member_id']) ? get_member_by_id($pdo, $_SESSION['member_id']) : null;
+    echo "member_id: " . var_export($_SESSION['member_id'] ?? null, true) . "\n";
+    echo "Eingeloggt als: " . ($sv_u ? ($sv_u['first_name'] ?? '') . ' ' . ($sv_u['last_name'] ?? '') . ', MNr ' . ($sv_u['membership_number'] ?? '?') . ', aktiv ' . ($sv_u['aktiv'] ?? '?') . ', Funktion ' . var_export($sv_u['funktion'] ?? null, true) : '(niemand)') . "\n";
+    echo "get_sso_membership_number(): " . var_export(function_exists('get_sso_membership_number') ? get_sso_membership_number() : 'fehlt', true) . "\n";
+    exit;
+}
 require_once 'module_config.php';             // Modulschalter (Bereiche ein-/ausschalten)
 require_once 'antragstypen_helper.php'; // Antragstypen-Konfiguration
 require_once 'voting_helper.php';    // Abstimmungsregeln
