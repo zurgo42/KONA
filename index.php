@@ -26,6 +26,32 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // Konfiguration laden
 require_once 'config.php';                    // Datenbankverbindung und Konstanten
+
+// Testhilfe SSO_MNR_UMSETZUNG (config.php): vom SSO übergebene MNr durch eine andere ersetzen (z. B. um die Kasse zu testen).
+// Muss VOR config_adapter.php geschehen, weil der Adapter den User schon anhand der MNr einloggen kann.
+if (defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG)) {
+    $sv_aktuell = isset($_SESSION['MNr']) ? (string)$_SESSION['MNr'] : '';
+    // Hat eine frühere Umsetzung stattgefunden und liefert das SSO die Original-MNr nicht neu, gilt weiter die gemerkte Original-MNr
+    if ($sv_aktuell !== '' && isset($_SESSION['sso_mnr_ziel'], $_SESSION['sso_mnr_original']) && $sv_aktuell === (string)$_SESSION['sso_mnr_ziel']) {
+        $sv_aktuell = (string)$_SESSION['sso_mnr_original'];
+    }
+    if ($sv_aktuell !== '' && isset(SSO_MNR_UMSETZUNG[$sv_aktuell])) {
+        $sv_ziel = (string)SSO_MNR_UMSETZUNG[$sv_aktuell];
+        if (($_SESSION['sso_mnr_ziel'] ?? null) !== $sv_ziel) {   // anderer Zielwert als bisher: neu einloggen
+            unset($_SESSION['member_id'], $_SESSION['role'], $_SESSION['current_user']);
+        }
+        $_SESSION['sso_mnr_original'] = $sv_aktuell;
+        $_SESSION['sso_mnr_ziel'] = $sv_ziel;
+        $_SESSION['MNr'] = $sv_ziel;
+        if (isset($MNr)) $MNr = $sv_ziel;
+    } elseif (isset($_SESSION['sso_mnr_ziel'])) {   // Umsetzung wurde aus der config.php entfernt: zurück zur echten MNr
+        if ($sv_aktuell !== '' && $sv_aktuell === (string)($_SESSION['sso_mnr_original'] ?? '')) {
+            unset($_SESSION['member_id'], $_SESSION['role'], $_SESSION['current_user']);
+            $_SESSION['MNr'] = $sv_aktuell;
+        }
+        unset($_SESSION['sso_mnr_ziel'], $_SESSION['sso_mnr_original']);
+    }
+}
 require_once 'branding.php';                  // Anwendungsname (KONA)
 require_once 'config_adapter.php';            // Konfiguration für Mitgliederquelle
 require_once 'member_functions.php';          // Prozedurale Wrapper-Funktionen für Mitglieder
@@ -249,11 +275,6 @@ function show_access_denied_page($title, $message, $details = '') {
 if (!REQUIRE_LOGIN && !isset($_SESSION['member_id'])) {
     // Mitgliedsnummer aus konfigurierter Quelle holen
     $sso_mnr = get_sso_membership_number();
-
-    // Testhilfe (config.php): SSO-MNr durch eine andere ersetzen, z. B. um Rollen wie die Kasse zu testen
-    if ($sso_mnr && defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG) && isset(SSO_MNR_UMSETZUNG[$sso_mnr])) {
-        $sso_mnr = (string)SSO_MNR_UMSETZUNG[$sso_mnr];
-    }
 
     if ($sso_mnr) {
         // Mitglied über Mitgliedsnummer laden
