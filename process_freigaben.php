@@ -7,6 +7,9 @@ require_once __DIR__ . '/freigaben_helper.php';
 
 $fg_flash = ['ok', ''];
 $fg_ziel = 'index.php?tab=freigaben';
+$fg_aktion0 = (string)($_POST['freigaben_aktion'] ?? '');
+if (in_array($fg_aktion0, ['loeschen', 'leere_loeschen'], true)) $fg_ziel .= '&ansicht=offene';   // auch bei Fehlern zurück zu den offenen Vorgängen
+elseif (in_array($fg_aktion0, ['import_holen', 'import_einstellen'], true)) $fg_ziel .= '&ansicht=import';
 try {
     freigaben_tabellen_sicherstellen($pdo);
     $aktion = $_POST['freigaben_aktion'] ?? '';
@@ -18,6 +21,8 @@ try {
         $fg_flash = ['ok', $n > 0 ? 'Deine Eingaben wurden gespeichert (' . $n . ($n > 1 ? ' Vorgänge' : ' Vorgang') . ').' : 'Es gab nichts zu speichern.'];
     } elseif (in_array($aktion, ['import_holen', 'import_einstellen'], true) && !freigaben_import_aktiv($pdo)) {
         throw new RuntimeException('Der Datenimport ist nicht eingeschaltet.');
+    } elseif (in_array($aktion, ['import_holen', 'import_einstellen'], true) && !freigaben_darf_import($u)) {
+        throw new RuntimeException('Keine Berechtigung.');
     } elseif ($aktion === 'beleganzeige') {
         // Persönliche Vorgabe: Belege in "Meine Freigaben" direkt zeigen oder nur als Tabelle (Cookie, 1 Jahr)
         $mit = (($_POST['mit'] ?? '1') === '0') ? '0' : '1';
@@ -28,13 +33,12 @@ try {
         if (!freigaben_ist_kasse($u)) throw new RuntimeException('Keine Berechtigung.');
         $b = freigaben_import_lauf($pdo);
         $fg_flash = ['ok', "Import abgeschlossen:\n" . $b];
-        $fg_ziel .= '&ansicht=import';
     } elseif ($aktion === 'import_einstellen') {
         $ein = array_keys((array)($_POST['ein'] ?? []));
         $weg = array_keys((array)($_POST['weg'] ?? []));
         $r = freigaben_import_einstellen($pdo, $u, $ein, $weg);
         $fg_flash = ['ok', count($r['neu']) . ' Vorgang/Vorgänge als Freigabe eingestellt' . ($r['neu'] ? ' (' . implode(', ', $r['neu']) . ')' : '') . ', ' . $r['weg'] . ' als erledigt markiert.'];
-        $fg_ziel .= $r['neu'] ? '&ansicht=offene' : '&ansicht=import';
+        if ($r['neu']) $fg_ziel = 'index.php?tab=freigaben&ansicht=offene';
     } elseif ($aktion === 'offene') {
         if (!freigaben_ist_kasse($u)) throw new RuntimeException('Keine Berechtigung.');
         $erledigt = 0; $fehler = [];
@@ -51,12 +55,13 @@ try {
     } elseif ($aktion === 'loeschen') {
         $b = (string)($_POST['belegnr'] ?? '');
         freigaben_loeschen($pdo, $u, $b);
-        $fg_flash = ['ok', 'Der leere Datensatz ' . $b . ' wurde gelöscht.'];
-        $fg_ziel .= '&ansicht=offene';
+        $fg_flash = ['ok', 'Der leere Datensatz ' . ($b !== '' ? $b : 'ohne Belegnummer') . ' wurde gelöscht.'];
     } elseif ($aktion === 'leere_loeschen') {
-        $weg = freigaben_leere_loeschen($pdo, $u);
-        $fg_flash = ['ok', $weg ? count($weg) . ' leere ' . (count($weg) > 1 ? 'Datensätze' : 'Datensatz') . ' gelöscht (' . implode(', ', $weg) . ').' : 'Es gab keine leeren Datensätze.'];
-        $fg_ziel .= '&ansicht=offene';
+        $r = freigaben_leere_loeschen($pdo, $u);
+        $anz = count($r['weg']) + $r['ohne'];
+        $txt = $anz ? $anz . ' leere ' . ($anz > 1 ? 'Datensätze' : 'Datensatz') . ' gelöscht' . ($r['weg'] ? ' (' . implode(', ', $r['weg']) . ')' : '') . '.' : 'Es gab keine leeren Datensätze.';
+        if ($r['fehler']) $txt .= "\nNicht gelöscht: " . implode('; ', $r['fehler']);
+        $fg_flash = [$r['fehler'] ? 'fehler' : 'ok', $txt];
     } elseif ($aktion === 'neu') {
         $b = freigaben_neu_anlegen($pdo, $u);
         $fg_ziel .= '&ansicht=edit&belegnr=' . rawurlencode($b);
