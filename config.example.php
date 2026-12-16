@@ -82,6 +82,11 @@ define('SCANS_DIR', __DIR__ . '/Scans/');
 // define('IQPLUS_ZIP_PASSWORT', '');
 // define('IQPLUS_URL', 'https://db.mensa.de/buchhaltungsdaten');  // optional
 
+// ============= TESTHILFE: ALS ANDERE MITGLIEDSNUMMER EINLOGGEN =============
+// Liefert das SSO die links genannte MNr, wird stattdessen die rechts genannte eingeloggt (nur in dieser config.php wirksam).
+// Zum Testen von Rollen (z. B. Kasse). Nach dem Testen wieder auskommentieren! Danach neu einloggen (Session beenden/Browser schließen).
+// define('SSO_MNR_UMSETZUNG', ['12345' => '67890']);   // ['eigene MNr' => 'MNr, als die getestet wird']
+
 // Tabs aktivieren/deaktivieren
 define('ENABLE_DOCUMENTS_TAB', true);  // Dokumenten-Verwaltung aktivieren/deaktivieren
 

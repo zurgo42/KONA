@@ -250,6 +250,11 @@ if (!REQUIRE_LOGIN && !isset($_SESSION['member_id'])) {
     // Mitgliedsnummer aus konfigurierter Quelle holen
     $sso_mnr = get_sso_membership_number();
 
+    // Testhilfe (config.php): SSO-MNr durch eine andere ersetzen, z. B. um Rollen wie die Kasse zu testen
+    if ($sso_mnr && defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG) && isset(SSO_MNR_UMSETZUNG[$sso_mnr])) {
+        $sso_mnr = (string)SSO_MNR_UMSETZUNG[$sso_mnr];
+    }
+
     if ($sso_mnr) {
         // Mitglied über Mitgliedsnummer laden
         $sso_user = get_member_by_membership_number($pdo, $sso_mnr);
