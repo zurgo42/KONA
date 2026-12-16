@@ -48,7 +48,7 @@ if (defined('SSO_MNR_UMSETZUNG') && is_array(SSO_MNR_UMSETZUNG)) {
     }
 }
 // Diagnose der Umsetzung: index.php?sso_debug=1 bzw. sso_direct.php?sso_debug=1 (nur wenn SSO_MNR_UMSETZUNG gesetzt ist)
-if (defined('SSO_MNR_UMSETZUNG') && isset($_GET['sso_debug'])) {
+if (defined('SSO_MNR_UMSETZUNG') && isset($_GET['sso_debug']) && $_GET['sso_debug'] !== '2') {
     header('Content-Type: text/plain; charset=utf-8');
     echo "Aufgerufene Datei: " . basename($_SERVER['SCRIPT_NAME']) . "\n";
     echo "Sitzungsname hier: " . session_name() . "\n";
