@@ -318,6 +318,7 @@ elseif ($fg_ansicht === 'offene'):
     $offene = freigaben_alle_offenen($pdo);
 ?>
     <h3>Offene Freigabe-Vorgänge</h3>
+    <?php $fg_j = freigaben_config($pdo)['offene_jahre']; ?><p style="color:#888;font-size:12px;margin:0 0 4px;"><?= $fg_j > 0 ? 'Gezeigt werden die Vorgänge der letzten ' . (int)$fg_j . ($fg_j > 1 ? ' Jahre' : ' Jahres') . ' (Einstellung im Admin-Bereich).' : 'Gezeigt werden alle offenen Vorgänge einschließlich Altbestand.' ?></p>
     <p style="color:#555;font-size:13px;">Alle noch nicht bezahlten und nicht stornierten Vorgänge. Liegen alle Freigaben vor, kann die Kasse den Vorgang als bezahlt markieren. Stornieren ist bei vollständiger Freigabe oder bei einer Ablehnung möglich; der Vorgang bleibt in der Datenbank, erscheint aber nicht mehr in den Listen.</p>
     <?php if (!$offene): ?><p style="color:#666;">Keine offenen Vorgänge.</p><?php else: ?>
     <form method="POST" action="?tab=freigaben">
@@ -365,7 +366,7 @@ elseif ($fg_ansicht === 'edit'):
         </div>
         <?php $fg_bembox = ob_get_clean(); ?>
     <h3>Datensatz <?= fg_h($belegnr) ?> <?= $bezahlt ? '(bezahlt am ' . fg_h(fg_dw($z['bezahlt'])) . ')' : '' ?></h3>
-    <?php if ($nxt): ?><p style="font-size:13px;">Nächster noch nicht bearbeiteter Importvorgang: <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=<?= rawurlencode((string)$nxt['belegnr']) ?>"><?= fg_h($nxt['belegnr']) ?> – <?= fg_h($nxt['stichwort']) ?></a></p><?php endif; ?>
+    <?php if ($nxt && freigaben_darf_import($fg_user)): ?><p style="font-size:13px;">Nächster noch nicht bearbeiteter Importvorgang: <a href="?tab=freigaben&amp;ansicht=edit&amp;belegnr=<?= rawurlencode((string)$nxt['belegnr']) ?>"><?= fg_h($nxt['belegnr']) ?> – <?= fg_h($nxt['stichwort']) ?></a></p><?php endif; ?>
     <?php if (function_exists('freigaben_iq_html') && (string)$z['ereignr'] !== '' && strlen((string)$z['ereignr']) > 3): ?><div style="background:#f6f8fa;padding:10px;margin-bottom:12px;border-radius:6px;"><?= freigaben_iq_html($pdo, $z['ereignr']) ?></div><?php endif; ?>
     <form method="POST" action="?tab=freigaben" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;max-width:980px;">
         <input type="hidden" name="freigaben_aktion" value="edit_speichern"><input type="hidden" name="belegnr" value="<?= fg_h($belegnr) ?>">
