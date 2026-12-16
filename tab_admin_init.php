@@ -1243,6 +1243,9 @@ body.dark-mode .init-danger-list {
                     <input type="text" name="freigaben_schwelle" value="<?= htmlspecialchars((string)$fg_cfg['schwelle']) ?>" style="width:140px;padding:6px;">
                     <small style="color:#888;">Vorgabe: <?= (int)FG_SCHWELLE_VORGABE ?></small></label>
                 <label><input type="checkbox" name="freigaben_import_aktiv" value="1"<?= $fg_cfg['import_aktiv'] === '1' ? ' checked' : '' ?><?= function_exists('freigaben_import_lauf') ? '' : ' disabled' ?>> Datenimport aus der externen Mitgliederdatenbank einschalten (täglich ab 4 Uhr; vereinsspezifisch)</label>
+                <label>Offene Vorgänge: Vorgänge der letzten wie vieler Jahre zeigen (0 = auch den gesamten Altbestand)<br>
+                    <input type="number" min="0" name="freigaben_offene_jahre" value="<?= (int)$fg_cfg['offene_jahre'] ?>" style="width:100px;padding:6px;">
+                    <small style="color:#888;">Vorgabe: 2</small></label>
                 <label>Mailadresse für den Bericht nach jedem Datenabruf (leer = kein Bericht)<br>
                     <input type="email" name="freigaben_import_mail" value="<?= htmlspecialchars($fg_cfg['import_mail']) ?>" style="width:100%;padding:6px;"></label>
                 <div><button type="submit" class="btn-primary">Speichern</button></div>

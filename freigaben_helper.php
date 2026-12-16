@@ -90,7 +90,7 @@ function freigaben_tabellen_sicherstellen(PDO $pdo) {
 // ---------------------------------------------------------------- Einstellungen
 
 function freigaben_config($pdo) {
-    $c = ['schwelle' => FG_SCHWELLE_VORGABE, 'import_mail' => '', 'import_aktiv' => '0', 'letzter_import' => ''];
+    $c = ['schwelle' => FG_SCHWELLE_VORGABE, 'import_mail' => '', 'import_aktiv' => '0', 'letzter_import' => '', 'offene_jahre' => '2'];
     try {
         $st = $pdo->query("SELECT config_key, config_value FROM svconfig WHERE config_key LIKE 'freigaben\\_%'");
         foreach ($st ? $st->fetchAll(PDO::FETCH_ASSOC) : [] as $r) {
@@ -99,6 +99,7 @@ function freigaben_config($pdo) {
         }
     } catch (\Throwable $e) { /* Vorgaben */ }
     $c['schwelle'] = max(0, (float)$c['schwelle']);
+    $c['offene_jahre'] = max(0, (int)$c['offene_jahre']);
     return $c;
 }
 
@@ -108,7 +109,7 @@ function freigaben_config_setzen($pdo, $key, $wert, $beschr) {
         ->execute(['freigaben_' . $key, (string)$wert, $beschr]);
 }
 
-function freigaben_config_speichern($pdo, $schwelle, $mail, $import_aktiv = false) {
+function freigaben_config_speichern($pdo, $schwelle, $mail, $import_aktiv = false, $offene_jahre = null) {
     $mail = trim($mail);
     if ($mail !== '' && !filter_var($mail, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException('Die Mailadresse für den Importbericht ist ungültig.');
     $schwelle = (float)str_replace(',', '.', (string)$schwelle);
@@ -116,6 +117,7 @@ function freigaben_config_speichern($pdo, $schwelle, $mail, $import_aktiv = fals
     freigaben_config_setzen($pdo, 'schwelle', $schwelle, 'Freigaben: ab diesem Betrag zusätzlich Finanzvorstand');
     freigaben_config_setzen($pdo, 'import_aktiv', $import_aktiv ? '1' : '0', 'Freigaben: Datenimport eingeschaltet');
     freigaben_config_setzen($pdo, 'import_mail', $mail, 'Freigaben: Empfänger des Importberichts');
+    if ($offene_jahre !== null) freigaben_config_setzen($pdo, 'offene_jahre', max(0, (int)$offene_jahre), 'Freigaben: Offene Vorgänge der letzten n Jahre zeigen (0 = alle)');
 }
 
 // ---------------------------------------------------------------- Rechte (aktiv: 2=Kasse, 3=Finanzprüfer, 8=Spezialfreigaben, 11+=Projekt-/Ressortleitung, 17=FinKo, 18=GF, 19=Vorstand)
@@ -253,8 +255,12 @@ function freigaben_meine_erledigten($pdo, $user) {
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
 function freigaben_alle_offenen($pdo) {
-    // Alt-Datensätze vor Oktober 2019 (Altbestand) sind hier nicht mehr relevant; leere Datensätze ohne Datum bleiben sichtbar
-    $rows = $pdo->query("SELECT * FROM freigabe WHERE bezahlt IS NULL AND (feld2 IS NULL OR feld2 = '' OR feld2 > '2019.10.01') ORDER BY belegnr DESC LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
+    // Nur die letzten n Jahre (Admin-Einstellung, Vorgabe 2); leere Datensätze ohne Datum bleiben sichtbar
+    $jahre = freigaben_config($pdo)['offene_jahre'];   // 0 = alles zeigen
+    $ab = $jahre > 0 ? date('Y.m.d', strtotime('-' . $jahre . ' years')) : '';
+    $st = $pdo->prepare("SELECT * FROM freigabe WHERE bezahlt IS NULL" . ($ab !== '' ? " AND (feld2 IS NULL OR feld2 = '' OR feld2 >= ?)" : "") . " ORDER BY belegnr DESC LIMIT 1000");
+    $st->execute($ab !== '' ? [$ab] : []);
+    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
     if (function_exists('freigaben_iq_vorladen')) freigaben_iq_vorladen($pdo, array_column($rows, 'ereignr'));
     return $rows;
 }
