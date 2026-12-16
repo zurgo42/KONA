@@ -17,6 +17,7 @@ if (!isset($_SESSION['member_id'])) {
 
 $raw = $_GET['f'] ?? '';
 
+$fg_dir = '';
 // Belege der Zahlungsfreigaben: nur für Berechtigte des Moduls (Freigebende, Kasse, Vorstand, Finanzprüfer ...)
 if (isset($pdo) && is_file(__DIR__ . '/freigaben_helper.php')) {
     try {
@@ -31,6 +32,7 @@ if (isset($pdo) && is_file(__DIR__ . '/freigaben_helper.php')) {
                 header('HTTP/1.1 403 Forbidden');
                 exit('Zugriff verweigert.');
             }
+            $fg_dir = freigaben_beleg_dir($pdo);   // eigenes Belegverzeichnis (Admin-Einstellung)
         }
     } catch (\Throwable $e) {
         // Tabelle freigabe existiert nicht (Modul nicht genutzt): normale Prüfung
@@ -44,9 +46,11 @@ if ($filename === '' || $filename === '.' || $filename === '..') {
     exit('Ungültiger Dateiname.');
 }
 
-$filepath = rtrim(SCANS_DIR, '/\\') . DIRECTORY_SEPARATOR . $filename;
-$realpath = realpath($filepath);
-$scans_dir = realpath(rtrim(SCANS_DIR, '/\\'));
+$scans_dir = false; $realpath = false;
+foreach (array_unique(array_filter([$fg_dir, rtrim(SCANS_DIR, '/\\')])) as $cand) {
+    $rp = realpath($cand . DIRECTORY_SEPARATOR . $filename);
+    if ($rp !== false && is_file($rp)) { $realpath = $rp; $scans_dir = realpath($cand); break; }
+}
 
 // Sicherstellen, dass die Datei wirklich im Scans-Verzeichnis liegt
 if ($realpath === false || $scans_dir === false || strpos($realpath, $scans_dir . DIRECTORY_SEPARATOR) !== 0) {

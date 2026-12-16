@@ -185,8 +185,9 @@ function freigaben_import_einstellen($pdo, $user, array $einstellen, array $erle
             $a = freigaben_iq_auswerten($kopf, $posi);
             $belegnr = freigaben_belegnr_neu($pdo);
             $datei = $belegnr . '.001.pdf';
-            if (defined('SCANS_DIR') && is_dir(SCANS_DIR) && is_writable(SCANS_DIR)) {
-                file_put_contents(rtrim(SCANS_DIR, '/\\') . DIRECTORY_SEPARATOR . $datei, freigaben_pdf(freigaben_iq_zeilen($pdo, $kopf['ereignr'], $belegnr)));
+            $bdir = freigaben_beleg_dir($pdo);
+            if ($bdir !== '' && is_dir($bdir) && is_writable($bdir)) {
+                file_put_contents($bdir . DIRECTORY_SEPARATOR . $datei, freigaben_pdf(freigaben_iq_zeilen($pdo, $kopf['ereignr'], $belegnr)));
             } else { $datei = null; }
             $f = freigaben_zuordnung($pdo, $kopf, $a['summe']);
             $cols = ['belegnr' => $belegnr, 'ereignr' => $kopf['ereignr'], 'feld2' => fg_heute(), 'feld1' => fg_name($pdo, $user['member_id']),
