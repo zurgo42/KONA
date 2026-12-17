@@ -39,7 +39,7 @@ function freigaben_tabellen_sicherstellen(PDO $pdo) {
     static $done = false;
     if ($done) return;
 
-    $fg = ['belegnr:v16', 'ereignr:v32', 'feld2:v16', 'stichwort:v64', 'betrag:v16', 'bemerkung:t', 'skonto:v8', 'termin:v16', 'bezahlt:v16', 'feld1:v16'];
+    $fg = ['belegnr:v16', 'ereignr:v32', 'feld2:v16', 'stichwort:v64', 'betrag:v16', 'bemerkung:t', 'skonto:v8', 'termin:v16', 'bezahlt:v16', 'feld1:v64'];
     // Hinweis: Die Altspalten des früheren Freigabetools (v1..v15, gf1.. usw. je Person) werden hier nicht neu angelegt;
     // in bestehenden Datenbanken bleiben sie unberührt und die Altdaten werden über f1..f6/vf1..vf6 gelesen.
     for ($i = 1; $i <= 6; $i++) $fg[] = "f$i:i";
@@ -84,6 +84,15 @@ function freigaben_tabellen_sicherstellen(PDO $pdo) {
         wer VARCHAR(1) DEFAULT NULL COMMENT 'Verein oder Stiftung',
         kto1 VARCHAR(8) DEFAULT NULL, kst VARCHAR(8) DEFAULT NULL, kst2 VARCHAR(8) DEFAULT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Indizes in bestehenden (Alt-)Tabellen ergänzen: beschleunigt Listen und Suche (einmalig; Fehler sind unkritisch)
+    try {
+        $have = [];
+        foreach ($pdo->query("SHOW INDEX FROM freigabe")->fetchAll(PDO::FETCH_ASSOC) as $ix) $have[$ix['Column_name']] = true;
+        foreach (['belegnr', 'bezahlt', 'feld2', 'ereignr'] as $col) if (empty($have[$col])) $pdo->exec("ALTER TABLE freigabe ADD KEY idx_$col ($col)");
+        $have = [];
+        foreach ($pdo->query("SHOW INDEX FROM fatposi")->fetchAll(PDO::FETCH_ASSOC) as $ix) $have[$ix['Column_name']] = true;
+        if (empty($have['ereignr'])) $pdo->exec("ALTER TABLE fatposi ADD KEY idx_ereignr (ereignr)");
+    } catch (\Throwable $e) { error_log('freigaben: Index: ' . $e->getMessage()); }
     $done = true;
 }
 
@@ -198,6 +207,21 @@ function fg_dv($d) {
 }
 function fg_betrag($v) { return (float)str_replace(',', '.', str_replace(' ', '', (string)$v)); }
 function fg_euro($v) { return number_format(is_numeric($v) ? (float)$v : fg_betrag($v), 2, ',', '.'); }
+
+/** Text auf die tatsächliche Spaltenlänge kürzen (Alt-Tabellen haben teils kürzere Spalten als neu angelegte) */
+function fg_kuerzen($pdo, $spalte, $wert, $tabelle = 'freigabe') {
+    static $len = [];
+    $k = $tabelle . '.' . $spalte;
+    if (!isset($len[$k])) {
+        try {
+            $st = $pdo->prepare("SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?");
+            $st->execute([$tabelle, $spalte]);
+            $len[$k] = (int)$st->fetchColumn();
+        } catch (\Throwable $e) { $len[$k] = 0; }
+    }
+    $wert = (string)$wert;
+    return ($len[$k] > 0 && mb_strlen($wert) > $len[$k]) ? mb_substr($wert, 0, $len[$k]) : $wert;
+}
 
 /** Anzeigename einer member_id (mit Cache) */
 function fg_name($pdo, $id) {
@@ -450,7 +474,7 @@ function freigaben_laden($pdo, $belegnr) {
 function freigaben_neu_anlegen($pdo, $user) {
     if (!freigaben_ist_kasse($user)) throw new RuntimeException('Keine Berechtigung.');
     $b = freigaben_belegnr_neu($pdo);
-    $pdo->prepare("INSERT INTO freigabe (belegnr, feld2, feld1, wer) VALUES (?, ?, ?, 'V')")->execute([$b, fg_heute(), fg_name($pdo, $user['member_id'])]);
+    $pdo->prepare("INSERT INTO freigabe (belegnr, feld2, feld1, wer) VALUES (?, ?, ?, 'V')")->execute([$b, fg_heute(), fg_kuerzen($pdo, 'feld1', fg_name($pdo, $user['member_id']))]);
     fg_protokoll($pdo, $user, 'Freigabe-Neu', $b);
     return $b;
 }

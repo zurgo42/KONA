@@ -190,7 +190,7 @@ function freigaben_import_einstellen($pdo, $user, array $einstellen, array $erle
                 file_put_contents($bdir . DIRECTORY_SEPARATOR . $datei, freigaben_pdf(freigaben_iq_zeilen($pdo, $kopf['ereignr'], $belegnr)));
             } else { $datei = null; }
             $f = freigaben_zuordnung($pdo, $kopf, $a['summe']);
-            $cols = ['belegnr' => $belegnr, 'ereignr' => $kopf['ereignr'], 'feld2' => fg_heute(), 'feld1' => fg_name($pdo, $user['member_id']),
+            $cols = ['belegnr' => $belegnr, 'ereignr' => $kopf['ereignr'], 'feld2' => fg_heute(), 'feld1' => fg_kuerzen($pdo, 'feld1', fg_name($pdo, $user['member_id'])),
                      'stichwort' => mb_substr(freigaben_iq_empfaenger($kopf), 0, 64), 'betrag' => (string)round($a['summe'], 2),
                      'bemerkung' => 'Import aus IQPlus:<br>' . $kopf['formtitel'] . '<br>' . $kopf['zahlung3'],
                      'ktoinhab' => $kopf['ktoinhab'], 'iban' => substr((string)$kopf['iban'], 0, 30), 'bic' => substr((string)$kopf['bic'], 0, 11),
