@@ -264,9 +264,9 @@ Die Tabelle `berechtigte` wird beim Import (`tools/demo_import.php`) aus `svmemb
 |------------------|-------|----------|-------|-------------|-----------------|
 | vorstand         | 19    | FVo, FVv, Vo | nur Finanzvorstand | ja | Max Mustermann (FVo), Erika Musterfrau (FVv), Lukas Beispiel (Vo) |
 | gf               | 18    | GF       | ja    | ja          | Julia Sommer |
-| assistenz        | 17 / 11 | VA / SV | ja   | ja          | Thomas Winter (VA, 17), Sabine Herbst (SV, 11) |
+| assistenz        | 11    | SV       | ja    | ja          | Sabine Herbst (SV, 11) |
 | fuehrungsteam    | 14-17 | RL       | nein  | nur Ressort Finanzen (17) | Hans Lehmann (17), Anna Berger (15), Petra Nord (14) |
-| mitglied         | 0-10  | FP, AD, Vx | nur AD | nein      | Karl Sander (FP, 3), Mia Technik (AD, 10, technischer Admin), Rolf Ehemals (Vx, 0, inaktiv) |
+| mitglied / Aktive | 0-10 | FP, AD, Ka, Vx, - | nur AD und Flag | nein | Carl Controller (FP, 3), Mia Technik (AD, 10, technischer Admin), Thomas Winter (aktiv 0, nur is_admin), Kurt Kassen (Ka, 2), Kevin Kohl (7), Cirsten Nobel (1, Beitritte-Verwaltung), Rolf Ehemals (Vx, 0, inaktiv) |
 
 Hinweise:
 - Die Assistenz hat bewusst **aktiv 17 statt 18**: `mapRole()` ordnet aktiv = 18 immer der Rolle `gf` zu. Die Rechte der Vorstandsassistenz ergeben sich aus der Funktion VA.
