@@ -259,6 +259,7 @@ class DemoBuilder
         // [typ, Vorname, Name, PLZ, Ort, Verein/MNr, von, bis, gewuenscht(+Tage), Erkenntnisse, Rueckstaende, eingestellt(-Tage), Frist-bis(+Tage rel. heute), Einspruch(-Tage)|null, Ergebnis|null, Beschluss, Ergebnis(-Tage), aufgenommen(-Tage)|null]
         $r = [
             // Beitrittswuensche (laufend)
+            ['wiederaufnahme', 'Rolf',  'Ehemals',   '10115', 'Berlin',    'früher M DEMO0012',     2012, 2026, 12, 'Ausgetreten, möchte wieder eintreten.', 'Beitrag offen (142 Euro)', 11, -4, null, null, null, null, null],
             ['wiederaufnahme', 'Heinz', 'Muster',    '80331', 'München',   'früher M 20417',        2009, 2018, 10, null, null, 2, 5, null, null, null, null, null],
             ['transfer',       'Gabi',  'Beispiel',  '50667', 'Köln',      'Schweizer Partnerverein', 2015, 2024, 14, 'Offene Rückfrage zur Mitgliedschaft im Partnerverein.', null, 5, 2, null, null, null, null, null],
             ['gast',           'Olaf',  'Nordmann',  '20095', 'Hamburg',    'Gaststatus Ortsgruppe Nord', null, null, 7, null, null, 12, -5, null, null, null, null, null],
