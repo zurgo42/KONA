@@ -14,6 +14,7 @@ $user_aktiv = (int)($user_berecht['aktiv'] ?? ($current_user['aktiv'] ?? 0));
 // Berechtigungen prüfen
 $kann_intern_sehen = darf(array_merge($current_user, ['aktiv' => $user_aktiv, 'funktion' => ($user_berecht['Funktion'] ?? ($current_user['funktion'] ?? ''))]), 'antrag.intern_sehen');
 $ist_admin = ($user_aktiv >= 19 || ($current_user['is_admin'] ?? 0) == 1);
+$kann_korrigieren = darf(array_merge($current_user, ['aktiv' => $user_aktiv]), 'antrag.korrigieren');
 
 // POST-Verarbeitung für permanentes Löschen
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_permanent']) && $ist_admin) {
@@ -425,7 +426,7 @@ foreach (['V', 'R', 'B'] as $typ) {
     $is_b = ($pfx === 'B');
     $datum_disp = $a['lzugriff'] ? date('d.m.y', strtotime($a['lzugriff'])) : '–';
     $bart_label = $bart_bezeichnungen[$a['bart']] ?? ($a['bart'] ?: '');
-    if ($pfx === 'A' && $user_aktiv > 10) {
+    if ($pfx === 'A' && $kann_korrigieren) {
         $link = 'antrag_bearbeiten.php?antrnr=' . urlencode($a['antrnr']);
     } else {
         $link = 'antrag_ansehen.php?antrnr=' . urlencode($a['antrnr']);
@@ -578,7 +579,7 @@ foreach (['V', 'R', 'B'] as $typ) {
                 👁️ Ansehen
             </a>
             <?php endif; ?>
-            <?php if ($prefix_a === 'A' && $user_aktiv > 10): ?>
+            <?php if ($prefix_a === 'A' && $kann_korrigieren): ?>
             <a href="antrag_bearbeiten.php?antrnr=<?= urlencode($a['antrnr']) ?>"
                class="btn btn-primary"
                style="padding: 8px 16px; font-size: 13px; text-decoration: none; display: inline-block; flex: 1; min-width: 120px; text-align: center;">
