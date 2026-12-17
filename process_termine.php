@@ -113,7 +113,7 @@ function can_edit_poll($poll, $current_user) {
 
     // Ersteller ODER Admin
     $is_creator = ($poll['created_by_member_id'] == $current_user['member_id']);
-    $is_admin = in_array($current_user['role'], ['assistenz', 'gf']);
+    $is_admin = darf($current_user, 'termin.alle_verwalten');
 
     return $is_creator || $is_admin;
 }

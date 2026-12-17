@@ -54,7 +54,7 @@ function _opinion_action_form($action, $poll_id, $label, $tab_process_url, $conf
 
     <?php foreach ($visible_polls as $poll):
         $is_creator  = ($poll['creator_member_id'] == $current_user['member_id']);
-        $is_admin    = in_array($current_user['role'], ['assistenz', 'gf']);
+        $is_admin    = darf($current_user, 'meinungsbild.alle_verwalten');
         $is_active   = ($poll['status'] === 'active' && !empty($poll['ends_at']) && strtotime($poll['ends_at']) > time());
         $has_responded = has_responded($pdo, $poll['poll_id'], $current_user['member_id'], null);
 
@@ -195,7 +195,7 @@ function _opinion_action_form($action, $poll_id, $label, $tab_process_url, $conf
             <div style="margin-top:10px;">
                 <?php foreach ($hidden_polls as $poll):
                     $is_creator  = ($poll['creator_member_id'] == $current_user['member_id']);
-                    $is_admin    = in_array($current_user['role'], ['assistenz', 'gf']);
+                    $is_admin    = darf($current_user, 'meinungsbild.alle_verwalten');
                     $has_responded = has_responded($pdo, $poll['poll_id'], $current_user['member_id'], null);
                 ?>
                     <div class="opinion-card" style="opacity:0.7;">

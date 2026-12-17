@@ -13,7 +13,7 @@ require_once 'module_notifications.php';
 
 $stichwort = isset($_GET['stichwort']) ? trim($_GET['stichwort']) : '';
 $meeting_id = isset($_GET['meeting_id']) ? intval($_GET['meeting_id']) : 0;
-$confidential = (in_array($current_user['role'], ['vorstand', 'gf', 'assistenz']));
+$confidential = darf($current_user, 'protokoll.vertraulich_sehen');
 
 // Einzelnes Protokoll anzeigen
 if ($meeting_id > 0) {

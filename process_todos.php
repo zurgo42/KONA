@@ -129,7 +129,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'create_todo') {
     }
 
     // Berechtigung prüfen
-    $is_admin = ($current_user['role'] ?? '') === 'assistenz' || ($current_user['is_admin'] ?? 0) == 1;
+    $is_admin = darf($current_user, 'todo.alle_verwalten');
 
     // Wenn kein Empfänger angegeben oder User ist kein Admin -> sich selbst zuweisen
     if (!$assigned_to || !$is_admin) {

@@ -158,8 +158,8 @@ if (isset($_SESSION['error'])) {
     unset($_SESSION['error']);
 }
 
-// Admin-Check: nur assistenz oder is_admin=1
-$is_admin = ($current_user['role'] ?? '') === 'assistenz' || ($current_user['is_admin'] ?? 0) == 1;
+// Admin-Check: Recht todo.alle_verwalten (Assistenz-Flag oder is_admin)
+$is_admin = darf($current_user, 'todo.alle_verwalten');
 ?>
 
 <!-- NEUES TODO ERSTELLEN -->

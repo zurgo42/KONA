@@ -273,7 +273,9 @@ if ($poll_id_param > 0) {
 function can_edit_poll_standalone($poll, $current_user) {
     if (!$poll) return false;
     $is_creator = ($poll['created_by_member_id'] == $current_user['member_id']);
-    $is_admin = in_array($current_user['role'], ['assistenz', 'gf']);
+    $is_admin = (function_exists('sv_darf') && isset($GLOBALS['pdo']))
+        ? sv_darf($GLOBALS['pdo'], $current_user, 'termin.alle_verwalten')
+        : (($current_user['role'] ?? '') === 'assistenz' || !empty($current_user['is_admin']));
     return $is_creator || $is_admin;
 }
 
