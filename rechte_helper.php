@@ -32,7 +32,7 @@ function sv_flag_abgeleitet(array $m, $flag) {
     $fn = strtoupper(trim((string)($m['funktion'] ?? '')));
     $a = (int)($m['aktiv'] ?? 0);
     switch ($flag) {
-        case 'assistenz': return in_array($fn, ['VA', 'SV', 'MB', 'KA', 'ORGA'], true) || strtolower((string)($m['role'] ?? '')) === 'assistenz';
+        case 'assistenz': return in_array($fn, ['VA', 'SV', 'MB', 'ORGA'], true) || strtolower((string)($m['role'] ?? '')) === 'assistenz';
         case 'kasse':     return $a === 2 || $fn === 'KA';
         case 'pruefung':  return $a === 3 || $a === 17 || $fn === 'FP';
     }
