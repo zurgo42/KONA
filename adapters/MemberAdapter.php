@@ -190,7 +190,7 @@ class BerechtigteAdapter implements MemberAdapterInterface {
             'is_admin' => isset($row['sv_admin']) ? (int)$row['sv_admin'] : $this->isAdmin($funktion, $row['MNr']),
             'is_confidential' => isset($row['sv_confidential']) ? (int)$row['sv_confidential'] : $this->isConfidential($funktion, $aktiv),
             'sv_admin' => (int)($row['sv_admin'] ?? 0),
-            'is_active' => ($aktiv > 13) ? 1 : 0, // Aktiv wenn shouldInclude() true zurückgibt
+            'is_active' => $this->shouldInclude($row) ? 1 : 0,
             'password_hash' => '', // Kein Passwort bei SSO
             'created_at' => $row['angelegt'] ?? null,
             'role_priority' => $this->getRolePriority($funktion, $aktiv) // Für Sortierung
@@ -211,7 +211,8 @@ class BerechtigteAdapter implements MemberAdapterInterface {
      *    - GF → gf
      *    - VA → assistenz (Vorstandsassistenz mit Vorstandsrechten außer Abstimmung)
      *    - RL, PL, JT, TM → fuehrungsteam (Leitungsfunktionen)
-     *    - SV, MB, Ka, Orga → assistenz (Support-Funktionen)
+     *    - SV, MB, Orga → assistenz (Support-Funktionen)
+     *    (Die Rolle dient nur der Anzeige; Rechte steuern aktiv, Funktion und die Flags is_assistenz/is_kasse/is_pruefung.)
      *    - AD, FP → mitglied (Admin/Prüfer)
      *    - Rx, Vx, Xx → mitglied (ehemalige, Aufbewahrungsfrist)
      */
@@ -238,7 +239,7 @@ class BerechtigteAdapter implements MemberAdapterInterface {
             'VA' => 'assistenz',  // Vorstandsassistenz
             'SV' => 'assistenz',  // Sekretariat Vorstand
             'MB' => 'assistenz',  // Mitgliederbetreuung
-            'Ka' => 'assistenz',  // Kassenführung
+            'Ka' => 'mitglied',  // Kassenführung (Rechte über Flag is_kasse, nicht über die Rolle)
             'Orga' => 'assistenz',  // Hilfsfunktion Antragstellung
             // Leitungsfunktionen
             'RL' => 'fuehrungsteam',  // Ressortleiter
@@ -298,11 +299,12 @@ class BerechtigteAdapter implements MemberAdapterInterface {
     }
 
     /**
-     * Prüft Admin-Rechte
-     * Admin wenn: Funktion=GF ODER Funktion=SV ODER Funktion=VA ODER MNr='0495018'
+     * Prüft Admin-Rechte (nur Voreinstellung; die Spalte berechtigte.sv_admin hat Vorrang)
+     * Admin wenn: Funktion=AD (Technischer Admin) ODER MNr='0495018'.
+     * GF, SV und VA sind nicht mehr automatisch Admin; ihre Assistenz-Rechte kommen über das Flag is_assistenz.
      */
     private function isAdmin($funktion, $mnr) {
-        return (in_array($funktion, ['GF', 'SV', 'VA']) || $mnr == '0495018') ? 1 : 0;
+        return (strtoupper(trim((string)$funktion)) === 'AD' || $mnr == '0495018') ? 1 : 0;
     }
 
     /**
@@ -332,7 +334,15 @@ class BerechtigteAdapter implements MemberAdapterInterface {
             return true;
         }
 
-        return ($aktiv > 13) || in_array($funktion, ['RL', 'SV', 'VA', 'AD', 'FP', 'GF']);
+        if (($aktiv > 13) || in_array($funktion, ['Vo', 'FVo', 'FVv', 'GF', 'VA', 'SV', 'MB', 'Orga', 'Ka', 'RL', 'PL', 'JT', 'TM', 'AD', 'FP'])) {
+            return true;
+        }
+        // Wer ein persönliches Flag (Assistenz/Kasse/Prüfung) ausdrücklich erhalten hat, gehört ebenfalls dazu
+        $expl = sv_flags_explizit($this->pdo);
+        foreach ($expl[(int)($row['ID'] ?? 0)] ?? [] as $wert) {
+            if ((int)$wert === 1) return true;
+        }
+        return false;
     }
 
     public function getMemberById($id) {
