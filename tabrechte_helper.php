@@ -62,9 +62,16 @@ function sv_tabrechte_specs($pdo) {
 }
 
 /** Darf der User diesen Tab sehen/aufrufen? Tabs ohne Eintrag (z. B. admin) sind hier nicht geregelt */
+/** Ehemalige (Funktion Vx/Rx/Xx: ehem. Vorstand, ehem. Ressortleitung, Sonstige): sie sehen keinen Bereich mehr */
+function sv_ist_ehemalig($user) {
+    $f = (string)($user['funktion'] ?? $user['Funktion'] ?? '');
+    return in_array($f, ['Vx', 'Rx', 'Xx'], true);
+}
+
 function sv_tab_erlaubt($pdo, $user, $tab) {
     $tabs = sv_tabrechte_tabs();
     if (!isset($tabs[$tab])) return true;
+    if (sv_ist_ehemalig($user)) return false;
     if (!empty($user['is_admin'])) return true;
     $specs = sv_tabrechte_specs($pdo);
     $bereiche = sv_tabrechte_parse($specs[$tab]);

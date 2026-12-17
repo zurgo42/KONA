@@ -488,7 +488,14 @@ if (!sv_tab_erlaubt($pdo, $current_user, $active_tab)) {
         header('Location: index.php?tab=' . $sv_ersatz);
     } else {
         header('Content-Type: text/html; charset=utf-8');
-        echo '<p style="font-family:sans-serif;padding:30px;">🔒 Für diesen Bereich liegt keine Berechtigung vor.</p>';
+        if (sv_ist_ehemalig($current_user)) {
+            echo '<div style="font-family:sans-serif;max-width:560px;margin:60px auto;padding:20px 24px;background:#e8f1fb;border-left:4px solid #3b7dd8;border-radius:4px;">'
+               . '<strong>Schön, dass du vorbeischaust!</strong><br>Du bist derzeit nicht mehr als Mitglied geführt, deshalb sind die Bereiche für dich nicht mehr freigeschaltet. '
+               . 'Falls du wieder dabei sein möchtest, melde dich gern bei der Geschäftsstelle &ndash; wir freuen uns auf dich.'
+               . '<p><a href="index.php?logout=1">Abmelden</a></p></div>';
+        } else {
+            echo '<p style="font-family:sans-serif;padding:30px;">🔒 Für diesen Bereich liegt keine Berechtigung vor.</p>';
+        }
     }
     exit;
 }
@@ -1048,12 +1055,6 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
 
     <!-- HAUPTINHALT / CONTENT -->
     <div class="container">
-        <?php if (isset($current_user['is_active']) && (int)$current_user['is_active'] === 0): ?>
-        <div style="background:#e8f1fb;border-left:4px solid #3b7dd8;padding:12px 16px;margin-bottom:16px;border-radius:4px;">
-            <strong>Schön, dass du vorbeischaust!</strong> Du bist derzeit nicht mehr als Mitglied geführt, deshalb siehst du nur noch öffentliche Bereiche.
-            Falls du wieder dabei sein möchtest, melde dich gern bei der Geschäftsstelle &ndash; wir freuen uns auf dich.
-        </div>
-        <?php endif; ?>
         <?php if (defined('ENABLE_FEEDBACK_SYSTEM') && ENABLE_FEEDBACK_SYSTEM): ?>
         <!-- FEEDBACK-AKKORDEON für Testphase -->
         <div style="margin-bottom: 20px;">
