@@ -480,6 +480,19 @@ if (isset($sv_tab_modul[$active_tab]) && !sv_module_enabled($pdo, $sv_tab_modul[
     exit;
 }
 
+// Tab-Rechte nach aktiv (Admin-Bereich: Tab-Rechte): gesperrte Tabs weder anzeigen noch verarbeiten
+require_once __DIR__ . '/tabrechte_helper.php';
+if (!sv_tab_erlaubt($pdo, $current_user, $active_tab)) {
+    $sv_ersatz = sv_tab_erster_erlaubter($pdo, $current_user);
+    if ($sv_ersatz !== null && $sv_ersatz !== $active_tab) {
+        header('Location: index.php?tab=' . $sv_ersatz);
+    } else {
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<p style="font-family:sans-serif;padding:30px;">🔒 Für diesen Bereich liegt keine Berechtigung vor.</p>';
+    }
+    exit;
+}
+
 // Meeting-ID aus URL holen (falls vorhanden)
 $current_meeting_id = isset($_GET['meeting_id']) ? intval($_GET['meeting_id']) : null;
 
@@ -875,19 +888,21 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <!-- 1. ZEILE -->
 
         <!-- Anträge & Beschlüsse-Tab (Modul 'proposals') -->
-        <?php if (sv_module_enabled($pdo, 'proposals')): ?>
+        <?php if (sv_module_enabled($pdo, 'proposals') && sv_tab_erlaubt($pdo, $current_user, 'proposals')): ?>
         <a href="?tab=proposals" class="<?php echo $active_tab === 'proposals' ? 'active' : ''; ?>">
             📋 Anträge/Beschlüsse
         </a>
         <?php endif; ?>
 
-        <!-- Sitzungen-Tab (immer sichtbar) -->
+        <!-- Sitzungen-Tab (Tab-Rechte) -->
+        <?php if (sv_tab_erlaubt($pdo, $current_user, 'meetings')): ?>
         <a href="?tab=meetings" class="<?php echo $active_tab === 'meetings' ? 'active' : ''; ?>">
             🤝 Sitzungen
         </a>
+        <?php endif; ?>
 
         <!-- Agenda-Tab (nur sichtbar wenn eine Sitzung ausgewählt ist) -->
-        <?php if ($current_meeting_id): ?>
+        <?php if ($current_meeting_id && sv_tab_erlaubt($pdo, $current_user, 'agenda')): ?>
             <a href="?tab=agenda&meeting_id=<?php echo $current_meeting_id; ?>"
                class="<?php echo $active_tab === 'agenda' ? 'active' : ''; ?>">
                 📋 Tagesordnung
@@ -895,29 +910,35 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <?php endif; ?>
 
         <!-- Protokolle-Tab (immer sichtbar) -->
+        <?php if (sv_tab_erlaubt($pdo, $current_user, 'protokolle')): ?>
         <a href="?tab=protokolle" class="<?php echo $active_tab === 'protokolle' ? 'active' : ''; ?>">
             📋 Protokolle
         </a>
+        <?php endif; ?>
 
         <!-- Termin finden-Tab (immer sichtbar) -->
+        <?php if (sv_tab_erlaubt($pdo, $current_user, 'termine')): ?>
         <a href="?tab=termine" class="<?php echo $active_tab === 'termine' ? 'active' : ''; ?>">
             📆 Termin finden
         </a>
+        <?php endif; ?>
 
         <!-- ToDo/Erledigen-Tab (immer sichtbar) -->
+        <?php if (sv_tab_erlaubt($pdo, $current_user, 'todos')): ?>
         <a href="?tab=todos" class="<?php echo $active_tab === 'todos' ? 'active' : ''; ?>">
             ✅ ToDo/Erledigen
         </a>
+        <?php endif; ?>
 
         <!-- Meinungsbild-Tab (Modul 'opinion') -->
-        <?php if (sv_module_enabled($pdo, 'opinion')): ?>
+        <?php if (sv_module_enabled($pdo, 'opinion') && sv_tab_erlaubt($pdo, $current_user, 'opinion')): ?>
         <a href="?tab=opinion" class="<?php echo $active_tab === 'opinion' ? 'active' : ''; ?>">
             📊 Meinungsbild
         </a>
         <?php endif; ?>
 
         <!-- Kalender-Tab (Modul 'kalender') -->
-        <?php if (sv_module_enabled($pdo, 'kalender')): ?>
+        <?php if (sv_module_enabled($pdo, 'kalender') && sv_tab_erlaubt($pdo, $current_user, 'kalender')): ?>
         <a href="?tab=kalender" class="<?php echo $active_tab === 'kalender' ? 'active' : ''; ?>">
             📅 Kalender
         </a>
@@ -933,7 +954,10 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         $docs_ext_url = $docs_ext_stmt ? ($docs_ext_stmt->fetchColumn() ?: '') : '';
         $docs_inc_stmt = @$pdo->query("SELECT config_value FROM svconfig WHERE config_key = 'documents_include_path' LIMIT 1");
         $docs_inc_path = $docs_inc_stmt ? ($docs_inc_stmt->fetchColumn() ?: '') : '';
-        if ($docs_mode === 'external' && $docs_ext_url !== ''):
+        $sv_docs_ok = sv_tab_erlaubt($pdo, $current_user, 'documents');
+        if (!$sv_docs_ok):
+            // Dokumente für diese Rolle gesperrt
+        elseif ($docs_mode === 'external' && $docs_ext_url !== ''):
         ?>
         <a href="<?php echo htmlspecialchars($docs_ext_url); ?>" target="_blank" rel="noopener">
             📁 Dokumente ↗
@@ -949,7 +973,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <?php endif; ?>
 
         <!-- MV-Beschlüsse (Modul 'mv_beschluesse') -->
-        <?php if (sv_module_enabled($pdo, 'mv_beschluesse')): ?>
+        <?php if (sv_module_enabled($pdo, 'mv_beschluesse') && sv_tab_erlaubt($pdo, $current_user, 'mv_beschluesse')): ?>
         <a href="?tab=mv_beschluesse" class="<?php echo $active_tab === 'mv_beschluesse' ? 'active' : ''; ?>">
             📜 MV-Beschlüsse
         </a>
@@ -961,7 +985,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         $user_role = strtolower($current_user['role'] ?? '');
         $has_texte_access = in_array($user_role, ['vorstand', 'gf', 'assistenz', 'fuehrungsteam']) && $user_role !== 'mitglied';
 
-        if ($has_texte_access && sv_module_enabled($pdo, 'texte')):
+        if ($has_texte_access && sv_module_enabled($pdo, 'texte') && sv_tab_erlaubt($pdo, $current_user, 'texte')):
         ?>
         <a href="?tab=texte"
            class="<?php echo $active_tab === 'texte' ? 'active' : ''; ?>">
@@ -970,7 +994,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <?php endif; ?>
 
         <!-- Abwesenheiten-Tab (nur für Leadership) -->
-        <?php if (sv_module_enabled($pdo, 'vertretung') && in_array(strtolower($current_user['role']), ['vorstand', 'gf', 'assistenz', 'führungsteam'])): ?>
+        <?php if (sv_module_enabled($pdo, 'vertretung') && sv_tab_erlaubt($pdo, $current_user, 'vertretung')): ?>
         <a href="?tab=vertretung" class="<?php echo $active_tab === 'vertretung' ? 'active' : ''; ?>">
             🏖️ Abwesenheiten
         </a>
@@ -979,7 +1003,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <!-- Beitritte spezieller Mitglieder (Modul 'beitritte'; rot für Vorstand/GF bei Hinweisen auf entgegenstehende Erkenntnisse) -->
         <?php
         require_once 'beitritte_helper.php';
-        if (sv_module_enabled($pdo, 'beitritte') && beitritte_darf_tab_sehen($current_user)):
+        if (sv_module_enabled($pdo, 'beitritte') && sv_tab_erlaubt($pdo, $current_user, 'beitritte') && beitritte_darf_tab_sehen($current_user)):
             $bt_rot = beitritte_menue_rot($pdo, $current_user); ?>
         <a href="?tab=beitritte" class="<?php echo $active_tab === 'beitritte' ? 'active' : ''; ?>"
            <?php if ($bt_rot): ?>style="background:#c62828;color:#fff;" title="Offener Beitrittswunsch mit entgegenstehenden Erkenntnissen"<?php endif; ?>>
@@ -990,7 +1014,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <!-- Zahlungsfreigaben (Modul 'freigaben'; rot, wenn eigene Freigaben offen sind) -->
         <?php
         require_once 'freigaben_helper.php';
-        if (sv_module_enabled($pdo, 'freigaben') && freigaben_darf_tab_sehen($current_user) && freigaben_menue_sichtbar($current_user)):
+        if (sv_module_enabled($pdo, 'freigaben') && sv_tab_erlaubt($pdo, $current_user, 'freigaben') && freigaben_darf_tab_sehen($current_user) && freigaben_menue_sichtbar($current_user)):
             $fg_offen = freigaben_darf_freigeben($current_user) ? freigaben_anzahl_offen($pdo, $current_user) : 0; ?>
         <a href="?tab=freigaben" class="<?php echo $active_tab === 'freigaben' ? 'active' : ''; ?>"
            <?php if ($fg_offen > 0): ?>style="background:#c62828;color:#fff;" title="<?php echo (int)$fg_offen; ?> offene Freigabe(n)"<?php endif; ?>>
@@ -1001,7 +1025,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <!-- Projektbewertung (temporär, nur für freigeschaltete Personen) -->
         <?php
         require_once 'projektbewertung_helper.php';
-        if (pb_zugriff($current_user)['sehen']): ?>
+        if (pb_zugriff($current_user)['sehen'] && sv_tab_erlaubt($pdo, $current_user, 'projekte')): ?>
         <a href="?tab=projekte" class="<?php echo $active_tab === 'projekte' ? 'active' : ''; ?>">
             📊 Projekte bewerten
         </a>

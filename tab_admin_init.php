@@ -1224,6 +1224,38 @@ body.dark-mode .init-danger-list {
         </div>
     </div>
 
+    <!-- TAB-RECHTE: wer sieht welchen Tab (nach aktiv) -->
+    <div class="admin-section">
+        <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
+            🔒 Tab-Rechte nach „aktiv“
+        </h3>
+        <div class="admin-section-content collapsed">
+            <?php
+            require_once __DIR__ . '/tabrechte_helper.php';
+            $tr_specs = sv_tabrechte_specs($pdo);
+            ?>
+            <p style="color:#555;font-size:13px;margin-bottom:14px;">
+                Je Tab: Welche aktiv-Werte (0–19) dürfen ihn sehen und aufrufen? Einzelwerte und Bereiche mit Komma getrennt, z. B. <code>2,3,8-99</code>; <code>*</code> = alle.
+                Nur „Erlauben“: Was nicht genannt ist, ist gesperrt. Leer lassen = Vorgabe. Admins sehen immer alles; der Admin-Bereich selbst ist an das Admin-Flag gebunden.
+                Die Modulschalter oben und die Sonderregeln einzelner Bereiche (Freigaben, Beitritte) gelten zusätzlich.
+            </p>
+            <form method="POST" action="?tab=admin_init">
+                <input type="hidden" name="save_tabrechte" value="1">
+                <table style="border-collapse:collapse;">
+                    <tr><th style="text-align:left;padding:4px 10px;">Tab</th><th style="text-align:left;padding:4px 10px;">Erlaubte aktiv-Werte</th><th style="text-align:left;padding:4px 10px;">Vorgabe</th></tr>
+                    <?php foreach (sv_tabrechte_tabs() as $tr_t => $tr_d): ?>
+                    <tr>
+                        <td style="padding:4px 10px;"><?= htmlspecialchars($tr_d[0]) ?></td>
+                        <td style="padding:4px 10px;"><input type="text" name="tabrechte[<?= htmlspecialchars($tr_t) ?>]" value="<?= htmlspecialchars($tr_specs[$tr_t] === $tr_d[1] ? '' : $tr_specs[$tr_t]) ?>" placeholder="<?= htmlspecialchars($tr_d[1]) ?>" style="width:160px;padding:5px;"></td>
+                        <td style="padding:4px 10px;color:#888;font-size:12px;"><?= htmlspecialchars($tr_d[1]) ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </table>
+                <div style="margin-top:12px;"><button type="submit" class="btn-primary">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
     <!-- ZAHLUNGSFREIGABEN: Einstellungen (Ein-/Ausschalten oben bei den Modulen) -->
     <div class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">

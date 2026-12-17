@@ -154,7 +154,7 @@ function freigaben_darf_freigeben($u) {
 /** Liste "Zahlungen zeigen" */
 function freigaben_darf_liste($u) {
     $a = fg_aktiv($u);
-    return $a === 2 || $a === 3 || $a === 8 || $a > 10 || freigaben_ist_kasse($u);
+    return $a === 2 || $a === 3 || $a >= 8 || freigaben_ist_kasse($u);
 }
 /** Darf alle Vorgänge sehen (nicht nur die eigenen) */
 function freigaben_sieht_alle($u) {
@@ -164,8 +164,8 @@ function freigaben_sieht_alle($u) {
 /** Vorstände/GF/FinKo dürfen weitere Freigebende eintragen */
 function freigaben_darf_zusaetzliche($u) { return fg_aktiv($u) >= 17; }
 function freigaben_darf_tab_sehen($u) { return freigaben_darf_liste($u); }
-/** Menüpunkt "Freigaben" in der Hauptleiste: aktiv > 8, aktiv = 3 (Finanzprüfer) und aktiv = 2 (Kasse) */
-function freigaben_menue_sichtbar($u) { $a = fg_aktiv($u); return $a > 8 || $a === 3 || $a === 2; }
+/** Menüpunkt "Freigaben" in der Hauptleiste: aktiv >= 8, aktiv = 3 (Finanzprüfer) und aktiv = 2 (Kasse) */
+function freigaben_menue_sichtbar($u) { $a = fg_aktiv($u); return $a >= 8 || $a === 3 || $a === 2; }
 
 // ---------------------------------------------------------------- Hilfsfunktionen
 

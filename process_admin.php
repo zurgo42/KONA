@@ -1996,6 +1996,22 @@ if (isset($_POST['save_beitritte_config'])) {
 }
 
 // ============================================================
+// Tab-Rechte nach aktiv speichern
+// POST-Parameter: save_tabrechte, tabrechte[<tab>]
+// ============================================================
+if (isset($_POST['save_tabrechte'])) {
+    require_once __DIR__ . '/tabrechte_helper.php';
+    try {
+        sv_tabrechte_speichern($pdo, (array)($_POST['tabrechte'] ?? []));
+        $success_message = 'Tab-Rechte gespeichert.';
+    } catch (InvalidArgumentException $e) {
+        $error_message = $e->getMessage();
+    } catch (PDOException $e) {
+        $error_message = "Fehler beim Speichern: " . $e->getMessage();
+    }
+}
+
+// ============================================================
 // Zahlungsfreigaben: Einstellungen speichern
 // POST-Parameter: save_freigaben_config, freigaben_schwelle, freigaben_import_mail
 // ============================================================
