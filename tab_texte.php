@@ -58,8 +58,7 @@ if ($is_meeting_mode) {
 } else {
     // ALLGEMEIN-MODUS: Nur Vorstand, GF, Assistenz, Führungsteam
     // Case-insensitive Rollenprüfung (funktioniert mit members und berechtigte)
-    $user_role_lower = strtolower($current_user['role']);
-    if (in_array($user_role_lower, ['vorstand', 'gf', 'geschäftsführung', 'assistenz', 'fuehrungsteam'])) {
+    if (darf($current_user, 'text.bearbeiten')) {
         $has_access = true;
         $is_initiator_role = true; // Alle dürfen Texte erstellen
         $context_description = 'Allgemeine Texte (Vorstand/GF/Assistenz/Führungsteam)';
@@ -1223,7 +1222,7 @@ if ($view === 'final') {
         }
     } else {
         // Allgemeiner Text: Nur Vorstand, GF, Assistenz, Führungsteam
-        if (!in_array(strtolower($current_user['role']), ['vorstand', 'gf', 'assistenz', 'fuehrungsteam'])) {
+        if (!darf($current_user, 'text.bearbeiten')) {
             echo '<div class="alert alert-danger">Du hast keinen Zugriff auf diesen Text.</div>';
             return;
         }

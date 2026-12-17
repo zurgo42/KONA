@@ -271,7 +271,7 @@ $month_names_de = [
 ];
 
 // Kann der aktuelle User Termine erstellen?
-$can_create = !in_array($member_role, ['mitglied', 'aktive'], true);
+$can_create = darf($current_user, 'kalender.erstellen');
 ?>
 
 <!-- ============================================================

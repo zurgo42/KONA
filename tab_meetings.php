@@ -115,7 +115,7 @@ require_once 'module_notifications.php';
 <?php endif; ?>
 
 <!-- Neue Sitzung erstellen (nicht für Mitglied-Rolle) -->
-<?php if (!in_array(strtolower($current_user['role']), ['mitglied', 'aktive'], true)): ?>
+<?php if (darf($current_user, 'sitzung.erstellen')): ?>
 <div style="margin-bottom: 30px;">
     <button class="accordion-button create-meeting-button" onclick="toggleAccordion(this)">➕ Neue Sitzung erstellen</button>
     <div class="accordion-content">
@@ -267,7 +267,7 @@ require_once 'module_notifications.php';
                                    name="participant_ids[]"
                                    value="<?php echo $member['member_id']; ?>"
                                    class="participant-checkbox"
-                                   data-role="<?php echo htmlspecialchars($member['role']); ?>">
+                                   data-role="<?php echo htmlspecialchars($member['role']); ?>" data-fuehrung="<?php echo darf($member, 'fuehrung.mitglied') ? 1 : 0; ?>" data-top="<?php echo darf($member, 'sitzung.einladungsliste_wie_gf') ? 1 : 0; ?>">
                             <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                             <?php if ($has_absence): ?>
                                 <br><small style="color: #856404;">
@@ -601,7 +601,7 @@ require_once 'module_notifications.php';
                                                name="participant_ids[]"
                                                value="<?php echo $member['member_id']; ?>"
                                                class="participant-checkbox-<?php echo $m['meeting_id']; ?>"
-                                               data-role="<?php echo htmlspecialchars($member['role']); ?>"
+                                               data-role="<?php echo htmlspecialchars($member['role']); ?>" data-fuehrung="<?php echo darf($member, 'fuehrung.mitglied') ? 1 : 0; ?>" data-top="<?php echo darf($member, 'sitzung.einladungsliste_wie_gf') ? 1 : 0; ?>"
                                                <?php echo $is_participant ? 'checked' : ''; ?>>
                                         <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                                         <?php if ($has_absence): ?>
@@ -725,7 +725,7 @@ function toggleLeadershipRoles() {
     const leadershipRoles = ['vorstand', 'gf', 'assistenz', 'fuehrungsteam'];
     checkboxes.forEach(cb => {
         const role = cb.getAttribute('data-role')?.toLowerCase();
-        if (leadershipRoles.includes(role)) {
+        if (cb.getAttribute('data-fuehrung') === '1') {
             cb.checked = !cb.checked;
         }
     });
@@ -736,7 +736,7 @@ function toggleLeadershipRolesEdit(meetingId) {
     const leadershipRoles = ['vorstand', 'gf', 'assistenz', 'fuehrungsteam'];
     checkboxes.forEach(cb => {
         const role = cb.getAttribute('data-role')?.toLowerCase();
-        if (leadershipRoles.includes(role)) {
+        if (cb.getAttribute('data-fuehrung') === '1') {
             cb.checked = !cb.checked;
         }
     });
@@ -748,7 +748,7 @@ function toggleTopManagement() {
     const topRoles = ['vorstand', 'gf', 'assistenz'];
     checkboxes.forEach(cb => {
         const role = cb.getAttribute('data-role')?.toLowerCase();
-        if (topRoles.includes(role)) {
+        if (cb.getAttribute('data-top') === '1') {
             cb.checked = !cb.checked;
         }
     });
@@ -759,7 +759,7 @@ function toggleTopManagementEdit(meetingId) {
     const topRoles = ['vorstand', 'gf', 'assistenz'];
     checkboxes.forEach(cb => {
         const role = cb.getAttribute('data-role')?.toLowerCase();
-        if (topRoles.includes(role)) {
+        if (cb.getAttribute('data-top') === '1') {
             cb.checked = !cb.checked;
         }
     });

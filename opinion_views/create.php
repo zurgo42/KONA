@@ -76,7 +76,7 @@ if (!isset($all_members)) {
                                name="opinion_participant_ids[]"
                                value="<?php echo $member['member_id']; ?>"
                                class="opinion-participant-checkbox"
-                               data-role="<?php echo htmlspecialchars($member['role']); ?>">
+                               data-role="<?php echo htmlspecialchars($member['role']); ?>" data-fuehrung="<?php echo darf($member, 'fuehrung.mitglied') ? 1 : 0; ?>" data-top="<?php echo darf($member, 'sitzung.einladungsliste_wie_gf') ? 1 : 0; ?>">
                         <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['role'] . ')'); ?>
                     </label>
                 <?php endforeach; ?>
@@ -284,8 +284,7 @@ function toggleOpinionLeadershipRoles() {
     const checkboxes = document.querySelectorAll('.opinion-participant-checkbox');
     checkboxes.forEach(cb => {
         const role = cb.getAttribute('data-role')?.toLowerCase();
-        if (role === 'vorstand' || role === 'gf' || role === 'assistenz' || role === 'fuehrungsteam' ||
-            role === 'geschäftsführung' || role === 'führungsteam') {
+        if (cb.getAttribute('data-fuehrung') === '1') {
             cb.checked = !cb.checked;
         }
     });
@@ -295,7 +294,7 @@ function toggleOpinionTopManagement() {
     const checkboxes = document.querySelectorAll('.opinion-participant-checkbox');
     checkboxes.forEach(cb => {
         const role = cb.getAttribute('data-role')?.toLowerCase();
-        if (role === 'vorstand' || role === 'gf' || role === 'assistenz' || role === 'geschäftsführung') {
+        if (cb.getAttribute('data-top') === '1') {
             cb.checked = !cb.checked;
         }
     });

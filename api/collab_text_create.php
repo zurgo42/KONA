@@ -75,7 +75,7 @@ if ($meeting_id !== null) {
     // Rolle über Adapter holen
     $user = get_member_by_id($pdo, $member_id);
 
-    if (!$user || !in_array(strtolower($user['role']), ['vorstand', 'gf', 'assistenz', 'fuehrungsteam'])) {
+    if (!$user || !darf($user, 'text.bearbeiten')) {
         http_response_code(403);
         echo json_encode(['error' => 'Access denied - Nur Vorstand, GF, Assistenz und Führungsteam dürfen allgemeine Texte erstellen']);
         ob_end_flush();

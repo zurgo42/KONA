@@ -28,7 +28,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
     $member_role = $member['role'] ?? '';
 
     // Für "Mitglied" keine Benachrichtigungen anzeigen
-    if (in_array(strtolower($member_role), ['mitglied', 'aktive'], true)) {
+    if (!darf($member, 'hinweise.sehen')) {
         return;
     }
 
@@ -196,7 +196,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
     }
 
     // 6. EXPEDITE-GENEHMIGUNGEN WARTEND (nur für Vorstand)
-    if (strtolower($member_role) === 'vorstand') {
+    if (darf($member, 'antrag.entscheiden')) {
         $stmt_expedite = $pdo->prepare("
             SELECT COUNT(*) as count
             FROM svbproposals
