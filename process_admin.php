@@ -514,6 +514,10 @@ if (isset($_POST['add_member'])) {
             );
 
             $new_member_id = create_member($pdo, $data);
+            // Persönliche Flags (Assistenz, Kasse, Prüfung)
+            require_once __DIR__ . '/rechte_helper.php';
+            $fl_basis = ['member_id' => $new_member_id, 'aktiv' => $aktiv, 'funktion' => $funktion, 'role' => strtolower($role)];
+            foreach (array_keys(sv_flag_katalog()) as $fl_f) sv_flag_setzen($pdo, $fl_basis, $fl_f, !empty($_POST['flag_' . $fl_f]));
             
             $success_message = "✅ Mitglied erfolgreich hinzugefügt!";
         } catch (PDOException $e) {
@@ -603,6 +607,11 @@ if (isset($_POST['edit_member'])) {
                 );
 
                 update_member($pdo, $member_id, $update_data);
+
+                // Persönliche Flags (Assistenz, Kasse, Prüfung)
+                require_once __DIR__ . '/rechte_helper.php';
+                $fl_basis = array_merge($old_member, ['aktiv' => $aktiv, 'funktion' => $funktion, 'role' => strtolower($role)]);
+                foreach (array_keys(sv_flag_katalog()) as $fl_f) sv_flag_setzen($pdo, $fl_basis, $fl_f, !empty($_POST['flag_' . $fl_f]));
 
                 // Passwort ändern falls angegeben
                 if ($password_changed) {

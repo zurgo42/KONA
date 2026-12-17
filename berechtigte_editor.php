@@ -472,6 +472,7 @@ if ($flash) {
                                 <small>Darf vertrauliche TOPs und interne Anträge sehen</small>
                             </div>
                         </label>
+                        <small style="color:#666;display:block;margin-top:6px;">Persönliche Flags Assistenz, Kasse und Prüfung/Finanzen: im Sitzungstool unter Admin → Grundkonfiguration → „Rechte“ (ohne Eintrag gilt die Ableitung aus Funktion und aktiv).</small>
                     </div>
                 </div>
                 <?php endif; ?>
