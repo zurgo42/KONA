@@ -1048,6 +1048,12 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
 
     <!-- HAUPTINHALT / CONTENT -->
     <div class="container">
+        <?php if (isset($current_user['is_active']) && (int)$current_user['is_active'] === 0): ?>
+        <div style="background:#e8f1fb;border-left:4px solid #3b7dd8;padding:12px 16px;margin-bottom:16px;border-radius:4px;">
+            <strong>Schön, dass du vorbeischaust!</strong> Du bist derzeit nicht mehr als Mitglied geführt, deshalb siehst du nur noch öffentliche Bereiche.
+            Falls du wieder dabei sein möchtest, melde dich gern bei der Geschäftsstelle &ndash; wir freuen uns auf dich.
+        </div>
+        <?php endif; ?>
         <?php if (defined('ENABLE_FEEDBACK_SYSTEM') && ENABLE_FEEDBACK_SYSTEM): ?>
         <!-- FEEDBACK-AKKORDEON für Testphase -->
         <div style="margin-bottom: 20px;">
