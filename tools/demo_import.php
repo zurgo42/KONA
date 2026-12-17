@@ -350,6 +350,12 @@ $confirmed = isset($_POST['confirm']) && $_POST['confirm'] === 'yes';
                     . '). Für eine öffentliche Demo bitte durch Fake-Daten ersetzen (tools/demo_build.php).</p>';
             }
 
+            // Zahlungsfreigaben: Tabellen bei Bedarf anlegen (freigabe beginnt nicht mit sv und wird deshalb eigens geleert)
+            if (is_file(__DIR__ . '/../freigaben_helper.php')) {
+                require_once __DIR__ . '/../freigaben_helper.php';
+                freigaben_tabellen_sicherstellen($pdo);
+            }
+
             // 1. Tabellen bestimmen
             $existing = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
             $existing_lc = array_map('strtolower', $existing);
@@ -371,7 +377,7 @@ $confirmed = isset($_POST['confirm']) && $_POST['confirm'] === 'yes';
                 }
             }
             // Aktions-Protokoll, Feedback und alle ausgeschlossenen Tabellen (Datenschutz) leeren
-            foreach (array_merge(['protokoll', 'feedback'], array_keys(DEMO_EXCLUDED_TABLES)) as $extra) {
+            foreach (array_merge(['protokoll', 'feedback', 'freigabe'], array_keys(DEMO_EXCLUDED_TABLES)) as $extra) {
                 if ($table_exists($extra) && !in_array($extra, $tables_to_clear, true)) $tables_to_clear[] = $extra;
             }
             $tables_to_clear = array_values(array_unique($tables_to_clear));

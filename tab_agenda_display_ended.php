@@ -167,7 +167,6 @@ if (isset($_GET['debug']) && $_GET['debug'] == 1) {
 <?php
 // Berechtigung für vertrauliche TOPs prüfen
 $can_see_confidential = (
-    $current_user['is_admin'] == 1 ||
     $current_user['is_confidential'] == 1 ||
     $is_secretary ||
     $is_chairman
