@@ -34,7 +34,7 @@ function is_eligible_to_vote($member, $eligibility_type) {
         return true; // Alle Teilnehmer
     }
     // 'board' - nur Vorstand
-    return in_array(strtolower($member['role']), ['vorstand', 'gf']);
+    return darf($member, 'antrag.entscheiden');
 }
 
 /**
@@ -58,7 +58,7 @@ function get_eligible_voters($pdo, $meeting_id, $eligibility_type) {
     $eligible = [];
     foreach ($participant_ids as $member_id) {
         $member = get_member_by_id($pdo, $member_id);
-        if ($member && in_array(strtolower($member['role']), ['vorstand', 'gf'])) {
+        if ($member && darf($member, 'antrag.entscheiden')) {
             $eligible[] = $member_id;
         }
     }

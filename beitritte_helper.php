@@ -113,12 +113,12 @@ function beitritte_ist_verwaltung($pdo, $user) {
 }
 
 function beitritte_ist_assistenz($user) {
-    return strtolower((string)($user['role'] ?? '')) === 'assistenz' || ($user['funktion'] ?? '') === 'VA';
+    return darf($user, 'beitritt.vorbereiten');
 }
 
 /** Vorstandsmitglieder und GF (aktiv >= 18): dürfen Einspruch erheben */
 function beitritte_darf_einspruch($user) {
-    return (int)($user['aktiv'] ?? 0) >= 18;
+    return darf($user, 'beitritt.entscheiden');
 }
 
 /** Eintragen: Verwaltung und Assistenz */
@@ -192,7 +192,7 @@ function beitritte_menue_rot($pdo, $user) {
 function beitritte_gf_member($pdo) {
     $alle = get_all_members($pdo);
     foreach ($alle as $m) {
-        if (strtolower((string)($m['role'] ?? '')) === 'gf') return $m;
+        if ((int)($m['aktiv'] ?? 0) === 18) return $m;
     }
     foreach ($alle as $m) {
         if (($m['funktion'] ?? '') === 'GF') return $m;

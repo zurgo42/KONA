@@ -67,13 +67,7 @@ if ($antragsteller) {
 }
 
 // Berechtigungen
-$kann_intern_sehen = (
-    ($user['is_admin'] ?? 0) == 1 ||
-    ($user['is_confidential'] ?? 0) == 1 ||
-    in_array($user['role'] ?? '', ['vorstand', 'gf']) ||
-    ($user['aktiv'] ?? 0) > 17 ||
-    ($user['funktion'] ?? '') === 'VA'
-);
+$kann_intern_sehen = darf($user, 'antrag.intern_sehen');
 if ($antrag['int_ext'] === 'i' && !$kann_intern_sehen) {
     die("Keine Berechtigung.");
 }
