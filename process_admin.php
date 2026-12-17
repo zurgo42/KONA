@@ -454,13 +454,13 @@ if (isset($_POST['delete_meeting'])) {
  * - Passwort hashen
  * - Admin-Aktion protokollieren
  */
-if (isset($_POST['add_member']) || isset($_POST['edit_member'])) { sv_role_enum_sicherstellen($pdo); }
+sv_role_enum_sicherstellen($pdo);   // Rollen in der Datenbank einheitlich groß geschrieben (einmalige Umstellung)
 if (isset($_POST['add_member'])) {
     $first_name = trim($_POST['first_name'] ?? '');
     $last_name = trim($_POST['last_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $membership_number = trim($_POST['membership_number'] ?? '');
-    $role = $_POST['role'] ?? '';
+    $role = isset($_POST['role']) && $_POST['role'] !== '' ? sv_role_kanonisch($_POST['role']) : '';
     $aktiv = isset($_POST['aktiv']) ? (int)$_POST['aktiv'] : 1;
     $funktion = trim($_POST['funktion'] ?? '');
     $is_admin = isset($_POST['is_admin']) ? 1 : 0;
@@ -547,7 +547,7 @@ if (isset($_POST['edit_member'])) {
     $last_name = trim($_POST['last_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $membership_number = trim($_POST['membership_number'] ?? '');
-    $role = $_POST['role'] ?? '';
+    $role = isset($_POST['role']) && $_POST['role'] !== '' ? sv_role_kanonisch($_POST['role']) : '';
     $aktiv = isset($_POST['aktiv']) ? (int)$_POST['aktiv'] : 1;
     $funktion = trim($_POST['funktion'] ?? '');
     $is_admin = isset($_POST['is_admin']) ? 1 : 0;

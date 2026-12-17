@@ -197,7 +197,7 @@ $is_admin = ($current_user['role'] ?? '') === 'assistenz' || ($current_user['is_
                     foreach ($all_members_for_assign as $member) {
                         if ($member['member_id'] != $currentMemberID) {
                             echo '<option value="' . $member['member_id'] . '">';
-                            echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['role'] . ')');
+                            echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')');
                             echo '</option>';
                         }
                     }

@@ -268,7 +268,7 @@ require_once 'module_notifications.php';
                                    value="<?php echo $member['member_id']; ?>"
                                    class="participant-checkbox"
                                    data-role="<?php echo htmlspecialchars($member['role']); ?>">
-                            <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['role'] . ')'); ?>
+                            <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                             <?php if ($has_absence): ?>
                                 <br><small style="color: #856404;">
                                     <?php foreach ($member_absences[$member['member_id']] as $abs): ?>
@@ -603,7 +603,7 @@ require_once 'module_notifications.php';
                                                class="participant-checkbox-<?php echo $m['meeting_id']; ?>"
                                                data-role="<?php echo htmlspecialchars($member['role']); ?>"
                                                <?php echo $is_participant ? 'checked' : ''; ?>>
-                                        <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['role'] . ')'); ?>
+                                        <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                                         <?php if ($has_absence): ?>
                                             <br><small style="color: #856404;">
                                                 <?php foreach ($member_absences[$member['member_id']] as $abs): ?>

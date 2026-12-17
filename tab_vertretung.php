@@ -61,7 +61,7 @@ $my_absences = get_absences_with_names($pdo, "a.member_id = ?", [$current_user['
                                 <span style="color: #ff9800; font-size: 11px; font-weight: 600;">● AKTUELL</span>
                             <?php endif; ?>
                             <br>
-                            <small style="color: #666;"><?php echo htmlspecialchars($abs['role']); ?></small>
+                            <small style="color: #666;"><?php echo htmlspecialchars(get_role_display_name($abs['role'])); ?></small>
                         </td>
                         <td style="padding: 10px;">
                             <?php echo date('d.m.Y', strtotime($abs['start_date'])); ?>
@@ -102,7 +102,7 @@ $my_absences = get_absences_with_names($pdo, "a.member_id = ?", [$current_user['
                             <span style="color: #ff9800; font-size: 11px; font-weight: 600; margin-left: 8px;">● AKTUELL</span>
                         <?php endif; ?>
                         <br>
-                        <small style="color: #666;"><?php echo htmlspecialchars($abs['role']); ?></small>
+                        <small style="color: #666;"><?php echo htmlspecialchars(get_role_display_name($abs['role'])); ?></small>
                     </div>
 
                     <div style="margin-bottom: 8px;">
@@ -171,7 +171,7 @@ $my_absences = get_absences_with_names($pdo, "a.member_id = ?", [$current_user['
                         if ($member['member_id'] == $current_user['member_id']) continue;
                     ?>
                         <option value="<?php echo $member['member_id']; ?>">
-                            <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['role'] . ')'); ?>
+                            <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
