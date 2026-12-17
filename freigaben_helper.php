@@ -162,9 +162,14 @@ function freigaben_sieht_alle($u) {
 }
 /** Weitere Freigebende eintragen: jeder, der in dem Vorgang selbst als Freigebender steht (die Aufrufer arbeiten nur mit den eigenen Vorgängen) */
 function freigaben_darf_zusaetzliche($u) { return freigaben_darf_freigeben($u); }
-function freigaben_darf_tab_sehen($u) { return freigaben_darf_liste($u); }
+function freigaben_darf_tab_sehen($u) { return freigaben_darf_liste($u) || freigaben_ist_ehemalig($u); }
+/** Ehemalige (Vx/Rx/Xx) sehen nur noch ihre früheren eigenen Freigaben (nur lesen) */
+function freigaben_ist_ehemalig($u) {
+    require_once __DIR__ . '/tabrechte_helper.php';
+    return sv_ist_ehemalig($u);
+}
 /** Menüpunkt "Freigaben" in der Hauptleiste */
-function freigaben_menue_sichtbar($u) { return darf($u, 'freigabe.liste'); }
+function freigaben_menue_sichtbar($u) { return darf($u, 'freigabe.liste') || freigaben_ist_ehemalig($u); }
 
 // ---------------------------------------------------------------- Hilfsfunktionen
 
