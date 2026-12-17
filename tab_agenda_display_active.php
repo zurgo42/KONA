@@ -713,7 +713,6 @@ render_simple_agenda_overview($agenda_items, $current_user, $current_meeting_id,
 <?php 
 // Berechtigung für vertrauliche TOPs prüfen
 $can_see_confidential = (
-    $current_user['is_admin'] == 1 ||
     $current_user['is_confidential'] == 1 ||
     $is_secretary ||
     $is_chairman

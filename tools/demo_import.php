@@ -100,6 +100,23 @@ if (!in_array($demo_profil, ['voll', 'einfach', 'aktuell'], true)) $demo_profil 
 $demo_file = ($demo_profil === 'aktuell') ? DEMO_FILE_AKTUELL : DEMO_FILE_BASIS;
 $confirmed = isset($_POST['confirm']) && $_POST['confirm'] === 'yes';
 
+// Vorgegebene Demo-Daten (voll/einfach): demo_data.json ist eine erzeugte Datei (nicht im Repository). Fehlt sie oder ist sie
+// älter als der Builder (z. B. nach einem Update), wird sie hier automatisch neu erzeugt - sonst fehlen neue Mitglieder/Daten.
+$json_neu_erzeugt = '';
+if ($demo_profil !== 'aktuell') {
+    $builder = __DIR__ . '/demo_build.php';
+    $quellen = [@filemtime($builder), @filemtime(__DIR__ . '/demo_common.php')];
+    if (!is_file($demo_file) || (int)@filemtime($demo_file) < (int)max($quellen)) {
+        try {
+            require_once $builder;
+            $res = demo_build_generate(date('Y-m-d'), $demo_file);
+            $json_neu_erzeugt = 'demo_data.json war nicht vorhanden oder älter als der Demo-Builder und wurde neu erzeugt (' . $res['rows'] . ' Datensätze).';
+        } catch (Throwable $e) {
+            $json_neu_erzeugt = 'Neu erzeugen von demo_data.json fehlgeschlagen: ' . $e->getMessage();
+        }
+    }
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -202,6 +219,7 @@ $confirmed = isset($_POST['confirm']) && $_POST['confirm'] === 'yes';
 </head>
 <body>
     <h1>♻️ Demo-Daten Import &amp; Reset</h1>
+    <?php if ($json_neu_erzeugt !== ''): ?><p style="background:#fff3cd;padding:10px;border-radius:4px;">ℹ️ <?php echo htmlspecialchars($json_neu_erzeugt); ?></p><?php endif; ?>
 
     <div class="environment-badge <?php echo IS_LOCAL ? 'env-local' : 'env-production'; ?>">
         <?php echo IS_LOCAL ? '🏠 LOKALE UMGEBUNG' : '🌐 REMOTE SERVER'; ?>
@@ -350,6 +368,16 @@ $confirmed = isset($_POST['confirm']) && $_POST['confirm'] === 'yes';
                     . '). Für eine öffentliche Demo bitte durch Fake-Daten ersetzen (tools/demo_build.php).</p>';
             }
 
+            // Zahlungsfreigaben: Tabellen bei Bedarf anlegen (freigabe beginnt nicht mit sv und wird deshalb eigens geleert)
+            if (is_file(__DIR__ . '/../freigaben_helper.php')) {
+                require_once __DIR__ . '/../freigaben_helper.php';
+                freigaben_tabellen_sicherstellen($pdo);
+            }
+            if (is_file(__DIR__ . '/../beitritte_helper.php')) {
+                require_once __DIR__ . '/../beitritte_helper.php';
+                beitritte_tabellen_sicherstellen($pdo);
+            }
+
             // 1. Tabellen bestimmen
             $existing = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
             $existing_lc = array_map('strtolower', $existing);
@@ -371,7 +399,7 @@ $confirmed = isset($_POST['confirm']) && $_POST['confirm'] === 'yes';
                 }
             }
             // Aktions-Protokoll, Feedback und alle ausgeschlossenen Tabellen (Datenschutz) leeren
-            foreach (array_merge(['protokoll', 'feedback'], array_keys(DEMO_EXCLUDED_TABLES)) as $extra) {
+            foreach (array_merge(['protokoll', 'feedback', 'freigabe'], array_keys(DEMO_EXCLUDED_TABLES)) as $extra) {
                 if ($table_exists($extra) && !in_array($extra, $tables_to_clear, true)) $tables_to_clear[] = $extra;
             }
             $tables_to_clear = array_values(array_unique($tables_to_clear));
@@ -518,6 +546,10 @@ $confirmed = isset($_POST['confirm']) && $_POST['confirm'] === 'yes';
             if ($derive_berechtigte) {
                 try {
                     $pdo->exec(demo_berechtigte_create_sql());
+                    // Ältere berechtigte-Tabellen (ohne die Flag-Spalten) ergänzen
+                    foreach (['sv_admin' => "TINYINT(1) NOT NULL DEFAULT 0", 'sv_confidential' => "TINYINT(1) NOT NULL DEFAULT 0"] as $spalte => $def) {
+                        if (!$pdo->query("SHOW COLUMNS FROM berechtigte LIKE '$spalte'")->fetch()) $pdo->exec("ALTER TABLE berechtigte ADD COLUMN `$spalte` $def");
+                    }
                     $members = $pdo->query("SELECT * FROM svmembers ORDER BY member_id")->fetchAll(PDO::FETCH_ASSOC);
                     $ins = null; $n = 0;
                     foreach (demo_derive_berechtigte($members) as $b) {

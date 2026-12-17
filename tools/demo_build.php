@@ -21,18 +21,23 @@
  * Tabelle berechtigte wird beim Import daraus abgeleitet, siehe demo_common.php):
  *
  *  Mitglied (ID)          role           aktiv  Funktion  Admin  vertraulich
- *  Max Mustermann (1)     vorstand       19     FVo       ja     ja   (Finanzvorstand)
+ *  Max Mustermann (1)     vorstand       19     FVo       nein   ja   (Finanzvorstand)
  *  Erika Musterfrau (2)   vorstand       19     FVv       nein   ja   (Vertreterin Finanzvorstand)
  *  Lukas Beispiel (3)     vorstand       19     Vo        nein   ja
  *  Julia Sommer (4)       gf             18     GF        ja     ja
- *  Thomas Winter (5)      assistenz      17     VA        ja     ja   (VA mit 17: aktiv 18 wäre im Adapter "gf")
- *  Sabine Herbst (6)      assistenz      11     SV        ja     ja
+ *  Thomas Winter (5)      assistenz      17     VA        nein   ja   (VA mit 17: aktiv 18 wäre im Adapter "gf")
+ *  Sabine Herbst (6)      assistenz      11     SV        nein   ja
  *  Hans Lehmann (7)       fuehrungsteam  17     RL        nein   ja   (Ressortleitung Finanzen)
- *  Anna Frühling (8)      fuehrungsteam  15     RL        nein   nein
+ *  Anna Berger (8)      fuehrungsteam  15     RL        nein   nein
  *  Petra Nord (9)         fuehrungsteam  14     RL        nein   nein (zweite Ressortleitung)
- *  Karl Prüfer (10)       Mitglied       3      FP        nein   nein (Kassenprüfer, nur lesen)
- *  Mia Technik (11)       Mitglied       10     AD        ja     nein (technischer Admin)
+ *  Karl Sander (10)       Aktive         3      FP        nein   nein (Kassenprüfer, nur lesen)
+ *  Mia Technik (11)       Aktive         10     AD        ja     nein (technischer Admin)
  *  Rolf Ehemals (12)      Mitglied       0      Vx        nein   nein (ehemalig, is_active = 0)
+ *  Nina Alltag (13)       Mitglied       0      -         nein   nein (normales Mitglied ohne weitere Rechte)
+ *  Kurt Kassen (14)       Aktive         2      Ka        nein   nein (nur Kassenfunktion: legt Freigabe-Vorgänge an)
+ *
+ * RECHTE (siehe rechte_helper.php): Assistenz-Rechte nur über is_assistenz (hier aus VA/SV abgeleitet), Kasse über is_kasse
+ * (Funktion Ka), Prüfung über is_pruefung (FP bzw. aktiv 17). Admin sieht Vertrauliches nur mit is_confidential.
  *
  * Abstimmungsberechtigte (wie in antrag_bearbeiten.php): B = aktiv 19 (Max, Erika, Lukas);
  * V = die 6 höchsten mit aktiv >= 14; R = Antragsteller + FVo (bzw. FVv).
@@ -102,6 +107,8 @@ class DemoBuilder
         $this->collabTexts();
         $this->notifications();
         $this->misc();
+        $this->freigaben();
+        $this->beitritte();
         $this->tables['svconfig'][] = $this->cfgRow(DEMO_ANCHOR_KEY, $this->anchorDate(), 'text',
             'Bezugstag der relativen Demo-Datumsangaben (wird von update_demo_dates.php täglich fortgeschrieben)', 'system');
 
@@ -130,18 +137,20 @@ class DemoBuilder
         $hash = crypt(DEMO_PASSWORD, '$2y$10$DemoSitzungsSalt2026ab');
         // id, Vorname, Nachname, E-Mail, role, aktiv, Funktion, admin, vertraulich, aktiv(is_active)
         $m = [
-            [1,  'Max',    'Mustermann', 'max',    'vorstand',      19, 'FVo', 1, 1, 1],
+            [1,  'Max',    'Mustermann', 'max',    'vorstand',      19, 'FVo', 0, 1, 1],
             [2,  'Erika',  'Musterfrau', 'erika',  'vorstand',      19, 'FVv', 0, 1, 1],
             [3,  'Lukas',  'Beispiel',   'lukas',  'vorstand',      19, 'Vo',  0, 1, 1],
             [4,  'Julia',  'Sommer',     'julia',  'gf',            18, 'GF',  1, 1, 1],
-            [5,  'Thomas', 'Winter',     'thomas', 'assistenz',     17, 'VA',  1, 1, 1],
-            [6,  'Sabine', 'Herbst',     'sabine', 'assistenz',     11, 'SV',  1, 1, 1],
+            [5,  'Thomas', 'Winter',     'thomas', 'assistenz',     17, 'VA',  0, 1, 1],
+            [6,  'Sabine', 'Herbst',     'sabine', 'assistenz',     11, 'SV',  0, 1, 1],
             [7,  'Hans',   'Lehmann',    'hans',   'fuehrungsteam', 17, 'RL',  0, 1, 1],
-            [8,  'Anna',   'Frühling',   'anna',   'fuehrungsteam', 15, 'RL',  0, 0, 1],
+            [8,  'Anna',   'Berger',   'anna',   'fuehrungsteam', 15, 'RL',  0, 0, 1],
             [9,  'Petra',  'Nord',       'petra',  'fuehrungsteam', 14, 'RL',  0, 0, 1],
-            [10, 'Karl',   'Prüfer',     'karl',   'Mitglied',      3,  'FP',  0, 0, 1],
-            [11, 'Mia',    'Technik',    'mia',    'Mitglied',      10, 'AD',  1, 0, 1],
+            [10, 'Karl',   'Sander',     'karl',   'Aktive',        3,  'FP',  0, 0, 1],
+            [11, 'Mia',    'Technik',    'mia',    'Aktive',        10, 'AD',  1, 0, 1],
             [12, 'Rolf',   'Ehemals',    'rolf',   'Mitglied',      0,  'Vx',  0, 0, 0],
+            [13, 'Nina',   'Alltag',     'nina',   'Mitglied',      0,   null,  0, 0, 1],
+            [14, 'Kurt',   'Kassen',     'kurt',   'Aktive',        2,  'Ka',  0, 0, 1],
         ];
         foreach ($m as [$id, $fn, $ln, $mail, $role, $aktiv, $fkt, $adm, $conf, $act]) {
             $this->add('svmembers', [
@@ -159,6 +168,97 @@ class DemoBuilder
                 'is_confidential'   => $conf,
                 'created_at'        => $this->dt(-400, '09:00'),
             ], 'member_id');
+        }
+    }
+
+    // =====================================================================
+    // Zahlungsfreigaben (Tabelle freigabe; Import aus dem Altsystem wird in der Demo nicht angeboten)
+    // =====================================================================
+    private function fgDay($off) { return $this->anchor->modify(($off >= 0 ? '+' : '') . $off . ' days')->format('Y.m.d'); }
+    private function fgDt($off, $time) { return $this->fgDay($off) . ' - ' . $time; }
+    private function fgDwz($off) { return $this->anchor->modify(($off >= 0 ? '+' : '') . $off . ' days')->format('d.m.Y') . ' 10:15'; }
+
+    private function freigaben()
+    {
+        $this->tables['svconfig'][] = $this->cfgRow('module_freigaben', '1', 'boolean', 'Bereich ein-/ausschalten: Zahlungsfreigaben', 'modules');
+        $kasse = 'Kurt Kassen';
+        // [Stichwort, Betrag, Tag(feld2), Empfaenger, IBAN, Zweck, [[member, Votum, Tag/null], ...], bezahlt-Tag/null, Bemerkung]
+        // (Datumsangaben relativ zum Anker, sie werden taeglich mit verschoben, siehe update_demo_dates.php)
+        $iban1 = 'DE89370400440532013000'; $iban2 = 'DE02120300000000202051'; $iban3 = 'DE75512108001245126199';
+        $v = [
+            // bezahlt (unterschiedliche Freigebende, fuer die Filterfunktion)
+            ['Kassenprüfung Aufwandsentschädigung', '100', -118, 'Karl Sander', $iban2, 'Aufwandsentschädigung Kassenprüfung', [[10, 'F', -116]], -112, ''],
+            ['Webhosting Jahresgebühr', '144', -100, 'Hostingdienst Demo GmbH', $iban3, 'Rechnung WH-2210', [[9, 'F', -98]], -94, ''],
+            ['Reisekosten Messebesuch', '187.4', -75, 'Julia Sommer', $iban1, 'Fahrtkosten und Übernachtung Messe', [[4, 'F', -73]], -69, 'Belege liegen vor.'],
+            ['Honorar Referent Workshop', '650', -70, 'Dr. Beispiel Beratung', $iban2, 'Honorar Workshop Führungskräfte', [[7, 'F', -68], [1, 'F', -66]], -62, 'Über 600 Euro: Finanzvorstand hat freigegeben.'],
+            ['Porto und Versand Einladungen', '42.3', -60, 'Deutsche Post AG', $iban1, 'Porto Einladung Mitgliederversammlung', [[8, 'F', -58]], -55, ''],
+            ['Wartung Vereinssoftware', '1200', -50, 'Softwarehaus Demo AG', $iban3, 'Wartungsvertrag 2. Halbjahr', [[8, 'F', -48], [5, 'F', -47], [2, 'F', -45]], -40, ''],
+            ['Mitgliederzeitschrift Versand', '320.15', -38, 'Mailservice Beispiel', $iban2, 'Versand Ausgabe 3', [[6, 'F', -36], [8, 'F', -35]], -31, ''],
+            ['Catering Vorstandsklausur', '215.6', -25, 'Landgasthof Demo GmbH', $iban2, 'Rechnung 2026-114 Vorstandsklausur', [[9, 'F', -23], [7, 'F', -22]], -20, ''],
+            // voll freigegeben, wartet auf die Zahlung durch die Kasse
+            ['Lizenz Videokonferenz-Software', '96', -6, 'Meetingtools Demo AG', $iban3, 'Jahreslizenz, Rechnung ML-5521', [[7, 'F', -4]], null, ''],
+            // offen
+            ['Druck Mitgliederbroschuere', '1450', -5, 'Druckerei Beispiel e. K.', $iban1, 'Auflage 2000 Stück, Angebot vom Vormonat', [[8, 'F', -3], [7, 'o', null], [1, 'o', null]], null, 'Über 600 Euro: zusätzlich der Finanzvorstand.'],
+            ['Raummiete Jahrestreffen', '380', -3, 'Kulturhaus Demo', $iban2, 'Saalmiete 2 Tage', [[8, 'o', null], [10, 'P', -1]], null, 'Prüfung: Mietvertrag fehlt noch (Karl Sander).'],
+            ['Büro- und Verbrauchsmaterial', '58.4', -1, '', '', '', [], null, ''],
+        ];
+        usort($v, function ($a, $b) { return $a[2] <=> $b[2]; });
+        $n = 0;
+        foreach ($v as [$stich, $betrag, $tag, $empf, $iban, $zweck, $fg, $bez, $bem]) {
+            $n++;
+            $row = [
+                'belegnr' => 'BNr' . substr($this->fgDay($tag), 0, 4) . $n, 'feld2' => $this->fgDay($tag), 'feld1' => $kasse, 'wer' => 'V',
+                'stichwort' => $stich, 'betrag' => $betrag, 'ktoinhab' => $empf, 'iban' => $iban, 'zweck' => $zweck,
+                'bemerkung' => $bem !== '' ? $this->fgDwz($tag) . ' ' . $kasse . ': ' . $bem : null,
+                'bezahlt' => $bez === null ? null : $this->fgDay($bez), 'log' => $this->fgDay($tag),
+            ];
+            foreach ($fg as $i => [$mid, $vote, $vt]) {
+                $row['f' . ($i + 1)] = $mid;
+                $row['vf' . ($i + 1)] = $vote;
+                $row['df' . ($i + 1)] = $vt === null ? null : $this->fgDt($vt, '10:15');
+            }
+            $this->add('freigabe', $row);
+        }
+    }
+
+    // =====================================================================
+    // Beitritte spezieller Mitglieder (Beitrittswuensche = laufende Vorgaenge, Beitrittsmeldungen = erfolgte Aufnahmen)
+    // =====================================================================
+    private function beitritte()
+    {
+        foreach ([['module_beitritte', '1', 'Bereich ein-/ausschalten: Beitritte spezieller Mitglieder', 'modules'],
+                  ['beitritte_verwaltung_mnr', 'DEMO0006', 'Mitgliedsnummer(n) der Verwaltung (Beitritte)', 'beitritte'],
+                  ['beitritte_verwaltung_mail', 'verwaltung@example.com', 'Mailadresse der Verwaltung (Beitritte)', 'beitritte'],
+                  ['beitritte_frist_tage', '7', 'Einspruchsfrist in Tagen (Beitritte)', 'beitritte']] as [$k, $val, $desc, $cat]) {
+            $this->tables['svconfig'][] = $this->cfgRow($k, $val, $k === 'beitritte_frist_tage' ? 'number' : ($k === 'module_beitritte' ? 'boolean' : 'text'), $desc, $cat);
+        }
+        // [typ, Vorname, Name, PLZ, Ort, Verein/MNr, von, bis, gewuenscht(+Tage), Erkenntnisse, Rueckstaende, eingestellt(-Tage), Frist-bis(+Tage rel. heute), Einspruch(-Tage)|null, Ergebnis|null, Beschluss, Ergebnis(-Tage), aufgenommen(-Tage)|null]
+        $r = [
+            // Beitrittswuensche (laufend)
+            ['wiederaufnahme', 'Heinz', 'Muster',    '80331', 'München',   'früher M 20417',        2009, 2018, 10, null, null, 2, 5, null, null, null, null, null],
+            ['transfer',       'Gabi',  'Beispiel',  '50667', 'Köln',      'Schweizer Partnerverein', 2015, 2024, 14, 'Offene Rückfrage zur Mitgliedschaft im Partnerverein.', null, 5, 2, null, null, null, null, null],
+            ['gast',           'Olaf',  'Nordmann',  '20095', 'Hamburg',    'Gaststatus Ortsgruppe Nord', null, null, 7, null, null, 12, -5, null, null, null, null, null],
+            ['wiederaufnahme', 'Rita',  'Grunewald', '10115', 'Berlin',     'früher M 18802',        2004, 2020, 3, 'Beschwerde aus dem Jahr 2019 (siehe Vorstandsprotokoll).', 'Beitrag 2020 offen (120 Euro)', 9, -2, 6, null, null, null, null],
+            ['transfer',       'Uwe',   'Lindner',   '70173', 'Stuttgart',  'Partnerverein Österreich', 2012, 2025, -2, null, null, 21, -14, 17, 'beitritt', 'VS26001', 10, null],
+            ['wiederaufnahme', 'Karin', 'Vogt',      '30159', 'Hannover',   'früher M 19555',        2006, 2017, -30, 'Mehrere Mahnungen, keine Reaktion.', 'Beiträge 2017 offen', 30, -23, 24, 'kein_beitritt', null, 16, null],
+            // erfolgte Beitritte (Aufnahmen der letzten 10 Wochen)
+            ['wiederaufnahme', 'Peter', 'Kranz',     '01067', 'Dresden',    'früher M 21044',        2011, 2019, -20, null, null, 34, -27, null, null, null, null, 20],
+            ['transfer',       'Sonja', 'Albers',    '28195', 'Bremen',     'Partnerverein Niederlande', 2018, 2025, -35, null, null, 49, -42, null, null, null, null, 35],
+            ['gast',           'Tim',   'Brandt',    '99084', 'Erfurt',     'Gaststatus Ortsgruppe Ost', null, null, -50, null, null, 64, -57, null, null, null, null, 50],
+        ];
+        foreach ($r as [$typ, $vn, $nn, $plz, $ort, $verein, $von, $bis, $wunsch, $erk, $rueck, $ein, $frist, $einsp, $erg, $ergtext, $ergtag, $aufg]) {
+            $this->add('svbeitritte', [
+                'typ' => $typ, 'vorname' => $vn, 'name' => $nn, 'plz' => $plz, 'ort' => $ort, 'mnr_verein' => $verein,
+                'mitglied_von' => $von, 'mitglied_bis' => $bis, 'gewuenscht_zum' => $this->day($wunsch),
+                'erkenntnisse' => $erk, 'rueckstaende' => $rueck,
+                'eingestellt_am' => $this->dt(-$ein, '10:30'), 'eingestellt_von' => 6, 'einspruch_bis' => $this->day($frist),
+                'einspruch_von' => $einsp === null ? null : 3, 'einspruch_name' => $einsp === null ? null : $this->mname(3),
+                'einspruch_am' => $einsp === null ? null : $this->dt(-$einsp, '14:00'),
+                'antrnr' => null,
+                'aufgenommen_am' => $aufg === null ? null : $this->day(-$aufg), 'aufgenommen_von' => $aufg === null ? null : 6,
+                'ergebnis' => $erg, 'ergebnis_text' => $ergtext,
+                'ergebnis_am' => $erg === null ? null : $this->day(-$ergtag), 'ergebnis_von' => $erg === null ? null : 1,
+            ], 'id');
         }
     }
 
@@ -418,7 +518,7 @@ class DemoBuilder
         $this->antrag('A' . $this->ymd(-3) . '01', 'V', 7, 'Anschaffung von 20 Stühlen für den Vereinsraum',
             'Der Verein beschafft 20 stapelbare Stühle für den Vereinsraum zum Preis von bis zu 480 Euro.',
             'Die vorhandenen Stühle sind defekt bzw. nicht mehr in ausreichender Zahl vorhanden.',
-            ['fin' => 480, 'fintext' => 'Anschaffung laut Angebot', 'r1' => 7, 'verant' => 'Anna Frühling', 'verf1' => 1,
+            ['fin' => 480, 'fintext' => 'Anschaffung laut Angebot', 'r1' => 7, 'verant' => 'Anna Berger', 'verf1' => 1,
              'thread' => 'https://forum.example.org/t/1234', 'sach' => 'Möbelhaus Beispiel, Angebot vom ' . $this->day(-4),
              'hinweis' => $h(-3, 'H. Lehmann', 'Zwei Angebote liegen vor, das günstigere habe ich verwendet.'),
              'lzugriff' => $this->dt(-3, '11:00'), 'created' => $this->dt(-3, '10:00')]);
@@ -547,7 +647,7 @@ class DemoBuilder
              'votes' => [[2, 2, $this->dt(-22, '19:00'), 'Zu teuer, der vorhandene Beamer genügt.'], [3, 2, $this->dt(-22, '20:10')], [1, 1, $this->dt(-21, '08:00')], [4, 3, $this->dt(-21, '09:00')]]]);
         $this->antrag('X' . $this->ymd(-15) . '03', 'V', 8, 'Neues Vereinslogo (zurückgezogen)',
             'Es wird ein neues Logo beauftragt.', 'Das alte Logo wirkt veraltet.',
-            ['fin' => 300, 'status' => 'X', 'r1' => 4, 'hinweis' => $h(-15, 'A. Frühling', 'Antrag zurückgezogen, wird mit dem Marketing-Konzept neu gestellt.', '16:20'),
+            ['fin' => 300, 'status' => 'X', 'r1' => 4, 'hinweis' => $h(-15, 'A. Berger', 'Antrag zurückgezogen, wird mit dem Marketing-Konzept neu gestellt.', '16:20'),
              'created' => $this->dt(-16, '15:00'), 'lzugriff' => $this->dt(-15, '16:20')]);
         $this->antrag('Z' . $this->ymd(-25) . '01', 'R', 7, 'Mietvertrag Lagerraum (Duplikat)',
             'Der Verein mietet einen Lagerraum.', 'Doppelt eingereicht.',
@@ -559,7 +659,7 @@ class DemoBuilder
             ['MV2025-01', 'Entlastung des Vorstands', 'Der Vorstand wird für das Geschäftsjahr 2024 entlastet.', 'Prüfbericht ohne Beanstandungen.', 'angenommen', 41, 0, 3, 1, 'Entlastung'],
             ['MV2025-02', 'Beitragsanpassung 2026', 'Der Regelbeitrag wird ab 2026 um 3 Euro angehoben.', 'Kostensteigerung.', 'angenommen', 33, 6, 5, 1, 'Finanzen'],
             ['MV2025-03', 'Satzungsänderung §3 (Vereinszweck)', 'Der Vereinszweck wird um Weiterbildung ergänzt.', 'Neue Angebote.', 'abgelehnt', 18, 24, 2, 0, 'Satzung'],
-            ['MV2024-04', 'Wahl der Kassenprüfer', 'Karl Prüfer und eine weitere Person werden zu Kassenprüfern gewählt.', null, 'angenommen', 44, 0, 0, 1, 'Wahlen'],
+            ['MV2024-04', 'Wahl der Kassenprüfer', 'Karl Sander und eine weitere Person werden zu Kassenprüfern gewählt.', null, 'angenommen', 44, 0, 0, 1, 'Wahlen'],
         ];
         foreach ($mv as [$nr, $titel, $text, $begr, $erg, $ja, $nein, $enth, $rel, $kat]) {
             $this->add('svmvbeschluesse', ['antrnr' => $nr, 'titel' => $titel, 'text' => $text, 'begr' => $begr, 'ergebnis' => $erg,

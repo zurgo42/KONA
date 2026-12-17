@@ -65,8 +65,8 @@ function demo_analyze_checks(array $data, array $cols = [])
     $add($g, 'Admin-Flag gesetzt (und nicht bei allen)', count($where('svmembers', function ($m) { return !empty($m['is_admin']); })) > 0 && count($where('svmembers', function ($m) { return empty($m['is_admin']); })) > 0);
     $add($g, 'Vertraulich-Flag gesetzt (und nicht bei allen)', count($where('svmembers', function ($m) { return !empty($m['is_confidential']); })) > 0 && count($where('svmembers', function ($m) { return empty($m['is_confidential']); })) > 0);
     $add($g, 'Mindestens ein inaktives Mitglied (is_active = 0)', count($where('svmembers', function ($m) { return isset($m['is_active']) && (int)$m['is_active'] === 0; })) > 0, '', true);
-    $no_af = $where('svmembers', function ($m) { return !isset($m['aktiv']) || !array_key_exists('funktion', $m) || $m['funktion'] === null || $m['funktion'] === ''; });
-    $add($g, 'aktiv und funktion bei allen Mitgliedern gesetzt', !$no_af, $no_af ? count($no_af) . ' ohne Wert' : 'für VTool-Variante (berechtigte) nötig');
+    $no_af = $where('svmembers', function ($m) { return !isset($m['aktiv']) || !array_key_exists('funktion', $m); });   // funktion darf bei normalen Mitgliedern leer (NULL) sein
+    $add($g, 'aktiv und funktion bei allen Mitgliedern vorhanden (funktion bei normalen Mitgliedern leer)', !$no_af, $no_af ? count($no_af) . ' ohne Wert' : 'für VTool-Variante (berechtigte) nötig');
     // Rolle aus aktiv/Funktion ableiten (wie BerechtigteAdapter) und mit svmembers.role vergleichen
     $adapterFile = dirname(__DIR__) . '/adapters/MemberAdapter.php';
     if (is_file($adapterFile)) {

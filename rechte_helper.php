@@ -101,7 +101,7 @@ function sv_rechte_katalog() {
     return [
         'antrag.entscheiden'            => ['Vorstandsabstimmungen: stimmberechtigt als Vorstand', '19,fn:Vo,fn:FVo,fn:FVv', false],
         'beitritt.entscheiden'          => ['Beitritte: Einspruch erheben / Vorgänge ansehen als Vorstand', '18-99', false],
-        'antrag.intern_sehen'           => ['Interne Anträge sehen', 'vertraulich,18-99,fn:VA', true],
+        'antrag.intern_sehen'           => ['Interne Anträge sehen', 'vertraulich,18-99,fn:VA', false],
         'antrag.stellen'                => ['Anträge: neue Anträge stellen', '11-99', true],
         'antrag.fuehrung_sehen'         => ['Anträge „nicht öffentlich (Führung)“: sehen und bearbeiten (Vorstandsinterne sieht, wer antrag.intern_sehen hat)', '14-99,assistenz', true],
         'antrag.korrigieren'            => ['Anträge: Texte korrigieren (A-Anträge, auch fremde; wie das Führungsteam)', '11-99,assistenz', true],
@@ -113,7 +113,7 @@ function sv_rechte_katalog() {
         'anhang.loeschen'               => ['Tagesordnungs-Anhänge anderer löschen', 'assistenz', true],
         'meinungsbild.alle_verwalten'   => ['Meinungsbilder: alle sehen, ändern, löschen', 'assistenz', true],
         'mailqueue.verwalten'           => ['Mail-Warteschlange verwalten', 'assistenz', true],
-        'protokoll.vertraulich_sehen'   => ['Vertrauliche Protokolle und Sitzungsinhalte sehen', 'vertraulich', true],
+        'protokoll.vertraulich_sehen'   => ['Vertrauliche Protokolle und Sitzungsinhalte sehen (nur Flag is_confidential, auch für Admins)', 'vertraulich', false],
         'fuehrung.mitglied'             => ['Zum Führungsteam gehörig (Auswahlhilfe „Führungsrollen“, Priorität/Dauer bei TOPs, Sitzungen für Angemeldete, Dokumente ab Stufe 15)', '11-99,assistenz,fn:RL,fn:PL,fn:JT,fn:TM', false],
         'text.bearbeiten'               => ['Gemeinsame Texte bearbeiten', '11-99,assistenz,fn:RL,fn:PL,fn:JT,fn:TM', true],
         'sitzung.einladungsliste_wie_gf'=> ['In der Einladungsliste wie die Geschäftsführung geführt (Auswahlhilfe „Vorstand/GF/Assistenz“)', '16-99,assistenz', false],
