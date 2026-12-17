@@ -1256,6 +1256,76 @@ body.dark-mode .init-danger-list {
         </div>
     </div>
 
+    <!-- RECHTE: Rechtekatalog und persönliche Flags -->
+    <div class="admin-section">
+        <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
+            🔑 Rechte (Katalog und persönliche Flags)
+        </h3>
+        <div class="admin-section-content collapsed">
+            <?php
+            require_once __DIR__ . '/rechte_helper.php';
+            $rc_specs = sv_rechte_specs($pdo);
+            $rc_flags = sv_flag_katalog();
+            $rc_alle = function_exists('get_all_members_unfiltered') ? get_all_members_unfiltered($pdo) : get_all_members($pdo);
+            $rc_mit = array_filter($rc_alle, function ($m) use ($rc_flags) {
+                foreach (array_keys($rc_flags) as $f) if (!empty($m['is_' . $f])) return true;
+                return false;
+            });
+            ?>
+            <p style="color:#555;font-size:13px;margin-bottom:14px;">
+                Je Recht: wer darf es? Angaben mit Komma getrennt, nur „Erlauben“: Stufen wie <code>19</code> oder <code>8-99</code>, <code>*</code> = alle,
+                Funktionen als <code>fn:FVo</code>, persönliche Flags <code>assistenz</code>, <code>kasse</code>, <code>pruefung</code>, <code>vertraulich</code>.
+                Leer lassen = Vorgabe. Das Admin-Flag darf bei den meisten Rechten immer (nicht bei den Entscheidungsrechten).
+            </p>
+            <form method="POST" action="?tab=admin_init">
+                <input type="hidden" name="save_rechte" value="1">
+                <table style="border-collapse:collapse;">
+                    <tr><th style="text-align:left;padding:4px 10px;">Recht</th><th style="text-align:left;padding:4px 10px;">Wer darf</th><th style="text-align:left;padding:4px 10px;">Vorgabe</th></tr>
+                    <?php foreach (sv_rechte_katalog() as $rc_k => $rc_d): ?>
+                    <tr>
+                        <td style="padding:4px 10px;"><?= htmlspecialchars($rc_d[0]) ?><br><code style="font-size:11px;color:#888;"><?= htmlspecialchars($rc_k) ?></code></td>
+                        <td style="padding:4px 10px;"><input type="text" name="rechte[<?= htmlspecialchars($rc_k) ?>]" value="<?= htmlspecialchars($rc_specs[$rc_k] === $rc_d[1] ? '' : $rc_specs[$rc_k]) ?>" placeholder="<?= htmlspecialchars($rc_d[1]) ?>" style="width:240px;padding:5px;"></td>
+                        <td style="padding:4px 10px;color:#888;font-size:12px;"><?= htmlspecialchars($rc_d[1]) ?></td>
+                    </tr>
+                    <?php endforeach; ?>
+                </table>
+                <div style="margin-top:12px;"><button type="submit" class="btn-primary">Rechte speichern</button></div>
+            </form>
+
+            <h4 style="margin:22px 0 6px;">Persönliche Flags</h4>
+            <p style="color:#555;font-size:13px;margin-bottom:10px;">
+                Gelten nur für die Person, unabhängig von Stufe und Funktion. Solange nichts eingetragen ist, werden sie aus Funktion und Stufe abgeleitet
+                (Assistenz: VA, SV, MB, Ka, Orga; Kasse: aktiv 2 oder Funktion Ka; Prüfung: aktiv 3 oder 17, Funktion FP). Admin- und Vertraulich-Flag stehen weiter in der Mitgliederverwaltung.
+            </p>
+            <form method="POST" action="?tab=admin_init">
+                <input type="hidden" name="save_flags" value="1">
+                <table style="border-collapse:collapse;">
+                    <tr>
+                        <th style="text-align:left;padding:4px 10px;">Person</th>
+                        <?php foreach ($rc_flags as $rc_f => $rc_fd): ?><th style="padding:4px 10px;" title="<?= htmlspecialchars($rc_fd[1]) ?>"><?= htmlspecialchars($rc_fd[0]) ?></th><?php endforeach; ?>
+                    </tr>
+                    <?php foreach ($rc_mit as $rc_m): ?>
+                    <tr>
+                        <td style="padding:4px 10px;"><?= htmlspecialchars($rc_m['first_name'] . ' ' . $rc_m['last_name']) ?> <span style="color:#888;font-size:12px;">(<?= htmlspecialchars((string)($rc_m['membership_number'] ?? $rc_m['member_id'])) ?>, aktiv <?= (int)$rc_m['aktiv'] ?><?= !empty($rc_m['funktion']) ? ', ' . htmlspecialchars($rc_m['funktion']) : '' ?>)</span>
+                            <input type="hidden" name="flag_person[]" value="<?= (int)$rc_m['member_id'] ?>"></td>
+                        <?php foreach ($rc_flags as $rc_f => $rc_fd): ?>
+                        <td style="text-align:center;padding:4px 10px;"><input type="checkbox" name="flag[<?= (int)$rc_m['member_id'] ?>][<?= $rc_f ?>]" value="1" <?= !empty($rc_m['is_' . $rc_f]) ? 'checked' : '' ?> style="width:auto;"></td>
+                        <?php endforeach; ?>
+                    </tr>
+                    <?php endforeach; ?>
+                </table>
+                <div style="margin-top:10px;">
+                    <span style="font-size:13px;">Person hinzufügen (Name oder Mitgliedsnr.):</span>
+                    <input type="text" name="flag_neu_person" style="width:200px;padding:5px;display:inline-block;">
+                    <select name="flag_neu_flag" style="width:auto;display:inline-block;padding:5px;">
+                        <?php foreach ($rc_flags as $rc_f => $rc_fd): ?><option value="<?= $rc_f ?>"><?= htmlspecialchars($rc_fd[0]) ?></option><?php endforeach; ?>
+                    </select>
+                </div>
+                <div style="margin-top:12px;"><button type="submit" class="btn-primary">Flags speichern</button></div>
+            </form>
+        </div>
+    </div>
+
     <!-- ZAHLUNGSFREIGABEN: Einstellungen (Ein-/Ausschalten oben bei den Modulen) -->
     <div class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">

@@ -2013,6 +2013,56 @@ if (isset($_POST['save_tabrechte'])) {
 }
 
 // ============================================================
+// Rechtekatalog und persönliche Flags speichern
+// POST-Parameter: save_rechte, rechte[<recht>]  /  save_flags, flag_person[], flag[<id>][<flag>], flag_neu_person, flag_neu_flag
+// ============================================================
+if (isset($_POST['save_rechte'])) {
+    require_once __DIR__ . '/rechte_helper.php';
+    try {
+        sv_rechte_speichern($pdo, (array)($_POST['rechte'] ?? []));
+        $success_message = 'Rechte gespeichert.';
+    } catch (InvalidArgumentException $e) {
+        $error_message = $e->getMessage();
+    } catch (PDOException $e) {
+        $error_message = "Fehler beim Speichern: " . $e->getMessage();
+    }
+}
+if (isset($_POST['save_flags'])) {
+    require_once __DIR__ . '/rechte_helper.php';
+    try {
+        $fl_alle = function_exists('get_all_members_unfiltered') ? get_all_members_unfiltered($pdo) : get_all_members($pdo);
+        $fl_nach_id = [];
+        foreach ($fl_alle as $fl_m) $fl_nach_id[(int)$fl_m['member_id']] = $fl_m;
+        foreach ((array)($_POST['flag_person'] ?? []) as $fl_id) {
+            $fl_id = (int)$fl_id;
+            if (!isset($fl_nach_id[$fl_id])) continue;
+            foreach (array_keys(sv_flag_katalog()) as $fl_f) {
+                sv_flag_setzen($pdo, $fl_nach_id[$fl_id], $fl_f, !empty($_POST['flag'][$fl_id][$fl_f]));
+            }
+        }
+        $fl_suche = trim((string)($_POST['flag_neu_person'] ?? ''));
+        $fl_neu = (string)($_POST['flag_neu_flag'] ?? '');
+        $fl_hinweis = '';
+        if ($fl_suche !== '' && isset(sv_flag_katalog()[$fl_neu])) {
+            $fl_treffer = [];
+            foreach ($fl_alle as $fl_m) {
+                $fl_name = $fl_m['first_name'] . ' ' . $fl_m['last_name'];
+                if ((string)($fl_m['membership_number'] ?? '') === $fl_suche || mb_stripos($fl_name, $fl_suche) !== false) $fl_treffer[] = $fl_m;
+            }
+            if (count($fl_treffer) === 1) {
+                sv_flag_setzen($pdo, $fl_treffer[0], $fl_neu, true);
+            } else {
+                $fl_hinweis = count($fl_treffer) === 0 ? ' „' . $fl_suche . '“ wurde nicht gefunden.' : ' „' . $fl_suche . '“ ist nicht eindeutig (' . count($fl_treffer) . ' Treffer).';
+            }
+        }
+        if ($fl_hinweis !== '') { $error_message = 'Flags gespeichert, aber:' . $fl_hinweis; }
+        else { $success_message = 'Flags gespeichert.'; }
+    } catch (PDOException $e) {
+        $error_message = "Fehler beim Speichern: " . $e->getMessage();
+    }
+}
+
+// ============================================================
 // Zahlungsfreigaben: Einstellungen speichern
 // POST-Parameter: save_freigaben_config, freigaben_schwelle, freigaben_import_mail
 // ============================================================

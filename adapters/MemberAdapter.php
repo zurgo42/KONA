@@ -6,6 +6,8 @@
  * Ermöglicht flexible Anbindung verschiedener Datenquellen.
  */
 
+require_once __DIR__ . '/../rechte_helper.php';
+
 interface MemberAdapterInterface {
     public function getMemberById($id);
     public function getAllMembers();
@@ -51,7 +53,7 @@ class StandardMemberAdapter implements MemberAdapterInterface {
         $row['role'] = $role_code;
         $row['role_display'] = $displayNames[$role_code] ?? 'Mitglied';
 
-        return $row;
+        return sv_flags_anreichern($this->pdo, $row);
     }
 
     public function getMemberById($id) {
@@ -175,7 +177,7 @@ class BerechtigteAdapter implements MemberAdapterInterface {
         $aktiv = $row['aktiv'] ?? 0;
         $role_code = $this->mapRole($funktion, $aktiv);
 
-        return [
+        return sv_flags_anreichern($this->pdo, [
             'member_id' => $row['ID'],
             'membership_number' => $row['MNr'],
             'first_name' => $row['Vorname'],
@@ -192,7 +194,7 @@ class BerechtigteAdapter implements MemberAdapterInterface {
             'password_hash' => '', // Kein Passwort bei SSO
             'created_at' => $row['angelegt'] ?? null,
             'role_priority' => $this->getRolePriority($funktion, $aktiv) // Für Sortierung
-        ];
+        ]);
     }
 
     /**
