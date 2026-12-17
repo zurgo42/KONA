@@ -341,7 +341,7 @@ render_user_notifications($pdo, $current_user['member_id']);
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <a href="abstimmungen.php" style="padding: 6px 12px; background: #0066cc; color: white; text-decoration: none; border-radius: 4px; font-size: 13px; display: inline-block; white-space: nowrap;">🗳️ Abstimmungen</a>
         <a href="beschlussbuch.php" style="padding: 6px 12px; background: #0066cc; color: white; text-decoration: none; border-radius: 4px; font-size: 13px; display: inline-block; white-space: nowrap;">📚 Beschlussbuch</a>
-        <?php if ($user_aktiv > 10): ?>
+        <?php if (darf(array_merge($current_user, ['aktiv' => $user_aktiv]), 'antrag.stellen')): ?>
         <a href="antrag_neu.php" style="padding: 6px 12px; background: #28a745; color: white; text-decoration: none; border-radius: 4px; font-size: 13px; display: inline-block; white-space: nowrap;">+ Neuer Antrag</a>
         <?php endif; ?>
     </div>

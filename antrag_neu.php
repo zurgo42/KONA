@@ -37,10 +37,10 @@ $pdo = sv_new_pdo(
 require_once __DIR__ . '/module_config.php';
 sv_module_guard($pdo, 'proposals');   // Bereich ausgeschaltet -> Abbruch
 
-// Berechtigung prüfen: aktiv > 10 erforderlich
+// Berechtigung prüfen: Recht antrag.stellen (Voreinstellung aktiv > 10, in der Rechtetabelle einstellbar)
 $current_user = get_member_by_id($pdo, $current_user_id);
-if (!$current_user || (int)($current_user['aktiv'] ?? 0) <= 10) {
-    die("Keine Berechtigung. Sie benötigen aktiv > 10 um Anträge zu stellen.");
+if (!$current_user || !darf($current_user, 'antrag.stellen')) {
+    die("Keine Berechtigung, Anträge zu stellen.");
 }
 
 // Antragstypen-Config laden
