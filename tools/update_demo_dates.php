@@ -297,6 +297,7 @@ function demo_shift_timeline($pdo, $delta) {
     demo_shift_table($pdo, 'svcollab_text_versions', ['created_at'], $delta);
     demo_shift_table($pdo, 'svcollab_text_participants', ['last_seen', 'joined_at'], $delta);
     demo_shift_freigaben($pdo, $delta);
+    demo_shift_table($pdo, 'svbeitritte', ['gewuenscht_zum', 'eingestellt_am', 'einspruch_bis', 'einspruch_am', 'aufgenommen_am', 'ergebnis_am'], $delta);
 }
 
 /**

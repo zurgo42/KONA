@@ -108,6 +108,7 @@ class DemoBuilder
         $this->notifications();
         $this->misc();
         $this->freigaben();
+        $this->beitritte();
         $this->tables['svconfig'][] = $this->cfgRow(DEMO_ANCHOR_KEY, $this->anchorDate(), 'text',
             'Bezugstag der relativen Demo-Datumsangaben (wird von update_demo_dates.php täglich fortgeschrieben)', 'system');
 
@@ -217,6 +218,47 @@ class DemoBuilder
                 $row['df' . ($i + 1)] = $vt === null ? null : $this->fgDt($vt, '10:15');
             }
             $this->add('freigabe', $row);
+        }
+    }
+
+    // =====================================================================
+    // Beitritte spezieller Mitglieder (Beitrittswuensche = laufende Vorgaenge, Beitrittsmeldungen = erfolgte Aufnahmen)
+    // =====================================================================
+    private function beitritte()
+    {
+        foreach ([['module_beitritte', '1', 'Bereich ein-/ausschalten: Beitritte spezieller Mitglieder', 'modules'],
+                  ['beitritte_verwaltung_mnr', 'DEMO0006', 'Mitgliedsnummer(n) der Verwaltung (Beitritte)', 'beitritte'],
+                  ['beitritte_verwaltung_mail', 'verwaltung@example.com', 'Mailadresse der Verwaltung (Beitritte)', 'beitritte'],
+                  ['beitritte_frist_tage', '7', 'Einspruchsfrist in Tagen (Beitritte)', 'beitritte']] as [$k, $val, $desc, $cat]) {
+            $this->tables['svconfig'][] = $this->cfgRow($k, $val, $k === 'beitritte_frist_tage' ? 'number' : ($k === 'module_beitritte' ? 'boolean' : 'text'), $desc, $cat);
+        }
+        // [typ, Vorname, Name, PLZ, Ort, Verein/MNr, von, bis, gewuenscht(+Tage), Erkenntnisse, Rueckstaende, eingestellt(-Tage), Frist-bis(+Tage rel. heute), Einspruch(-Tage)|null, Ergebnis|null, Beschluss, Ergebnis(-Tage), aufgenommen(-Tage)|null]
+        $r = [
+            // Beitrittswuensche (laufend)
+            ['wiederaufnahme', 'Heinz', 'Muster',    '80331', 'Muenchen',   'frueher M 20417',        2009, 2018, 10, null, null, 2, 5, null, null, null, null, null],
+            ['transfer',       'Gabi',  'Beispiel',  '50667', 'Koeln',      'Schweizer Partnerverein', 2015, 2024, 14, 'Offene Rueckfrage zur Mitgliedschaft im Partnerverein.', null, 5, 2, null, null, null, null, null],
+            ['gast',           'Olaf',  'Nordmann',  '20095', 'Hamburg',    'Gaststatus Ortsgruppe Nord', null, null, 7, null, null, 12, -5, null, null, null, null, null],
+            ['wiederaufnahme', 'Rita',  'Grunewald', '10115', 'Berlin',     'frueher M 18802',        2004, 2020, 3, 'Beschwerde aus dem Jahr 2019 (siehe Vorstandsprotokoll).', 'Beitrag 2020 offen (120 Euro)', 9, -2, 6, null, null, null, null],
+            ['transfer',       'Uwe',   'Lindner',   '70173', 'Stuttgart',  'Partnerverein Oesterreich', 2012, 2025, -2, null, null, 21, -14, 17, 'beitritt', 'VS26001', 10, null],
+            ['wiederaufnahme', 'Karin', 'Vogt',      '30159', 'Hannover',   'frueher M 19555',        2006, 2017, -30, 'Mehrere Mahnungen, keine Reaktion.', 'Beitraege 2017 offen', 30, -23, 24, 'kein_beitritt', null, 16, null],
+            // erfolgte Beitritte (Aufnahmen der letzten 10 Wochen)
+            ['wiederaufnahme', 'Peter', 'Kranz',     '01067', 'Dresden',    'frueher M 21044',        2011, 2019, -20, null, null, 34, -27, null, null, null, null, 20],
+            ['transfer',       'Sonja', 'Albers',    '28195', 'Bremen',     'Partnerverein Niederlande', 2018, 2025, -35, null, null, 49, -42, null, null, null, null, 35],
+            ['gast',           'Tim',   'Brandt',    '99084', 'Erfurt',     'Gaststatus Ortsgruppe Ost', null, null, -50, null, null, 64, -57, null, null, null, null, 50],
+        ];
+        foreach ($r as [$typ, $vn, $nn, $plz, $ort, $verein, $von, $bis, $wunsch, $erk, $rueck, $ein, $frist, $einsp, $erg, $ergtext, $ergtag, $aufg]) {
+            $this->add('svbeitritte', [
+                'typ' => $typ, 'vorname' => $vn, 'name' => $nn, 'plz' => $plz, 'ort' => $ort, 'mnr_verein' => $verein,
+                'mitglied_von' => $von, 'mitglied_bis' => $bis, 'gewuenscht_zum' => $this->day($wunsch),
+                'erkenntnisse' => $erk, 'rueckstaende' => $rueck,
+                'eingestellt_am' => $this->dt(-$ein, '10:30'), 'eingestellt_von' => 6, 'einspruch_bis' => $this->day($frist),
+                'einspruch_von' => $einsp === null ? null : 3, 'einspruch_name' => $einsp === null ? null : $this->mname(3),
+                'einspruch_am' => $einsp === null ? null : $this->dt(-$einsp, '14:00'),
+                'antrnr' => null,
+                'aufgenommen_am' => $aufg === null ? null : $this->day(-$aufg), 'aufgenommen_von' => $aufg === null ? null : 6,
+                'ergebnis' => $erg, 'ergebnis_text' => $ergtext,
+                'ergebnis_am' => $erg === null ? null : $this->day(-$ergtag), 'ergebnis_von' => $erg === null ? null : 1,
+            ], 'id');
         }
     }
 
