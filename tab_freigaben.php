@@ -14,7 +14,9 @@ if (!in_array($fg_ansicht, ['meine', 'liste', 'import', 'offene', 'edit'], true)
 if (in_array($fg_ansicht, ['offene', 'edit'], true) && !$fg_kasse) $fg_ansicht = 'meine';
 $fg_import = freigaben_import_aktiv($pdo);   // Datenimport ist vereinsspezifisch und per Admin-Schalter zu aktivieren
 if ($fg_ansicht === 'import' && (!$fg_import || !freigaben_darf_import($fg_user))) $fg_ansicht = 'meine';
-if ($fg_ansicht === 'meine' && !freigaben_darf_freigeben($fg_user)) $fg_ansicht = 'liste';
+$fg_ehemalig = freigaben_ist_ehemalig($fg_user);   // nur eigene frühere Freigaben, nur lesen
+if ($fg_ehemalig) $fg_ansicht = 'meine';
+elseif ($fg_ansicht === 'meine' && !freigaben_darf_freigeben($fg_user)) $fg_ansicht = 'liste';
 
 $fg_mit_beleg = (($_COOKIE['fg_beleganzeige'] ?? '1') !== '0');   // Anzeige der Belege in "Meine Freigaben" (Vorgabe: mit)
 $fg_flash = $_SESSION['freigaben_flash'] ?? null;
@@ -140,10 +142,11 @@ if (!function_exists('fg_beleg_links')) {
     }
 }
 
-$fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)], ['liste', '📋 Zahlungen zeigen', freigaben_darf_liste($fg_user)],
+$fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user) || $fg_ehemalig], ['liste', '📋 Zahlungen zeigen', freigaben_darf_liste($fg_user)],
              ['import', '⬇️ Importierte Daten', freigaben_darf_import($fg_user) && $fg_import], ['offene', '💶 Offene Vorgänge', $fg_kasse], ['edit', '➕ Neue Freigabe', $fg_kasse]];
 ?>
 <h2>💶 Zahlungsfreigaben</h2>
+<?php if ($fg_ehemalig) echo sv_ehemalig_hinweis_html(); ?>
 
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
 <?php foreach ($fg_menue as $m): if (!$m[2]) continue;
@@ -154,11 +157,11 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
 <?php else: ?>
     <a href="?tab=freigaben&amp;ansicht=<?= $m[0] ?>" class="btn <?= $aktiv_m ? 'btn-primary' : 'btn-secondary' ?>" style="font-size:13px;padding:6px 12px;text-decoration:none;"><?= $m[1] ?></a>
 <?php endif; endforeach; ?>
-    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+    <?php if (!$fg_ehemalig): ?><div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
     <a href="beschlussbuch.php?fg=1" target="vs_beschlussbuch" class="btn btn-secondary" style="font-size:13px;padding:6px 12px;text-decoration:none;"
        onclick="var w = window.open(this.href, 'vs_beschlussbuch', 'popup=yes,width=1100,height=900,scrollbars=yes,resizable=yes'); if (w) { w.focus(); return false; } return true;"
        title="Öffnet das Vorstands-Beschlussbuch immer im selben separaten Fenster">📚 Vorstands-Beschlussbuch</a>
-    </div>
+    </div><?php endif; ?>
 </div>
 
 <?php if ($fg_flash && $fg_flash[1] !== ''): ?>
@@ -169,7 +172,7 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
 <?php
 // =====================================================================================================
 if ($fg_ansicht === 'meine'):
-    $offen = freigaben_meine_offenen($pdo, $fg_user);
+    $offen = $fg_ehemalig ? [] : freigaben_meine_offenen($pdo, $fg_user);
     $me = (int)$fg_user['member_id'];
     $kandidaten = [];
     if (freigaben_darf_zusaetzliche($fg_user)) {
@@ -177,6 +180,7 @@ if ($fg_ansicht === 'meine'):
         usort($kandidaten, function ($x, $y) { return strcasecmp($x['last_name'] . $x['first_name'], $y['last_name'] . $y['first_name']); });
     }
 ?>
+    <?php if (!$fg_ehemalig): ?>
     <h3>Meine offenen Freigaben</h3>
     <form method="POST" action="?tab=freigaben" style="margin:0 0 10px 0;font-size:13px;">
         <input type="hidden" name="freigaben_aktion" value="beleganzeige"><input type="hidden" name="mit" value="<?= $fg_mit_beleg ? '0' : '1' ?>">
@@ -184,7 +188,8 @@ if ($fg_ansicht === 'meine'):
         <button type="submit" class="btn btn-secondary" style="font-size:12px;padding:2px 8px;"><?= $fg_mit_beleg ? 'Als Tabelle ohne Belege zeigen' : 'Belege direkt anzeigen' ?></button>
     </form>
     <p style="color:#555;font-size:13px;">Hier stehen die von der Kasse eingestellten Rechnungen, für die du (ggf. mit anderen) freigabeberechtigt bist. Jeder sieht nur seine eigenen Vorgänge. Bitte Rechnung prüfen, Unklarheiten klären und dann freigeben. Danach findest du den Vorgang unter „Warteschlange“, bis er bezahlt ist.</p>
-    <?php if (!$offen): ?>
+    <?php endif; if ($fg_ehemalig): ?>
+    <?php elseif (!$offen): ?>
         <p style="color:#2e7d32;"><strong>Aktuell keine Freigaben offen.</strong></p>
     <?php else: ?>
     <?php if (freigaben_darf_zusaetzliche($fg_user)): ?><p style="font-size:13px;color:#8a5a00;">Falls du selbst nicht zuständig bist, trage zuerst die stattdessen oder zusätzlich Freigebenden ein; wenn du als Erstes „N“ wählst, siehst du den Vorgang danach nicht mehr.</p><?php endif; ?>
@@ -235,7 +240,7 @@ if ($fg_ansicht === 'meine'):
 
     $erl = freigaben_meine_erledigten($pdo, $fg_user); ?>
     <h3 style="margin-top:30px;">Meine letzten Freigaben – Zahlung erfolgt</h3>
-    <p style="color:#555;font-size:13px;">Deine letzten 20 Freigaben mit erfolgter Zahlung. Alle Vorgänge findest du jederzeit unter „Zahlungen zeigen“.</p>
+    <p style="color:#555;font-size:13px;">Deine letzten 20 Freigaben mit erfolgter Zahlung.<?= $fg_ehemalig ? '' : ' Alle Vorgänge findest du jederzeit unter „Zahlungen zeigen“.' ?></p>
     <?php if (!$erl): ?><p style="color:#666;">Aktuell keine Einträge.</p><?php else: ?>
     <table style="width:100%;border-collapse:collapse;"><?= fg_kopfzeile($fg_th, true) ?><tbody>
         <?php foreach ($erl as $z): ?><tr><?= fg_zeile_start($pdo, $z, $fg_td, false, false) ?><td style="<?= $fg_td ?>"><?= fg_stimmen($pdo, $z) ?></td><td style="<?= $fg_td ?>"><?= fg_h(fg_dw($z['bezahlt'])) ?></td></tr><?php endforeach; ?>

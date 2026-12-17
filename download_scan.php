@@ -28,7 +28,13 @@ if (isset($pdo) && is_file(__DIR__ . '/freigaben_helper.php')) {
             require_once __DIR__ . '/member_functions.php';
             require_once __DIR__ . '/freigaben_helper.php';
             $fg_u = get_member_by_id($pdo, $_SESSION['member_id']);
-            if (!$fg_u || !freigaben_darf_liste($fg_u)) {
+            $fg_eigen = false;
+            if ($fg_u && freigaben_ist_ehemalig($fg_u)) {   // Ehemalige: nur Belege der eigenen Vorgänge
+                $fg_st2 = $pdo->prepare("SELECT 1 FROM freigabe WHERE (scan1 = ? OR scan2 = ? OR scan3 = ? OR scan4 = ?) AND ? IN (f1, f2, f3, f4, f5, f6) LIMIT 1");
+                $fg_st2->execute([$fg_name, $fg_name, $fg_name, $fg_name, (int)$fg_u['member_id']]);
+                $fg_eigen = (bool)$fg_st2->fetchColumn();
+            }
+            if (!$fg_u || (!freigaben_darf_liste($fg_u) && !$fg_eigen)) {
                 header('HTTP/1.1 403 Forbidden');
                 exit('Zugriff verweigert.');
             }

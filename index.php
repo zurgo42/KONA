@@ -489,10 +489,7 @@ if (!sv_tab_erlaubt($pdo, $current_user, $active_tab)) {
     } else {
         header('Content-Type: text/html; charset=utf-8');
         if (sv_ist_ehemalig($current_user)) {
-            echo '<div style="font-family:sans-serif;max-width:560px;margin:60px auto;padding:20px 24px;background:#e8f1fb;border-left:4px solid #3b7dd8;border-radius:4px;">'
-               . '<strong>Schön, dass du vorbeischaust!</strong><br>Du bist derzeit nicht mehr als Mitglied geführt, deshalb sind die Bereiche für dich nicht mehr freigeschaltet. '
-               . 'Falls du wieder dabei sein möchtest, melde dich gern bei der Geschäftsstelle &ndash; wir freuen uns auf dich.'
-               . '<p><a href="index.php?logout=1">Abmelden</a></p></div>';
+            echo '<div style="font-family:sans-serif;max-width:560px;margin:60px auto;">' . sv_ehemalig_hinweis_html() . '<p><a href="index.php?logout=1">Abmelden</a></p></div>';
         } else {
             echo '<p style="font-family:sans-serif;padding:30px;">🔒 Für diesen Bereich liegt keine Berechtigung vor.</p>';
         }

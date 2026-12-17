@@ -193,10 +193,10 @@ class DemoBuilder
         $v = [
             // bezahlt (unterschiedliche Freigebende, fuer die Filterfunktion)
             ['Kassenprüfung Aufwandsentschädigung', '100', -118, 'Carl Controller', $iban2, 'Aufwandsentschädigung Kassenprüfung', [[10, 'F', -116]], -112, ''],
-            ['Webhosting Jahresgebühr', '144', -100, 'Hostingdienst Demo GmbH', $iban3, 'Rechnung WH-2210', [[9, 'F', -98]], -94, ''],
+            ['Webhosting Jahresgebühr', '144', -100, 'Hostingdienst Demo GmbH', $iban3, 'Rechnung WH-2210', [[12, 'F', -98]], -94, ''],
             ['Reisekosten Messebesuch', '187.4', -75, 'Julia Sommer', $iban1, 'Fahrtkosten und Übernachtung Messe', [[4, 'F', -73]], -69, 'Belege liegen vor.'],
             ['Honorar Referent Workshop', '650', -70, 'Dr. Beispiel Beratung', $iban2, 'Honorar Workshop Führungskräfte', [[7, 'F', -68], [1, 'F', -66]], -62, 'Über 600 Euro: Finanzvorstand hat freigegeben.'],
-            ['Porto und Versand Einladungen', '42.3', -60, 'Deutsche Post AG', $iban1, 'Porto Einladung Mitgliederversammlung', [[8, 'F', -58]], -55, ''],
+            ['Porto und Versand Einladungen', '42.3', -60, 'Deutsche Post AG', $iban1, 'Porto Einladung Mitgliederversammlung', [[12, 'F', -58]], -55, ''],
             ['Wartung Vereinssoftware', '1200', -50, 'Softwarehaus Demo AG', $iban3, 'Wartungsvertrag 2. Halbjahr', [[8, 'F', -48], [6, 'F', -47], [2, 'F', -45]], -40, ''],
             ['Mitgliederzeitschrift Versand', '320.15', -38, 'Mailservice Beispiel', $iban2, 'Versand Ausgabe 3', [[6, 'F', -36], [8, 'F', -35]], -31, ''],
             ['Catering Vorstandsklausur', '215.6', -25, 'Landgasthof Demo GmbH', $iban2, 'Rechnung 2026-114 Vorstandsklausur', [[9, 'F', -23], [7, 'F', -22]], -20, ''],
