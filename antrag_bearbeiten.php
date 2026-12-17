@@ -284,7 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     require_once __DIR__ . '/notification_mailer.php';
                 }
                 $notif_titel = trim($_POST['titel'] ?? ($antrag['titel'] ?? ''));
-                $notif_intern = (($_POST['int_ext'] ?? $antrag['int_ext'] ?? 'e') === 'i');
+                $notif_intern = nm_antrag_vertraulichkeit($_POST['int_ext'] ?? $antrag['int_ext'] ?? 'e');
                 $war_leer = (trim($antrag['titel'] ?? '') === '');
                 if ($war_leer && $notif_titel !== '' && function_exists('nm_event_antrag_neu')) {
                     // Erstes Speichern mit Titel: "Neuer Antrag" statt "Antrag geändert"
