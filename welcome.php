@@ -34,10 +34,11 @@ require_once __DIR__ . '/module_config.php';
 $demo_members = [];
 try {
     $stmt = $pdo->query("
-        SELECT member_id, first_name, last_name, role, email
+        SELECT member_id, first_name, last_name, role, email, aktiv, funktion, is_admin, is_confidential, is_active
         FROM svmembers
-        WHERE is_active = 1
+        WHERE email LIKE '%@example.com'
         ORDER BY
+            is_active DESC,
             CASE role
                 WHEN 'vorstand' THEN 1
                 WHEN 'gf' THEN 2
@@ -46,7 +47,7 @@ try {
                 ELSE 5
             END,
             last_name
-        LIMIT 16
+        LIMIT 30
     ");
     $demo_members = $stmt->fetchAll();
 } catch (PDOException $e) {
@@ -59,7 +60,7 @@ if (isset($_GET['demo_email'])) {
     $password = 'test123';
 
     // Authentifizierung
-    $stmt = $pdo->prepare("SELECT * FROM svmembers WHERE email = ? AND is_active = 1");
+    $stmt = $pdo->prepare("SELECT * FROM svmembers WHERE email = ? AND email LIKE '%@example.com'");
     $stmt->execute([$email]);
     $user = $stmt->fetch();
 
@@ -300,6 +301,16 @@ if (isset($_GET['demo_email'])) {
                         <a href="?demo_email=<?php echo urlencode($member['email']); ?>" class="demo-btn">
                             <strong><?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name']); ?></strong>
                             <small><?php echo htmlspecialchars($member['role']); ?></small>
+                            <small style="display:block;opacity:.8">
+                                <?php
+                                $tags = ['aktiv ' . (int)$member['aktiv']];
+                                if (!empty($member['funktion'])) $tags[] = 'Fkt. ' . $member['funktion'];
+                                if (!empty($member['is_admin'])) $tags[] = 'Admin';
+                                if (!empty($member['is_confidential'])) $tags[] = 'vertraulich';
+                                if (empty($member['is_active'])) $tags[] = 'ehemalig';
+                                echo htmlspecialchars(implode(' · ', $tags));
+                                ?>
+                            </small>
                         </a>
                     <?php endforeach; ?>
                 </div>

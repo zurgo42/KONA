@@ -124,7 +124,7 @@ define('DEMO_ROLE_MAPPING', [
     'assistenz'     => ['aktiv' => [17, 11],     'funktion' => ['VA', 'SV']],
     'fuehrungsteam' => ['aktiv' => [14, 15, 17], 'funktion' => ['RL']],
     'mitglied'      => ['aktiv' => [0],          'funktion' => ['Vx', null]],
-    'aktive'        => ['aktiv' => [2, 3, 10],   'funktion' => ['FP', 'AD', 'Ka']],
+    'aktive'        => ['aktiv' => [1, 2, 3, 7, 10], 'funktion' => ['FP', 'AD', 'Ka', null]],
 ]);
 
 /**
