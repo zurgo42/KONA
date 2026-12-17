@@ -480,7 +480,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_hinweis'])) {
         $pdo->prepare("UPDATE " . TABLE_ANTRAEGE . " SET hinweis = ? WHERE antrnr = ?")->execute([$hinweis, $antrnr]);
 
         if (function_exists('nm_event_antrag_hinweis')) {
-            nm_event_antrag_hinweis($pdo, $antrnr, $antrag['titel'] ?? '', $neuer_hinweis, ($antrag['int_ext'] ?? 'e') === 'i');
+            nm_event_antrag_hinweis($pdo, $antrnr, $antrag['titel'] ?? '', $neuer_hinweis, nm_antrag_vertraulichkeit($antrag['int_ext'] ?? 'e'));
         }
 
         header("Location: abstimmungen.php?antrnr=" . urlencode($antrnr) . "&msg=hinweis");

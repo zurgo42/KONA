@@ -224,10 +224,29 @@ function nm_tbl_row($label, $value) {
 // Event-Funktionen
 // ------------------------------------------------------------------
 
+/**
+ * Darf der Empfänger ein vertrauliches Ereignis erhalten?
+ *  false  = nicht vertraulich -> alle
+ *  true   = vorstandsintern / vertraulich -> nur mit Flag is_confidential
+ *  'n'    = „nicht öffentlich (Führung)“ -> Recht antrag.fuehrung_sehen (oder Intern-Recht)
+ */
+function nm_darf_vertraulich($m, $vertraulich) {
+    if (!$vertraulich) return true;
+    if ($vertraulich === 'n') {
+        return darf($m, 'antrag.fuehrung_sehen') || darf($m, 'antrag.intern_sehen');
+    }
+    return !empty($m['is_confidential']);
+}
+
+/** Vertraulichkeits-Wert für nm_event_antrag_*() aus antraege.int_ext: i -> true, n -> 'n', sonst false */
+function nm_antrag_vertraulichkeit($int_ext) {
+    return $int_ext === 'i' ? true : ($int_ext === 'n' ? 'n' : false);
+}
+
 function nm_event_antrag_neu($pdo, $antrnr, $titel, $bart_label, $is_confidential = false) {
     $url = nm_deep_url($pdo, 'antrag_bearbeiten.php?antrnr=' . urlencode($antrnr));
     nm_notify_all($pdo, 'antrag_neu', function($m) use ($antrnr, $titel, $bart_label, $url, $pdo, $is_confidential) {
-        if ($is_confidential && !($m['is_confidential'] ?? 0)) return null;
+        if (!nm_darf_vertraulich($m, $is_confidential)) return null;
         $subj = 'Neuer Antrag: ' . $titel;
         $txt  = "Neuer Antrag eingestellt:\n\nNr.: {$antrnr}\nTyp: {$bart_label}\nTitel: {$titel}\n\nLink: {$url}";
         $html = nm_html_wrap($pdo,
@@ -253,7 +272,7 @@ function nm_event_antrag_geaendert($pdo, $antrnr, $titel, $diff_string, $is_conf
     }
     $vote_url = nm_deep_url($pdo, 'abstimmungen.php?antrnr=' . urlencode($antrnr));
     nm_notify_all($pdo, 'antrag_geaendert', function($m) use ($antrnr, $titel, $diff_string, $url, $vote_url, $voter_ids, $pdo, $is_confidential) {
-        if ($is_confidential && !($m['is_confidential'] ?? 0)) return null;
+        if (!nm_darf_vertraulich($m, $is_confidential)) return null;
         $is_voter = in_array((int)$m['member_id'], $voter_ids, true);
         $link = $is_voter ? $vote_url : $url;
         $btn  = $is_voter ? 'Ansehen und abstimmen' : 'Antrag ansehen';
@@ -276,7 +295,7 @@ function nm_event_antrag_geaendert($pdo, $antrnr, $titel, $diff_string, $is_conf
 function nm_event_antrag_hinweis($pdo, $antrnr, $titel, $hinweis_text, $is_confidential = false) {
     $url = nm_deep_url($pdo, 'abstimmungen.php?antrnr=' . urlencode($antrnr));
     nm_notify_all($pdo, 'antrag_hinweis', function($m) use ($antrnr, $titel, $hinweis_text, $url, $pdo, $is_confidential) {
-        if ($is_confidential && !($m['is_confidential'] ?? 0)) return null;
+        if (!nm_darf_vertraulich($m, $is_confidential)) return null;
         $subj = 'Hinweis zu Antrag ' . $antrnr . ': ' . mb_substr($titel, 0, 55);
         $txt  = "Neuer Hinweis zu Antrag {$antrnr} ({$titel}):\n\n{$hinweis_text}\n\nLink: {$url}";
         $html = nm_html_wrap($pdo,
@@ -295,7 +314,7 @@ function nm_event_antrag_abstimmung($pdo, $antrnr, $neue_nr, $titel, $frist_datu
     $url   = nm_deep_url($pdo, 'abstimmungen.php?antrnr=' . urlencode($neue_nr));
     $frist = $frist_datum ? date('d.m.Y', strtotime((string)$frist_datum)) : '—';
     nm_notify_all($pdo, 'antrag_abstimmung', function($m) use ($neue_nr, $titel, $frist, $url, $pdo, $is_confidential) {
-        if ($is_confidential && !($m['is_confidential'] ?? 0)) return null;
+        if (!nm_darf_vertraulich($m, $is_confidential)) return null;
         $subj = 'Abstimmung läuft: ' . $titel;
         $txt  = "Antrag zur Abstimmung eingestellt:\n\nNr.: {$neue_nr}\nTitel: {$titel}\nFrist: {$frist}\n\nLink: {$url}";
         $html = nm_html_wrap($pdo,
@@ -312,7 +331,7 @@ function nm_event_antrag_beschlossen($pdo, $antrnr, $titel, $angenommen, $is_con
     if ($verfuegung) $ergebnis = 'Verfügt (ohne Abstimmung beschlossen)';
     $url = nm_deep_url($pdo, 'antrag_bearbeiten.php?antrnr=' . urlencode($antrnr));
     nm_notify_all($pdo, 'antrag_beschlossen', function($m) use ($antrnr, $titel, $ergebnis, $angenommen, $url, $pdo, $is_confidential, $verfuegung) {
-        if ($is_confidential && !($m['is_confidential'] ?? 0)) return null;
+        if (!nm_darf_vertraulich($m, $is_confidential)) return null;
         $subj  = ($verfuegung ? 'Verfügung beschlossen: ' : 'Abstimmungsergebnis: ') . $titel;
         $txt   = ($verfuegung ? "Verfügung beschlossen (keine Abstimmung erforderlich):" : "Abstimmung abgeschlossen:") . "\n\nNr.: {$antrnr}\nTitel: {$titel}\nErgebnis: {$ergebnis}\n\nLink: {$url}";
         $color = $angenommen ? '#1a7c3e' : '#c0392b';
@@ -332,7 +351,7 @@ function nm_event_top_neu($pdo, $meeting_id, $top_title, $meeting_date, $meeting
     $url   = nm_deep_url($pdo, 'index.php?tab=agenda&meeting_id=' . urlencode($meeting_id));
     $datum = $meeting_date ? date('d.m.Y', strtotime((string)$meeting_date)) : '—';
     nm_notify_all($pdo, 'top_neu', function($m) use ($top_title, $datum, $meeting_name, $url, $pdo, $is_confidential) {
-        if ($is_confidential && !($m['is_confidential'] ?? 0)) return null;
+        if (!nm_darf_vertraulich($m, $is_confidential)) return null;
         $subj = 'Neuer TOP für ' . $datum . ': ' . mb_substr($top_title, 0, 55);
         $txt  = "Neuer Tagesordnungspunkt:\n\nSitzung: {$meeting_name} ({$datum})\nTOP: {$top_title}\n\nLink: {$url}";
         $html = nm_html_wrap($pdo,
@@ -348,7 +367,7 @@ function nm_event_top_kommentar($pdo, $meeting_id, $top_title, $meeting_date, $m
     $url   = nm_deep_url($pdo, 'index.php?tab=agenda&meeting_id=' . urlencode($meeting_id));
     $datum = $meeting_date ? date('d.m.Y', strtotime((string)$meeting_date)) : '—';
     nm_notify_all($pdo, 'top_kommentar', function($m) use ($top_title, $datum, $meeting_name, $comment_text, $author_name, $url, $pdo, $is_confidential) {
-        if ($is_confidential && !($m['is_confidential'] ?? 0)) return null;
+        if (!nm_darf_vertraulich($m, $is_confidential)) return null;
         $subj = 'Kommentar zu TOP: ' . mb_substr($top_title, 0, 55);
         $txt  = "Kommentar zu einem TOP:\n\nSitzung: {$meeting_name} ({$datum})\nTOP: {$top_title}\nVon: {$author_name}\n\n{$comment_text}\n\nLink: {$url}";
         $html = nm_html_wrap($pdo,

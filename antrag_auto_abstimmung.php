@@ -69,7 +69,7 @@ function antrag_zur_abstimmung_stellen($pdo, $antrnr) {
             require_once __DIR__ . '/notification_mailer.php';
         }
         if (function_exists('nm_event_antrag_beschlossen')) {
-            nm_event_antrag_beschlossen($pdo, $vs_nr, $antrag['titel'] ?? '', true, ($antrag['int_ext'] ?? 'e') === 'i', true);
+            nm_event_antrag_beschlossen($pdo, $vs_nr, $antrag['titel'] ?? '', true, nm_antrag_vertraulichkeit($antrag['int_ext'] ?? 'e'), true);
         }
         return $vs_nr;
 
@@ -142,7 +142,7 @@ function antrag_zur_abstimmung_stellen($pdo, $antrnr) {
         // Letzter Abstimmungstag = heute (b_date) + Abstimmungsdauer (Auswertung um 0 Uhr danach)
         require_once __DIR__ . '/voting_reminder.php';
         $letzter_tag = date('Y-m-d', strtotime('+' . voting_duration_days($pdo) . ' days'));
-        nm_event_antrag_abstimmung($pdo, $antrnr, $neue_nr, $antrag['titel'] ?? '', $letzter_tag, ($antrag['int_ext'] ?? 'e') === 'i');
+        nm_event_antrag_abstimmung($pdo, $antrnr, $neue_nr, $antrag['titel'] ?? '', $letzter_tag, nm_antrag_vertraulichkeit($antrag['int_ext'] ?? 'e'));
     }
 
     return $neue_nr;
