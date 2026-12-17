@@ -578,7 +578,7 @@ render_simple_agenda_overview($agenda_items, $current_user, $current_meeting_id,
 
         <?php
         // Priorität/Dauer nur für Führungsteam
-        $is_leadership = in_array(strtolower($current_user['role'] ?? ''), ['vorstand', 'gf', 'assistenz', 'fuehrungsteam']);
+        $is_leadership = darf($current_user, 'fuehrung.mitglied');
         if ($is_leadership):
         ?>
         <div class="priority-duration-grid">

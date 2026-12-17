@@ -532,7 +532,7 @@ function togglePollLeadershipRoles() {
     const leadershipRoles = ['vorstand', 'gf', 'assistenz', 'fuehrungsteam'];
     checkboxes.forEach(cb => {
         const role = cb.getAttribute('data-role')?.toLowerCase();
-        if (leadershipRoles.includes(role)) {
+        if (cb.getAttribute('data-fuehrung') === '1') {
             cb.checked = !cb.checked;
         }
     });
@@ -554,7 +554,7 @@ function togglePollTopManagement() {
     const topRoles = ['vorstand', 'gf', 'assistenz'];
     checkboxes.forEach(cb => {
         const role = cb.getAttribute('data-role')?.toLowerCase();
-        if (topRoles.includes(role)) {
+        if (cb.getAttribute('data-top') === '1') {
             cb.checked = !cb.checked;
         }
     });
@@ -757,7 +757,7 @@ if (isset($_SESSION['error'])) {
                                        name="participant_ids[]"
                                        value="<?php echo $member['member_id']; ?>"
                                        class="poll-participant-checkbox"
-                                       data-role="<?php echo htmlspecialchars($member['role']); ?>">
+                                       data-role="<?php echo htmlspecialchars($member['role']); ?>" data-fuehrung="<?php echo darf($member, 'fuehrung.mitglied') ? 1 : 0; ?>" data-top="<?php echo darf($member, 'sitzung.einladungsliste_wie_gf') ? 1 : 0; ?>">
                                 <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                             </label>
                         <?php endforeach; ?>

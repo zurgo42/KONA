@@ -392,7 +392,7 @@ function render_participant_selector($members, $selected_ids = [], $member_absen
                        name="<?php echo htmlspecialchars($checkbox_name); ?>"
                        value="<?php echo $member['member_id']; ?>"
                        class="<?php echo htmlspecialchars($checkbox_class); ?>"
-                       data-role="<?php echo htmlspecialchars($member['role']); ?>"
+                       data-role="<?php echo htmlspecialchars($member['role']); ?>" data-fuehrung="<?php echo darf($member, 'fuehrung.mitglied') ? 1 : 0; ?>" data-top="<?php echo darf($member, 'sitzung.einladungsliste_wie_gf') ? 1 : 0; ?>"
                        <?php echo $is_selected ? 'checked' : ''; ?>>
                 <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $display_role . ')'); ?>
                 <?php if ($has_absence): ?>
@@ -419,7 +419,7 @@ function render_participant_selector($members, $selected_ids = [], $member_absen
     function toggleLeadershipRoles_<?php echo md5($checkbox_class); ?>() {
         document.querySelectorAll('.<?php echo $checkbox_class; ?>').forEach(cb => {
             const role = cb.getAttribute('data-role')?.toLowerCase();
-            if (role === 'vorstand' || role === 'gf' || role === 'assistenz' || role === 'fuehrungsteam') {
+            if (cb.getAttribute('data-fuehrung') === '1') {
                 cb.checked = !cb.checked;
             }
         });
@@ -428,7 +428,7 @@ function render_participant_selector($members, $selected_ids = [], $member_absen
     function toggleTopManagement_<?php echo md5($checkbox_class); ?>() {
         document.querySelectorAll('.<?php echo $checkbox_class; ?>').forEach(cb => {
             const role = cb.getAttribute('data-role')?.toLowerCase();
-            if (role === 'vorstand' || role === 'gf' || role === 'assistenz') {
+            if (cb.getAttribute('data-top') === '1') {
                 cb.checked = !cb.checked;
             }
         });

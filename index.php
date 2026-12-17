@@ -982,8 +982,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <!-- Textbearbeitung-Tab (nur für Vorstand/GF/Assistenz/Führungsteam, NICHT für Mitglied) -->
         <?php
         // Prüfen ob User Zugriff hat (Mitglieder niemals)
-        $user_role = strtolower($current_user['role'] ?? '');
-        $has_texte_access = in_array($user_role, ['vorstand', 'gf', 'assistenz', 'fuehrungsteam']) && !in_array($user_role, ['mitglied', 'aktive'], true);
+        $has_texte_access = darf($current_user, 'text.bearbeiten');
 
         if ($has_texte_access && sv_module_enabled($pdo, 'texte') && sv_tab_erlaubt($pdo, $current_user, 'texte')):
         ?>

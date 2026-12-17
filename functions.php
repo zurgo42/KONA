@@ -505,8 +505,7 @@ function can_user_access_meeting($pdo, $meeting_id, $member_id) {
 
         // Angemeldete: Nur Führungsteam (Vorstand, GF, Assistenz)
         if ($visibility === 'authenticated') {
-            $leadership_roles = ['vorstand', 'gf', 'assistenz', 'fuehrungsteam'];
-            return in_array(strtolower($user['role']), $leadership_roles);
+            return darf($user, 'fuehrung.mitglied');
         }
 
         // Eingeladene: Nur invited participants
@@ -542,10 +541,9 @@ function get_visible_meetings($pdo, $member_id) {
             return [];
         }
 
-        $user_role = strtolower($user['role']);
-        $is_top_management = in_array($user_role, ['vorstand', 'gf', 'assistenz']);
-        $is_fuehrungsteam = ($user_role === 'fuehrungsteam');
-        $is_mitglied = in_array($user_role, ['mitglied', 'aktive'], true);
+        $is_top_management = darf($user, 'sitzung.alle_sehen');
+        $is_fuehrungsteam = !$is_top_management && darf($user, 'fuehrung.mitglied');
+        $is_mitglied = !$is_top_management && !$is_fuehrungsteam;
 
         // Meetings laden basierend auf Visibility-Regeln:
         // - public: Alle eingeloggten User sehen
@@ -686,19 +684,11 @@ function get_member_access_level($member) {
         return 0;
     }
 
-    // Mapping von Rollen zu Access-Levels
-    $role_levels = [
-        'gf' => 19,
-        'assistenz' => 18,
-        'vorstand' => 19,
-        'fuehrungsteam' => 15,
-        'projektleitung' => 12,
-        'aktive' => 0,
-        'mitglied' => 0
-    ];
-
-    $role = $member['role'] ?? 'mitglied';
-    return $role_levels[strtolower($role)] ?? 0;
+    // Zugriffsstufe aus Stufe/Flags (Rolle ist nur Anzeige): Vorstand/GF 19, Assistenz 18, Führungsteam 15, sonst 0
+    if ((int)($member['aktiv'] ?? 0) >= 18) return 19;
+    if (!empty($member['is_assistenz'])) return 18;
+    if (darf($member, 'fuehrung.mitglied')) return 15;
+    return 0;
 }
 
 /**

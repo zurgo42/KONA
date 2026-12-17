@@ -624,7 +624,7 @@ if ($can_move_tops) {
 
             <?php
             // Priorität/Dauer nur für Führungsteam
-            $is_leadership = in_array(strtolower($current_user['role'] ?? ''), ['vorstand', 'gf', 'assistenz', 'fuehrungsteam']);
+            $is_leadership = darf($current_user, 'fuehrung.mitglied');
             if ($is_leadership):
             ?>
             <div class="priority-duration-grid">

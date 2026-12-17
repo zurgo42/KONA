@@ -72,7 +72,7 @@ function createCollabText($pdo, $meeting_id, $initiator_member_id, $title, $init
             // ALLGEMEIN-MODUS: Alle Vorstand, GF, Assistenz als Participants (via Adapter)
             $all_members = get_all_members($pdo);
             $leadership_members = array_filter($all_members, function($m) {
-                return in_array(strtolower($m['role']), ['vorstand', 'gf', 'assistenz']);
+                return darf($m, 'text.bearbeiten');
             });
 
             $stmt = $pdo->prepare("
@@ -590,7 +590,7 @@ function hasCollabTextAccess($pdo, $text_id, $member_id) {
         } else {
             // ALLGEMEIN-MODUS: Nur Vorstand, GF, Assistenz, Führungsteam - über Adapter!
             $user = get_member_by_id($pdo, $member_id);
-            return $user && in_array(strtolower($user['role']), ['vorstand', 'gf', 'assistenz', 'fuehrungsteam']);
+            return $user && darf($user, 'text.bearbeiten');
         }
 
     } catch (PDOException $e) {
