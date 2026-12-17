@@ -99,7 +99,7 @@ function sv_flag_setzen($pdo, array $member, $flag, $wert) {
  */
 function sv_rechte_katalog() {
     return [
-        'antrag.entscheiden'            => ['Vorstandsabstimmungen: stimmberechtigt als Vorstand', '18-99,fn:Vo,fn:FVo,fn:FVv', false],
+        'antrag.entscheiden'            => ['Vorstandsabstimmungen: stimmberechtigt als Vorstand', '19,fn:Vo,fn:FVo,fn:FVv', false],
         'beitritt.entscheiden'          => ['Beitritte: Einspruch erheben / Vorgänge ansehen als Vorstand', '18-99', false],
         'antrag.intern_sehen'           => ['Interne Anträge sehen', 'vertraulich,18-99,fn:VA', true],
         'antrag.korrigieren'            => ['Anträge: fremde korrigieren/bearbeiten', 'assistenz', true],
