@@ -28,7 +28,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
     $member_role = $member['role'] ?? '';
 
     // Für "Mitglied" keine Benachrichtigungen anzeigen
-    if (strtolower($member_role) === 'mitglied') {
+    if (in_array(strtolower($member_role), ['mitglied', 'aktive'], true)) {
         return;
     }
 

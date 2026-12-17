@@ -44,6 +44,7 @@ class StandardMemberAdapter implements MemberAdapterInterface {
             'gf' => 'Geschäftsführung',
             'assistenz' => 'Assistenz',
             'fuehrungsteam' => 'Führungsteam',
+            'aktive' => 'Aktive',
             'mitglied' => 'Mitglied'
         ];
 
@@ -251,7 +252,10 @@ class BerechtigteAdapter implements MemberAdapterInterface {
             'Xx' => 'mitglied'   // früher berechtigtes sonstiges Mitglied
         ];
 
-        return $roleMapping[$funktion] ?? 'mitglied';
+        $r = $roleMapping[$funktion] ?? 'mitglied';
+        // Rolle "Aktive": alle mit aktiv 1..12, die keine Leitungs-/Assistenzrolle haben
+        if ($r === 'mitglied' && (int)$aktiv >= 1 && (int)$aktiv <= 12) return 'aktive';
+        return $r;
     }
 
     /**

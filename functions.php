@@ -545,7 +545,7 @@ function get_visible_meetings($pdo, $member_id) {
         $user_role = strtolower($user['role']);
         $is_top_management = in_array($user_role, ['vorstand', 'gf', 'assistenz']);
         $is_fuehrungsteam = ($user_role === 'fuehrungsteam');
-        $is_mitglied = ($user_role === 'mitglied');
+        $is_mitglied = in_array($user_role, ['mitglied', 'aktive'], true);
 
         // Meetings laden basierend auf Visibility-Regeln:
         // - public: Alle eingeloggten User sehen
@@ -693,6 +693,7 @@ function get_member_access_level($member) {
         'vorstand' => 19,
         'fuehrungsteam' => 15,
         'projektleitung' => 12,
+        'aktive' => 0,
         'mitglied' => 0
     ];
 

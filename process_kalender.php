@@ -156,7 +156,7 @@ function sanitizeEventInput(array $post, bool $is_admin): array
 // ============================================================
 if ($action === 'create_event') {
     // Nur nicht-Mitglieder dürfen Termine erstellen
-    if ($member_role === 'mitglied') {
+    if (in_array($member_role, ['mitglied', 'aktive'], true)) {
         $_SESSION['error'] = 'Keine Berechtigung zum Erstellen von Terminen.';
         header('Location: index.php?tab=kalender');
         exit;

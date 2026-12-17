@@ -325,12 +325,23 @@ if (!function_exists('get_all_members_OLD')) {
  * BEISPIEL:
  * echo get_role_display_name('gf');  // Ausgabe: "Geschäftsführung"
  */
+/** Stellt sicher, dass die Spalte svmembers.role den Wert 'aktive' zulässt (ENUM wird bei Bedarf erweitert) */
+function sv_role_enum_sicherstellen($pdo) {
+    try {
+        $c = $pdo->query("SHOW COLUMNS FROM svmembers LIKE 'role'")->fetch(PDO::FETCH_ASSOC);
+        if ($c && stripos($c['Type'], 'enum(') === 0 && stripos($c['Type'], "'aktive'") === false) {
+            $pdo->exec("ALTER TABLE svmembers MODIFY role ENUM('vorstand','gf','assistenz','fuehrungsteam','aktive','Mitglied') NOT NULL");
+        }
+    } catch (\Throwable $e) { error_log('role-ENUM: ' . $e->getMessage()); }
+}
+
 function get_role_display_name($role_code) {
     $displayNames = [
         'vorstand' => 'Vorstand',
         'gf' => 'Geschäftsführung',
         'assistenz' => 'Assistenz',
         'fuehrungsteam' => 'Führungsteam',
+        'aktive' => 'Aktive',
         'mitglied' => 'Mitglied'
     ];
 
