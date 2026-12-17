@@ -42,7 +42,7 @@ außerdem per Knopf „Daten jetzt abrufen“ (Kasse). Geholt werden die letzten
 | Eigene Freigaben bearbeiten – `freigabe.freigeben` | Flag Prüfung (abgeleitet: aktiv 3 oder 17, Funktion FP), aktiv 8, ab 11, Kasse |
 | Liste „Zahlungen zeigen“, Menüpunkt – `freigabe.liste` | aktiv ab 8, Kasse, Prüfung |
 | Alle Vorgänge in der Liste – `freigabe.alle_sehen` | aktiv ab 18, Funktion FVo/FVv, Kasse, Prüfung |
-| Weitere Freigebende eintragen – `freigabe.zusaetzliche` | aktiv ab 17 |
+| Weitere Freigebende eintragen | jeder, der im Vorgang selbst als Freigebender steht |
 
 Belege liegen im Verzeichnis `SCANS_DIR` (in der `config.php` definieren, Verzeichnis anlegen und für den Webserver beschreibbar machen;
 Dateigröße begrenzen `upload_max_filesize` und `post_max_size` der PHP-Konfiguration). `download_scan.php` liefert Belege der Freigaben nur an Berechtigte aus.
