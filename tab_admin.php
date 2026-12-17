@@ -671,7 +671,7 @@ function openSection(id) {
             </div>
             <div class="form-row">
                 <div class="form-group">
-                    <label>Rolle:</label>
+                    <label>Rolle (nur Anzeige, steuert keine Rechte):</label>
                     <select name="role" required>
                         <option value="Mitglied">Mitglied</option>
                         <option value="Aktive">Aktive (aktiv 1–12)</option>
@@ -730,8 +730,14 @@ function openSection(id) {
             <div class="form-group">
                 <label class="checkbox-label">
                     <input type="checkbox" name="is_confidential" value="1">
-                    <span>Darf vertrauliche TOPs sehen</span>
+                    <span>Vertraulich-Flag: darf vertrauliche TOPs, Protokolle und interne Anträge sehen</span>
                 </label>
+            </div>
+            <div class="form-group" style="border:1px solid #ddd;border-radius:6px;padding:10px;">
+                <strong>Persönliche Flags</strong> <small style="color:#666;">(unabhängig von Rolle und Stufe; ohne Haken gilt die Ableitung aus Funktion/aktiv)</small>
+                <label class="checkbox-label"><input type="checkbox" name="flag_assistenz" value="1"><span>Assistenz – unterstützt den Vorstand (Sitzungen, Termine, ToDos, Beitritte verwalten)</span></label>
+                <label class="checkbox-label"><input type="checkbox" name="flag_kasse" value="1"><span>Kasse – Freigaben anlegen/bearbeiten, Import</span></label>
+                <label class="checkbox-label"><input type="checkbox" name="flag_pruefung" value="1"><span>Prüfung/Finanzen – Kassenprüfung, Finanz-Ressortleitung: sieht alle Freigaben</span></label>
             </div>
             <div class="form-group">
                 <label>Passwort:</label>
@@ -753,6 +759,7 @@ function openSection(id) {
                 <th>Funktion</th>
                 <th>Admin</th>
                 <th>Vertraulich</th>
+                <th title="Assistenz / Kasse / Prüfung">Assist. / Kasse / Prüf.</th>
                 <th>Aktionen</th>
             </tr>
         </thead>
@@ -767,6 +774,7 @@ function openSection(id) {
                     <td><?php echo isset($member['funktion']) && $member['funktion'] ? htmlspecialchars($member['funktion']) : '-'; ?></td>
                     <td><?php echo $member['is_admin'] ? '✅' : '❌'; ?></td>
                     <td><?php echo $member['is_confidential'] ? '✅' : '❌'; ?></td>
+                    <td style="white-space:nowrap;"><?php echo !empty($member['is_assistenz']) ? '✅' : '–'; ?> / <?php echo !empty($member['is_kasse']) ? '✅' : '–'; ?> / <?php echo !empty($member['is_pruefung']) ? '✅' : '–'; ?></td>
                     <td class="action-buttons">
                         <button class="btn-view" onclick="editMember(<?php echo $member['member_id']; ?>)">✏️</button>
                         <form method="POST" onsubmit="return confirm('Mitglied wirklich löschen?');">
@@ -805,7 +813,7 @@ function openSection(id) {
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label>Rolle:</label>
+                        <label>Rolle (nur Anzeige, steuert keine Rechte):</label>
                         <select name="role" id="edit_role" required>
                             <option value="Mitglied">Mitglied</option>
                         <option value="Aktive">Aktive (aktiv 1–12)</option>
@@ -864,8 +872,14 @@ function openSection(id) {
                 <div class="form-group">
                     <label class="checkbox-label">
                         <input type="checkbox" name="is_confidential" id="edit_is_confidential" value="1">
-                        <span>Darf vertrauliche TOPs sehen</span>
+                        <span>Vertraulich-Flag: darf vertrauliche TOPs, Protokolle und interne Anträge sehen</span>
                     </label>
+                </div>
+                <div class="form-group" style="border:1px solid #ddd;border-radius:6px;padding:10px;">
+                    <strong>Persönliche Flags</strong> <small style="color:#666;">(unabhängig von Rolle und Stufe)</small>
+                    <label class="checkbox-label"><input type="checkbox" name="flag_assistenz" id="edit_flag_assistenz" value="1"><span>Assistenz – unterstützt den Vorstand (Sitzungen, Termine, ToDos, Beitritte verwalten)</span></label>
+                    <label class="checkbox-label"><input type="checkbox" name="flag_kasse" id="edit_flag_kasse" value="1"><span>Kasse – Freigaben anlegen/bearbeiten, Import</span></label>
+                    <label class="checkbox-label"><input type="checkbox" name="flag_pruefung" id="edit_flag_pruefung" value="1"><span>Prüfung/Finanzen – Kassenprüfung, Finanz-Ressortleitung: sieht alle Freigaben</span></label>
                 </div>
                 <div class="form-group">
                     <label>Neues Passwort (leer lassen um nicht zu ändern):</label>
@@ -1631,6 +1645,9 @@ function editMember(memberId) {
         document.getElementById('edit_funktion').value = member.funktion || '';
         document.getElementById('edit_is_admin').checked = member.is_admin == 1;
         document.getElementById('edit_is_confidential').checked = member.is_confidential == 1;
+        document.getElementById('edit_flag_assistenz').checked = member.is_assistenz == 1;
+        document.getElementById('edit_flag_kasse').checked = member.is_kasse == 1;
+        document.getElementById('edit_flag_pruefung').checked = member.is_pruefung == 1;
         document.getElementById('edit_password').value = '';
         document.getElementById('edit-member-modal').classList.add('show');
     }
