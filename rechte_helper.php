@@ -102,7 +102,7 @@ function sv_rechte_katalog() {
         'antrag.entscheiden'            => ['Vorstandsabstimmungen: stimmberechtigt als Vorstand', '19,fn:Vo,fn:FVo,fn:FVv', false],
         'beitritt.entscheiden'          => ['Beitritte: Einspruch erheben / Vorgänge ansehen als Vorstand', '18-99', false],
         'antrag.intern_sehen'           => ['Interne Anträge sehen', 'vertraulich,18-99,fn:VA', true],
-        'antrag.korrigieren'            => ['Anträge: fremde korrigieren/bearbeiten', 'assistenz', true],
+        'antrag.korrigieren'            => ['Anträge: Texte korrigieren (A-Anträge, auch fremde; wie das Führungsteam)', '11-99,assistenz', true],
         'beitritt.vorbereiten'          => ['Beitritte: vorbereiten und eintragen', 'assistenz', true],
         'sitzung.fremde_verwalten'      => ['Sitzungen anderer: bearbeiten, löschen, duplizieren, Erinnerung senden', 'assistenz', true],
         'termin.alle_verwalten'         => ['Terminumfragen: alle sehen, ändern, löschen', 'assistenz', true],

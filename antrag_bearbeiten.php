@@ -1,7 +1,7 @@
 <?php
 /**
  * antrag_bearbeiten.php - Vollständige Antragsverwaltung mit kompaktem Layout
- * Rechte: aktiv > 10
+ * Rechte: antrag.korrigieren (aktiv > 10 oder Assistenz-Flag)
  */
 
 require_once 'session_config.php';
@@ -178,8 +178,8 @@ if (!$user) {
 }
 $user_aktiv = (int)($user['aktiv'] ?? 0);
 
-if ($user_aktiv <= 10) {
-    die("Keine Berechtigung. Sie benötigen aktiv > 10 um Anträge zu bearbeiten.");
+if (!darf(array_merge($user, ['aktiv' => $user_aktiv]), 'antrag.korrigieren')) {
+    die("Keine Berechtigung. Sie benötigen das Recht, Anträge zu korrigieren (aktiv > 10 oder Assistenz).");
 }
 
 $antrnr = $_GET['antrnr'] ?? '';

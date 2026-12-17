@@ -99,8 +99,8 @@ $ist_admin = ((int)($user['aktiv'] ?? 0) >= 19 || ($user['is_admin'] ?? 0) == 1)
 
 // Berechtigungsprüfung
 if ($prefix === 'A') {
-    // A-Anträge: Antragsteller oder Vorstand darf bearbeiten
-    $kann_bearbeiten = (($user['aktiv'] > 10) && ($antrag['antrst'] == $user['member_id'] || $user['aktiv'] >= 18));
+    // A-Anträge: wer das Recht antrag.korrigieren hat (Führungsteam ab aktiv 11, Assistenz), auch fremde
+    $kann_bearbeiten = darf($user, 'antrag.korrigieren');
 } elseif ($prefix === 'B') {
     // B-Anträge (in Abstimmung): nur Admins dürfen noch Texte bearbeiten
     $kann_bearbeiten = $ist_admin;
