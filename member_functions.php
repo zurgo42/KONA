@@ -325,12 +325,19 @@ if (!function_exists('get_all_members_OLD')) {
  * BEISPIEL:
  * echo get_role_display_name('gf');  // Ausgabe: "Geschäftsführung"
  */
-/** Stellt sicher, dass die Spalte svmembers.role den Wert 'aktive' zulässt (ENUM wird bei Bedarf erweitert) */
+/** Rolle in die gespeicherte Schreibweise bringen (Vorstand, GF, Assistenz, Fuehrungsteam, Aktive, Mitglied) */
+function sv_role_kanonisch($role) {
+    $map = ['vorstand' => 'Vorstand', 'gf' => 'GF', 'assistenz' => 'Assistenz', 'fuehrungsteam' => 'Fuehrungsteam', 'führungsteam' => 'Fuehrungsteam', 'aktive' => 'Aktive', 'mitglied' => 'Mitglied'];
+    return $map[strtolower(trim((string)$role))] ?? 'Mitglied';
+}
+
+/** Stellt sicher, dass svmembers.role die Werte groß geschrieben und mit 'Aktive' führt (ENUM wird bei Bedarf umgestellt) */
 function sv_role_enum_sicherstellen($pdo) {
     try {
         $c = $pdo->query("SHOW COLUMNS FROM svmembers LIKE 'role'")->fetch(PDO::FETCH_ASSOC);
-        if ($c && stripos($c['Type'], 'enum(') === 0 && stripos($c['Type'], "'aktive'") === false) {
-            $pdo->exec("ALTER TABLE svmembers MODIFY role ENUM('vorstand','gf','assistenz','fuehrungsteam','aktive','Mitglied') NOT NULL");
+        // Einheitlich groß geschrieben speichern (Reihenfolge bleibt, bestehende Werte werden umgeschrieben)
+        if ($c && stripos($c['Type'], 'enum(') === 0 && strpos($c['Type'], "'Aktive'") === false) {
+            $pdo->exec("ALTER TABLE svmembers MODIFY role ENUM('Vorstand','GF','Assistenz','Fuehrungsteam','Aktive','Mitglied') NOT NULL");
         }
     } catch (\Throwable $e) { error_log('role-ENUM: ' . $e->getMessage()); }
 }
@@ -345,7 +352,8 @@ function get_role_display_name($role_code) {
         'mitglied' => 'Mitglied'
     ];
 
-    return $displayNames[strtolower($role_code)] ?? 'Mitglied';
+    $k = strtolower((string)$role_code);
+    return $displayNames[$k] ?? ($k !== '' ? ucfirst($k) : 'Mitglied');
 }
 
 /**

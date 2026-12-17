@@ -455,7 +455,7 @@ function openSection(id) {
                             <option value="">-- Bitte wählen --</option>
                             <?php foreach ($members as $m): ?>
                                 <option value="<?php echo $m['member_id']; ?>">
-                                    <?php echo htmlspecialchars($m['first_name'] . ' ' . $m['last_name'] . ' (' . $m['role'] . ')'); ?>
+                                    <?php echo htmlspecialchars($m['first_name'] . ' ' . $m['last_name'] . ' (' . get_role_display_name($m['role']) . ')'); ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -595,7 +595,7 @@ function openSection(id) {
                             <select name="assigned_to_member_id" id="edit_todo_assigned_to" required>
                                 <?php foreach ($members as $m): ?>
                                     <option value="<?php echo $m['member_id']; ?>">
-                                        <?php echo htmlspecialchars($m['first_name'] . ' ' . $m['last_name'] . ' (' . $m['role'] . ')'); ?>
+                                        <?php echo htmlspecialchars($m['first_name'] . ' ' . $m['last_name'] . ' (' . get_role_display_name($m['role']) . ')'); ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -674,11 +674,11 @@ function openSection(id) {
                     <label>Rolle:</label>
                     <select name="role" required>
                         <option value="Mitglied">Mitglied</option>
-                        <option value="aktive">Aktive (aktiv 1–12)</option>
-                        <option value="fuehrungsteam">Führungsteam</option>
-                        <option value="assistenz">Assistenz</option>
-                        <option value="gf">Geschäftsführung</option>
-                        <option value="vorstand">Vorstand</option>
+                        <option value="Aktive">Aktive (aktiv 1–12)</option>
+                        <option value="Fuehrungsteam">Führungsteam</option>
+                        <option value="Assistenz">Assistenz</option>
+                        <option value="GF">Geschäftsführung</option>
+                        <option value="Vorstand">Vorstand</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -762,7 +762,7 @@ function openSection(id) {
                     <td><?php echo $member['member_id']; ?></td>
                     <td><?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name']); ?></td>
                     <td><?php echo htmlspecialchars($member['email']); ?></td>
-                    <td><?php echo htmlspecialchars($member['role']); ?></td>
+                    <td><?php echo htmlspecialchars(get_role_display_name($member['role'])); ?></td>
                     <td><?php echo isset($member['aktiv']) ? $member['aktiv'] : '1'; ?></td>
                     <td><?php echo isset($member['funktion']) && $member['funktion'] ? htmlspecialchars($member['funktion']) : '-'; ?></td>
                     <td><?php echo $member['is_admin'] ? '✅' : '❌'; ?></td>
@@ -808,11 +808,11 @@ function openSection(id) {
                         <label>Rolle:</label>
                         <select name="role" id="edit_role" required>
                             <option value="Mitglied">Mitglied</option>
-                        <option value="aktive">Aktive (aktiv 1–12)</option>
-                            <option value="fuehrungsteam">Führungsteam</option>
-                            <option value="assistenz">Assistenz</option>
-                            <option value="gf">Geschäftsführung</option>
-                            <option value="vorstand">Vorstand</option>
+                        <option value="Aktive">Aktive (aktiv 1–12)</option>
+                            <option value="Fuehrungsteam">Führungsteam</option>
+                            <option value="Assistenz">Assistenz</option>
+                            <option value="GF">Geschäftsführung</option>
+                            <option value="Vorstand">Vorstand</option>
                         </select>
                     </div>
                     <div class="form-group">
@@ -1031,7 +1031,7 @@ function openSection(id) {
                     <select name="absence_member_id" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
                         <?php foreach ($members as $member): ?>
                             <option value="<?php echo $member['member_id']; ?>">
-                                <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['role'] . ')'); ?>
+                                <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -1054,7 +1054,7 @@ function openSection(id) {
                         <option value="">-- Keine Vertretung --</option>
                         <?php foreach ($members as $member): ?>
                             <option value="<?php echo $member['member_id']; ?>">
-                                <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['role'] . ')'); ?>
+                                <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -1116,7 +1116,7 @@ function openSection(id) {
                             <td style="padding: 10px;">
                                 <strong><?php echo htmlspecialchars($abs['first_name'] . ' ' . $abs['last_name']); ?></strong>
                                 <br>
-                                <small style="color: #666;"><?php echo htmlspecialchars($abs['role']); ?></small>
+                                <small style="color: #666;"><?php echo htmlspecialchars(get_role_display_name($abs['role'])); ?></small>
                             </td>
                             <td style="padding: 10px;">
                                 <?php echo date('d.m.Y', strtotime($abs['start_date'])); ?>

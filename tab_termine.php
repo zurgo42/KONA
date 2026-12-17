@@ -758,7 +758,7 @@ if (isset($_SESSION['error'])) {
                                        value="<?php echo $member['member_id']; ?>"
                                        class="poll-participant-checkbox"
                                        data-role="<?php echo htmlspecialchars($member['role']); ?>">
-                                <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . $member['role'] . ')'); ?>
+                                <?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name'] . ' (' . get_role_display_name($member['role']) . ')'); ?>
                             </label>
                         <?php endforeach; ?>
                     </div>

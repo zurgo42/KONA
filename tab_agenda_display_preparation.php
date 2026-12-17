@@ -255,7 +255,7 @@ if ($can_move_tops) {
                             $style = $has_absence ? 'background: #fff3cd; padding: 5px; border-left: 3px solid #ffc107; margin-bottom: 5px;' : '';
                         ?>
                             <li style="<?php echo $style; ?>">
-                                <?php echo htmlspecialchars($cp['first_name'] . ' ' . $cp['last_name'] . ' (' . $cp['role'] . ')'); ?>
+                                <?php echo htmlspecialchars($cp['first_name'] . ' ' . $cp['last_name'] . ' (' . get_role_display_name($cp['role']) . ')'); ?>
                                 <?php if ($has_absence): ?>
                                     <br><small style="color: #856404;">
                                         <?php foreach ($member_absences[$cp['member_id']] as $abs): ?>

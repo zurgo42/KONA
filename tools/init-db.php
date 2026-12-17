@@ -48,7 +48,7 @@ try {
         password_hash VARCHAR(255) NOT NULL,
         first_name VARCHAR(100) NOT NULL,
         last_name VARCHAR(100) NOT NULL,
-        role ENUM('vorstand', 'gf', 'assistenz', 'fuehrungsteam', 'aktive', 'Mitglied') NOT NULL,
+        role ENUM('Vorstand', 'GF', 'Assistenz', 'Fuehrungsteam', 'Aktive', 'Mitglied') NOT NULL,
         aktiv INT DEFAULT 1 COMMENT 'Berechtigungslevel 0-19: 0=öffentlich, 10=Aktive, 15=RL, 18=GF, 19=Vorstand (siehe PERMISSIONS.md)',
         funktion VARCHAR(10) DEFAULT NULL COMMENT 'Funktion: Vo,FVo,FVv,GF,VA,RL,PL,JT,TM,FP,SV,MB,Ka,Orga,AD,Rx,Vx,Xx (siehe PERMISSIONS.md)',
         is_admin TINYINT(1) DEFAULT 0,
