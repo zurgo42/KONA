@@ -116,9 +116,9 @@ function sv_rechte_katalog() {
         'nachrichten.sehen'             => ['Nachrichten (Benachrichtigungen) sehen', '8-99', true],
         'freigabe.kasse'                => ['Freigaben: Kasse (Vorgänge bearbeiten)', 'kasse', true],
         'freigabe.import'               => ['Freigaben: Import aus dem Altsystem', 'kasse', true],
-        'freigabe.alle_sehen'           => ['Freigaben: alle Vorgänge sehen', '19,fn:FVo,fn:FVv,kasse,pruefung', true],
-        'freigabe.finanz'               => ['Freigaben: Finanzvorstand und Vertretung', 'fn:FVo,fn:FVv', false],
-        'freigabe.spezial'              => ['Freigaben: Spezialfreigaben', '8-99', true],
+        'freigabe.alle_sehen'           => ['Freigaben: alle Vorgänge sehen', '18-99,fn:FVo,fn:FVv,kasse,pruefung', true],
+        'freigabe.freigeben'            => ['Freigaben: eigene Freigaben bearbeiten', 'pruefung,8,11-99,kasse', true],
+        'freigabe.zusaetzliche'         => ['Freigaben: weitere Freigebende eintragen', '17-99', false],
         'freigabe.liste'                => ['Freigaben: Liste und Menüpunkt sehen', '8-99,kasse,pruefung', true],
     ];
 }
@@ -163,8 +163,8 @@ function sv_darf($pdo, $user, $recht) {
     $kat = sv_rechte_katalog();
     if (!is_array($user) || !isset($kat[$recht])) return false;
     if ($kat[$recht][2] && !empty($user['is_admin'])) return true;
-    $specs = sv_rechte_specs($pdo);
-    $p = sv_recht_parse($specs[$recht]);
+    if ($pdo instanceof PDO) { $specs = sv_rechte_specs($pdo); $spec = $specs[$recht]; } else { $spec = $kat[$recht][1]; }
+    $p = sv_recht_parse($spec);
     if ($p === null) return false;
     $a = (int)($user['aktiv'] ?? 0);
     foreach ($p['stufen'] as $b) if ($a >= $b[0] && $a <= $b[1]) return true;
@@ -180,7 +180,7 @@ function sv_darf($pdo, $user, $recht) {
 /** Kurzform ohne $pdo-Parameter (nutzt die globale Datenbankverbindung) */
 if (!function_exists('darf')) {
     function darf($user, $recht) {
-        return sv_darf($GLOBALS['pdo'], $user, $recht);
+        return sv_darf($GLOBALS['pdo'] ?? null, $user, $recht);
     }
 }
 

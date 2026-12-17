@@ -35,14 +35,14 @@ PHP-Erweiterungen `curl` und `zip` werden gebraucht. Der Abruf läuft täglich a
 außerdem per Knopf „Daten jetzt abrufen“ (Kasse). Geholt werden die letzten 14 Tage; schon vorhandene Vorgänge
 (gleiche `ereignr` und `lrefnr`) werden übersprungen. Ein Bericht geht an die in den Einstellungen genannte Mailadresse.
 
-## Rechte (Stufe `aktiv` der Mitglieder wie im VTool)
+## Rechte (Rechtekatalog `freigabe.*`, Flags Kasse und Prüfung; im Admin-Bereich unter „Rechte“ einstellbar)
 | Funktion | Wer |
 |---|---|
-| Kasse (Importdaten sichten, Freigaben anlegen/bearbeiten, bezahlt/stornieren) | aktiv 2, aktiv 18 (GF), Funktion „Ka“, Admin |
-| Eigene Freigaben bearbeiten | aktiv 3, 8, über 10 sowie Kasse |
-| Liste „Zahlungen zeigen“ | wie Freigaben, zusätzlich aktiv 2 |
-| Alle Vorgänge in der Liste | aktiv ab 17, aktiv 2 und 3, Kasse |
-| Weitere Freigebende eintragen | aktiv ab 17 |
+| Kasse (Importdaten sichten, Freigaben anlegen/bearbeiten, bezahlt/stornieren) – `freigabe.kasse` | Flag Kasse (abgeleitet: aktiv 2 oder Funktion „Ka“), Admin; GF nur, wenn ihm das Flag gegeben wird |
+| Eigene Freigaben bearbeiten – `freigabe.freigeben` | Flag Prüfung (abgeleitet: aktiv 3 oder 17, Funktion FP), aktiv 8, ab 11, Kasse |
+| Liste „Zahlungen zeigen“, Menüpunkt – `freigabe.liste` | aktiv ab 8, Kasse, Prüfung |
+| Alle Vorgänge in der Liste – `freigabe.alle_sehen` | aktiv ab 18, Funktion FVo/FVv, Kasse, Prüfung |
+| Weitere Freigebende eintragen – `freigabe.zusaetzliche` | aktiv ab 17 |
 
 Belege liegen im Verzeichnis `SCANS_DIR` (in der `config.php` definieren, Verzeichnis anlegen und für den Webserver beschreibbar machen;
 Dateigröße begrenzen `upload_max_filesize` und `post_max_size` der PHP-Konfiguration). `download_scan.php` liefert Belege der Freigaben nur an Berechtigte aus.

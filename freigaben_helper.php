@@ -130,42 +130,41 @@ function freigaben_config_speichern($pdo, $schwelle, $mail, $import_aktiv = fals
     if ($offene_jahre !== null) freigaben_config_setzen($pdo, 'offene_jahre', max(0, (int)$offene_jahre), 'Freigaben: Offene Vorgänge der letzten n Jahre zeigen (0 = alle)');
 }
 
-// ---------------------------------------------------------------- Rechte (aktiv: 2=Kasse, 3=Finanzprüfer, 8=Spezialfreigaben, 11+=Projekt-/Ressortleitung, 17=FinKo, 18=GF, 19=Vorstand)
+require_once __DIR__ . '/rechte_helper.php';
+
+// ---------------------------------------------------------------- Rechte (Katalog in rechte_helper.php: freigabe.*; Flags is_kasse, is_pruefung)
 
 function fg_aktiv($u) { return (int)($u['aktiv'] ?? 0); }
 
-/** Kasse, GF, Admin */
+/** Kasse (Flag is_kasse, auch Admin); Rechte siehe rechte_helper.php: freigabe.kasse */
 function freigaben_ist_kasse($u) {
-    return fg_aktiv($u) === 2 || fg_aktiv($u) === 18 || ($u['funktion'] ?? '') === 'Ka' || (int)($u['is_admin'] ?? 0) === 1;
+    return darf($u, 'freigabe.kasse');
 }
-/** Kasse im engeren Sinn (aktiv 2 oder Funktion Ka) - ohne GF und Admin */
+/** Kasse im engeren Sinn (Flag is_kasse) - ohne Admin */
 function freigaben_ist_kasse_streng($u) {
-    return fg_aktiv($u) === 2 || ($u['funktion'] ?? '') === 'Ka';
+    return !empty($u['is_kasse']);
 }
 /** Importierte Daten: nur Kasse und User mit Admin-Flag */
 function freigaben_darf_import($u) {
-    return freigaben_ist_kasse_streng($u) || (int)($u['is_admin'] ?? 0) === 1;
+    return darf($u, 'freigabe.import');
 }
 /** Eigene Freigaben bearbeiten */
 function freigaben_darf_freigeben($u) {
-    $a = fg_aktiv($u);
-    return $a === 3 || $a === 8 || $a > 10 || freigaben_ist_kasse($u);
+    return darf($u, 'freigabe.freigeben');
 }
 /** Liste "Zahlungen zeigen" */
 function freigaben_darf_liste($u) {
-    $a = fg_aktiv($u);
-    return $a === 2 || $a === 3 || $a >= 8 || freigaben_ist_kasse($u);
+    return darf($u, 'freigabe.liste');
 }
 /** Darf alle Vorgänge sehen (nicht nur die eigenen) */
 function freigaben_sieht_alle($u) {
-    $a = fg_aktiv($u);
-    return $a >= 17 || $a === 2 || $a === 3 || freigaben_ist_kasse($u);
+    return darf($u, 'freigabe.alle_sehen');
 }
 /** Vorstände/GF/FinKo dürfen weitere Freigebende eintragen */
-function freigaben_darf_zusaetzliche($u) { return fg_aktiv($u) >= 17; }
+function freigaben_darf_zusaetzliche($u) { return darf($u, 'freigabe.zusaetzliche'); }
 function freigaben_darf_tab_sehen($u) { return freigaben_darf_liste($u); }
-/** Menüpunkt "Freigaben" in der Hauptleiste: aktiv >= 8, aktiv = 3 (Finanzprüfer) und aktiv = 2 (Kasse) */
-function freigaben_menue_sichtbar($u) { $a = fg_aktiv($u); return $a >= 8 || $a === 3 || $a === 2; }
+/** Menüpunkt "Freigaben" in der Hauptleiste */
+function freigaben_menue_sichtbar($u) { return darf($u, 'freigabe.liste'); }
 
 // ---------------------------------------------------------------- Hilfsfunktionen
 
