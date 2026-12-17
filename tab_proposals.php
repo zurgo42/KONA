@@ -15,6 +15,7 @@ $user_aktiv = (int)($user_berecht['aktiv'] ?? ($current_user['aktiv'] ?? 0));
 $kann_intern_sehen = darf(array_merge($current_user, ['aktiv' => $user_aktiv, 'funktion' => ($user_berecht['Funktion'] ?? ($current_user['funktion'] ?? ''))]), 'antrag.intern_sehen');
 $ist_admin = ($user_aktiv >= 19 || ($current_user['is_admin'] ?? 0) == 1);
 $kann_korrigieren = darf(array_merge($current_user, ['aktiv' => $user_aktiv]), 'antrag.korrigieren');
+$kann_fuehrung_sehen = darf(array_merge($current_user, ['aktiv' => $user_aktiv]), 'antrag.fuehrung_sehen');
 
 // POST-Verarbeitung für permanentes Löschen
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_permanent']) && $ist_admin) {
@@ -73,6 +74,10 @@ if ($filter_bart !== 'all') {
 // Interne Anträge nur für Berechtigte
 if (!$kann_intern_sehen) {
     $sql .= " AND (a.int_ext IS NULL OR a.int_ext != 'i')";
+}
+// Nicht öffentliche (Führung): Führungsteam-Recht oder Intern-Recht
+if (!$kann_fuehrung_sehen && !$kann_intern_sehen) {
+    $sql .= " AND (a.int_ext IS NULL OR a.int_ext != 'n')";
 }
 
 // Suchfilter

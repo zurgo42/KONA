@@ -130,12 +130,14 @@ function beitritte_darf_eintragen($pdo, $user) {
 function beitritte_darf_laufende_sehen($pdo, $user) {
     return beitritte_darf_eintragen($pdo, $user)
         || ($user['is_confidential'] ?? 0) == 1
-        || beitritte_darf_einspruch($user);
+        || beitritte_darf_einspruch($user)
+        || darf($user, 'beitritt.sehen');
 }
 
-/** Menüpunkt und untere Tabelle: alle mit aktiv > 0 */
-function beitritte_darf_tab_sehen($user) {
-    return (int)($user['aktiv'] ?? 0) > 0;
+/** Menüpunkt und untere Tabelle (erfolgte Beitritte): Recht beitritt.sehen, Vorbereitende, Vorstand/GF, Verwaltung */
+function beitritte_darf_tab_sehen($user, $pdo = null) {
+    return darf($user, 'beitritt.sehen') || darf($user, 'beitritt.vorbereiten') || darf($user, 'beitritt.entscheiden')
+        || ($pdo && beitritte_ist_verwaltung($pdo, $user));
 }
 
 // ---------------------------------------------------------------- Daten
