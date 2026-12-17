@@ -228,6 +228,10 @@ if (($antrag['int_ext'] ?? '') === 'i' && !$kann_intern_sehen) {
     die("⚠️ Keine Berechtigung. Dieser Antrag ist intern.<br><br>" .
         "<a href='index.php?tab=proposals'>← Zurück zur Liste</a>");
 }
+if (($antrag['int_ext'] ?? '') === 'n' && !$kann_intern_sehen && !darf(array_merge($user, ['aktiv' => $user_aktiv]), 'antrag.fuehrung_sehen')) {
+    die("⚠️ Keine Berechtigung. Dieser Antrag ist nicht öffentlich (nur Führung).<br><br>" .
+        "<a href='index.php?tab=proposals'>← Zurück zur Liste</a>");
+}
 
 if ($prefix === 'B') {
     // B-Anträge (in Abstimmung): nur Admins dürfen noch Texte bearbeiten

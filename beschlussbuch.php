@@ -155,6 +155,9 @@ $sql = "SELECT b.* FROM " . TABLE_BESCHLUESSE . " b WHERE b.antrnr LIKE 'VS%'";
 // Sichtbarkeits-Filter für nicht-berechtigte User
 if (!$kann_intern_sehen) {
     $sql .= " AND (b.int_ext IS NULL OR b.int_ext = '' OR b.int_ext != 'i')";
+    if (!darf($user, 'antrag.fuehrung_sehen')) {
+        $sql .= " AND (b.int_ext IS NULL OR b.int_ext = '' OR b.int_ext != 'n')";
+    }
 }
 
 $params = [];

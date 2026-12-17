@@ -71,6 +71,9 @@ $kann_intern_sehen = darf($user, 'antrag.intern_sehen');
 if ($antrag['int_ext'] === 'i' && !$kann_intern_sehen) {
     die("Keine Berechtigung.");
 }
+if ($antrag['int_ext'] === 'n' && !$kann_intern_sehen && !darf($user, 'antrag.fuehrung_sehen')) {
+    die("Keine Berechtigung.");
+}
 
 // Verfügungsberechtigte über Adapter laden
 $verf1_name = $verf2_name = '';

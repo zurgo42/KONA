@@ -1002,7 +1002,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <!-- Beitritte spezieller Mitglieder (Modul 'beitritte'; rot für Vorstand/GF bei Hinweisen auf entgegenstehende Erkenntnisse) -->
         <?php
         require_once 'beitritte_helper.php';
-        if (sv_module_enabled($pdo, 'beitritte') && sv_tab_erlaubt($pdo, $current_user, 'beitritte') && beitritte_darf_tab_sehen($current_user)):
+        if (sv_module_enabled($pdo, 'beitritte') && sv_tab_erlaubt($pdo, $current_user, 'beitritte') && beitritte_darf_tab_sehen($current_user, $pdo)):
             $bt_rot = beitritte_menue_rot($pdo, $current_user); ?>
         <a href="?tab=beitritte" class="<?php echo $active_tab === 'beitritte' ? 'active' : ''; ?>"
            <?php if ($bt_rot): ?>style="background:#c62828;color:#fff;" title="Offener Beitrittswunsch mit entgegenstehenden Erkenntnissen"<?php endif; ?>>

@@ -181,7 +181,7 @@ $bt_td = 'padding:8px;border-bottom:1px solid #eee;vertical-align:top;';
 </div>
 <?php endif; ?>
 
-<?php if (beitritte_darf_tab_sehen($current_user)): $erfolgte = beitritte_erfolgte($pdo); ?>
+<?php if (beitritte_darf_tab_sehen($current_user, $pdo)): $erfolgte = beitritte_erfolgte($pdo); ?>
 <div style="background:white;padding:20px;border-radius:8px;margin-bottom:30px;box-shadow:0 2px 4px rgba(0,0,0,0.1);overflow-x:auto;">
     <h3>Erfolgte Aufnahmen der letzten 10 Wochen</h3>
     <?php if (!$erfolgte && !$bt_keine): ?>
