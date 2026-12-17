@@ -114,11 +114,10 @@ function sv_rechte_katalog() {
         'text.bearbeiten'               => ['Gemeinsame Texte bearbeiten', '11-99', true],
         'sitzung.einladungsliste_wie_gf'=> ['In der Einladungsliste wie die Geschäftsführung geführt', '16-99', false],
         'nachrichten.sehen'             => ['Nachrichten (Benachrichtigungen) sehen', '8-99', true],
-        'freigabe.kasse'                => ['Freigaben: Kasse (Vorgänge bearbeiten)', 'kasse', true],
+        'freigabe.kasse'                => ['Freigaben: Kasse (Vorgänge anlegen und bearbeiten, nicht per Admin-Flag)', 'kasse', false],
         'freigabe.import'               => ['Freigaben: Import aus dem Altsystem', 'kasse', true],
         'freigabe.alle_sehen'           => ['Freigaben: alle Vorgänge sehen', '18-99,fn:FVo,fn:FVv,kasse,pruefung', true],
-        'freigabe.freigeben'            => ['Freigaben: eigene Freigaben bearbeiten', 'pruefung,8,11-99,kasse', true],
-        'freigabe.zusaetzliche'         => ['Freigaben: weitere Freigebende eintragen', '17-99', false],
+        'freigabe.freigeben'            => ['Freigaben: eigene Freigaben bearbeiten', 'pruefung,8,11-99,kasse', false],
         'freigabe.liste'                => ['Freigaben: Liste und Menüpunkt sehen', '8-99,kasse,pruefung', true],
     ];
 }

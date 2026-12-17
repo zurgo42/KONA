@@ -11,7 +11,7 @@ $fg_user = $current_user;
 $fg_kasse = freigaben_ist_kasse($fg_user);
 $fg_ansicht = $_GET['ansicht'] ?? 'meine';
 if (!in_array($fg_ansicht, ['meine', 'liste', 'import', 'offene', 'edit'], true)) $fg_ansicht = 'meine';
-if (in_array($fg_ansicht, ['import', 'offene', 'edit'], true) && !$fg_kasse) $fg_ansicht = 'meine';
+if (in_array($fg_ansicht, ['offene', 'edit'], true) && !$fg_kasse) $fg_ansicht = 'meine';
 $fg_import = freigaben_import_aktiv($pdo);   // Datenimport ist vereinsspezifisch und per Admin-Schalter zu aktivieren
 if ($fg_ansicht === 'import' && (!$fg_import || !freigaben_darf_import($fg_user))) $fg_ansicht = 'meine';
 if ($fg_ansicht === 'meine' && !freigaben_darf_freigeben($fg_user)) $fg_ansicht = 'liste';
@@ -173,7 +173,7 @@ if ($fg_ansicht === 'meine'):
     $me = (int)$fg_user['member_id'];
     $kandidaten = [];
     if (freigaben_darf_zusaetzliche($fg_user)) {
-        foreach (get_all_members($pdo) as $m) { $a = (int)($m['aktiv'] ?? 0); if ($a === 3 || $a === 8 || $a > 10) $kandidaten[] = $m; }
+        foreach (get_all_members($pdo) as $m) { if (freigaben_darf_freigeben($m)) $kandidaten[] = $m; }
         usort($kandidaten, function ($x, $y) { return strcasecmp($x['last_name'] . $x['first_name'], $y['last_name'] . $y['first_name']); });
     }
 ?>
@@ -187,7 +187,7 @@ if ($fg_ansicht === 'meine'):
     <?php if (!$offen): ?>
         <p style="color:#2e7d32;"><strong>Aktuell keine Freigaben offen.</strong></p>
     <?php else: ?>
-    <?php if (freigaben_darf_zusaetzliche($fg_user)): ?><p style="font-size:13px;color:#8a5a00;">Nur Vorstand/GF/FinKo: Falls du selbst nicht zuständig bist, trage zuerst die stattdessen oder zusätzlich Freigebenden ein; wenn du als Erstes „N“ wählst, siehst du den Vorgang danach nicht mehr.</p><?php endif; ?>
+    <?php if (freigaben_darf_zusaetzliche($fg_user)): ?><p style="font-size:13px;color:#8a5a00;">Falls du selbst nicht zuständig bist, trage zuerst die stattdessen oder zusätzlich Freigebenden ein; wenn du als Erstes „N“ wählst, siehst du den Vorgang danach nicht mehr.</p><?php endif; ?>
     <form method="POST" action="?tab=freigaben">
         <input type="hidden" name="freigaben_aktion" value="voten">
         <table style="width:100%;border-collapse:collapse;">
@@ -249,7 +249,7 @@ elseif ($fg_ansicht === 'liste'):
     $in = array_values(array_intersect((array)($_GET['in'] ?? []), ['empf', 'stichw', 'bemerk']));
     if (!isset($_GET['stichwort'])) $in = ['empf', 'bemerk'];
     $alle = freigaben_sieht_alle($fg_user);
-    $standard = (in_array((int)$fg_user['aktiv'], [2, 3], true) || $fg_kasse) ? 'alle' : 'eigene';   // Kasse/Finanzprüfer starten mit allen
+    $standard = (!empty($fg_user['is_kasse']) || !empty($fg_user['is_pruefung']) || $fg_kasse) ? 'alle' : 'eigene';   // Kasse/Finanzprüfer starten mit allen
     $nur_eigene = $alle ? (($_GET['filter'] ?? $standard) === 'eigene') : true;
     $f = ['start' => $start, 'ende' => $ende, 'stichwort' => (string)($_GET['stichwort'] ?? ''), 'in' => $in, 'nur_eigene' => $nur_eigene,
           'auch_offene' => !empty($_GET['offene']), 'auf' => (($_GET['order'] ?? '0') === '1')];

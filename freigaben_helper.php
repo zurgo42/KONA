@@ -160,8 +160,8 @@ function freigaben_darf_liste($u) {
 function freigaben_sieht_alle($u) {
     return darf($u, 'freigabe.alle_sehen');
 }
-/** Vorstände/GF/FinKo dürfen weitere Freigebende eintragen */
-function freigaben_darf_zusaetzliche($u) { return darf($u, 'freigabe.zusaetzliche'); }
+/** Weitere Freigebende eintragen: jeder, der in dem Vorgang selbst als Freigebender steht (die Aufrufer arbeiten nur mit den eigenen Vorgängen) */
+function freigaben_darf_zusaetzliche($u) { return freigaben_darf_freigeben($u); }
 function freigaben_darf_tab_sehen($u) { return freigaben_darf_liste($u); }
 /** Menüpunkt "Freigaben" in der Hauptleiste */
 function freigaben_menue_sichtbar($u) { return darf($u, 'freigabe.liste'); }
