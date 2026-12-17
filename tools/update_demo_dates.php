@@ -296,6 +296,47 @@ function demo_shift_timeline($pdo, $delta) {
     demo_shift_table($pdo, 'svcollab_text_paragraphs', ['last_edited_at', 'created_at'], $delta);
     demo_shift_table($pdo, 'svcollab_text_versions', ['created_at'], $delta);
     demo_shift_table($pdo, 'svcollab_text_participants', ['last_seen', 'joined_at'], $delta);
+    demo_shift_freigaben($pdo, $delta);
+}
+
+/**
+ * Zahlungsfreigaben (Tabelle freigabe): Datumsangaben sind Texte (Y.m.d bzw. 'Y.m.d - H:i', in der Bemerkung d.m.Y),
+ * daher in PHP verschieben. Die Belegnummer BNr<Jahr><n> folgt dem Jahr des Vorgangsdatums.
+ */
+function demo_shift_freigaben($pdo, $delta) {
+    if ((int)$delta === 0) return;
+    try {
+        $rows = $pdo->query("SELECT * FROM freigabe")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        return;   // Tabelle fehlt (Modul nie benutzt)
+    }
+    $days = ($delta >= 0 ? '+' : '') . (int)$delta . ' days';
+    $shift = function ($v) use ($days) {
+        if ($v === null || !preg_match('/^(\d{4})\.(\d{2})\.(\d{2})(.*)$/s', (string)$v, $m)) return $v;
+        return date('Y.m.d', strtotime($days, mktime(12, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1]))) . $m[4];
+    };
+    foreach ($rows as $r) {
+        $set = [];
+        foreach (['feld2', 'bezahlt', 'log', 'datumscan', 'df1', 'df2', 'df3', 'df4', 'df5', 'df6'] as $c) {
+            if (!array_key_exists($c, $r) || !preg_match('/^\d{4}\.\d{2}\.\d{2}/', (string)$r[$c])) continue;
+            $set[$c] = $shift($r[$c]);
+        }
+        if (!empty($r['bemerkung'])) {
+            $set['bemerkung'] = preg_replace_callback('/\b(\d{2})\.(\d{2})\.(\d{4})\b/', function ($m) use ($days) {
+                return date('d.m.Y', strtotime($days, mktime(12, 0, 0, (int)$m[2], (int)$m[1], (int)$m[3])));
+            }, $r['bemerkung']);
+        }
+        $beleg = $r['belegnr'];
+        if (!empty($set['feld2']) && preg_match('/^BNr(\d{4})(\d+)$/', (string)$beleg, $m)) {
+            $beleg = 'BNr' . substr($set['feld2'], 0, 4) . $m[2];
+        }
+        if ($beleg !== $r['belegnr']) $set['belegnr'] = $beleg;
+        if (!$set) continue;
+        $sql = []; $par = [];
+        foreach ($set as $c => $v) { $sql[] = "`$c` = ?"; $par[] = $v; }
+        $par[] = $r['belegnr'];
+        try { $pdo->prepare("UPDATE freigabe SET " . implode(', ', $sql) . " WHERE belegnr = ?")->execute($par); } catch (Exception $e) { error_log('Demo date update (freigabe): ' . $e->getMessage()); }
+    }
 }
 
 /**

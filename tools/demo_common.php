@@ -111,10 +111,10 @@ define('DEMO_ALLOWED_MAIL_DOMAINS', ['example.com', 'example.org', 'example.net'
  *  fuehrungsteam   | 14-17   | RL (14/15/17)              | aktiv >= 14 darf bei V/R-Anträgen abstimmen;
  *                  |         |                            | nur RL ist in BerechtigteAdapter::shouldInclude() enthalten (PL/TM nicht)
  *  mitglied        | 0-10    | FP (3), AD (10), Vx (0),   | keine Funktion-Rolle, nur Lesen/Terminumfragen
- *                  |         | Ka (9), ohne Funktion (5)  | (Ka: Kasse über Flag is_kasse)
+ *                  |         | Ka (2), ohne Funktion (0)  | (Ka: Kasse über Flag is_kasse)
  *
  * Flags (svmembers.is_admin / is_confidential == berechtigte.sv_admin / sv_confidential):
- * Admin sind nur Max (Finanzvorstand) und Mia (technischer Admin AD, ohne Vertraulich-Flag); GF und Assistenz
+ * Admin sind nur Julia (GF) und Mia (technischer Admin AD, ohne Vertraulich-Flag); Vorstand und Assistenz
  * haben ihre Rechte über Stufe bzw. das Flag is_assistenz (aus VA/SV abgeleitet). Vertraulich (Flag) sind
  * vorstand, gf, assistenz und die Ressortleitung Finanzen.
  */
@@ -123,8 +123,8 @@ define('DEMO_ROLE_MAPPING', [
     'gf'            => ['aktiv' => [18],         'funktion' => ['GF']],
     'assistenz'     => ['aktiv' => [17, 11],     'funktion' => ['VA', 'SV']],
     'fuehrungsteam' => ['aktiv' => [14, 15, 17], 'funktion' => ['RL']],
-    'mitglied'      => ['aktiv' => [0],          'funktion' => ['Vx']],
-    'aktive'        => ['aktiv' => [3, 5, 9, 10], 'funktion' => ['FP', 'AD', 'Ka', null]],
+    'mitglied'      => ['aktiv' => [0],          'funktion' => ['Vx', null]],
+    'aktive'        => ['aktiv' => [2, 3, 10],   'funktion' => ['FP', 'AD', 'Ka']],
 ]);
 
 /**
