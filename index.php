@@ -983,7 +983,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <?php
         // Prüfen ob User Zugriff hat (Mitglieder niemals)
         $user_role = strtolower($current_user['role'] ?? '');
-        $has_texte_access = in_array($user_role, ['vorstand', 'gf', 'assistenz', 'fuehrungsteam']) && $user_role !== 'mitglied';
+        $has_texte_access = in_array($user_role, ['vorstand', 'gf', 'assistenz', 'fuehrungsteam']) && !in_array($user_role, ['mitglied', 'aktive'], true);
 
         if ($has_texte_access && sv_module_enabled($pdo, 'texte') && sv_tab_erlaubt($pdo, $current_user, 'texte')):
         ?>
@@ -1032,7 +1032,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <?php endif; ?>
 
         <!-- Benachrichtigungs-Center -->
-        <?php include 'notification_center.php'; ?>
+        <?php if ((int)($current_user['aktiv'] ?? 0) > 7) include 'notification_center.php'; /* Nachrichten erst ab aktiv > 7 */ ?>
 
         <!-- Admin-Tab (nur für Admins sichtbar) -->
         <?php if ($current_user['is_admin']): ?>

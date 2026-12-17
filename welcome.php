@@ -256,6 +256,8 @@ if (isset($_GET['demo_email'])) {
                 ['mv_beschluesse', '📜', 'MV-Beschlüsse', 'Beschlüsse der Mitgliederversammlung erfassen und nachschlagen'],
                 ['texte', '✍️', 'Textbearbeitung', 'Gemeinsames Erstellen von Texten (Pressemitteilungen, Stellungnahmen), absatzweise Bearbeitung mit Lock-System, Online-User-Anzeige, Versionierung'],
                 ['vertretung', '🏖️', 'Abwesenheiten', 'Abwesenheitsverwaltung mit Zeiträumen, Vertretungsregelungen, automatische Anzeige in Meeting-Planung'],
+                ['beitritte', '🤝', 'Beitritte spezieller Mitglieder', 'Wiederaufnahmen, Transfers und Gastmitgliedschaften mit Einspruchsfrist des Vorstands, Beschluss und Aufnahme im Überblick'],
+                ['freigaben', '💶', 'Zahlungsfreigaben', 'Freigabe von Zahlungen durch die zuständigen Personen mit Belegen, Bemerkungen und Zahlungsliste; die Kasse überwacht Vollständigkeit und Zahlung'],
                 ['hinweise', '🔔', 'Hinweiskasten', 'Persönliche Übersicht offener Abstimmungen, Aufgaben, Termine und Abwesenheiten am Seitenanfang'],
             ];
             // Eingeschaltete Bereiche zuerst (in Menü-Reihenfolge), danach die ausgeschalteten (ausgegraut)

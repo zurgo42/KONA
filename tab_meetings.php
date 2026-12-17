@@ -115,7 +115,7 @@ require_once 'module_notifications.php';
 <?php endif; ?>
 
 <!-- Neue Sitzung erstellen (nicht für Mitglied-Rolle) -->
-<?php if (strtolower($current_user['role']) !== 'mitglied'): ?>
+<?php if (!in_array(strtolower($current_user['role']), ['mitglied', 'aktive'], true)): ?>
 <div style="margin-bottom: 30px;">
     <button class="accordion-button create-meeting-button" onclick="toggleAccordion(this)">➕ Neue Sitzung erstellen</button>
     <div class="accordion-content">

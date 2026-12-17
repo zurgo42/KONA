@@ -454,6 +454,7 @@ if (isset($_POST['delete_meeting'])) {
  * - Passwort hashen
  * - Admin-Aktion protokollieren
  */
+if (isset($_POST['add_member']) || isset($_POST['edit_member'])) { sv_role_enum_sicherstellen($pdo); }
 if (isset($_POST['add_member'])) {
     $first_name = trim($_POST['first_name'] ?? '');
     $last_name = trim($_POST['last_name'] ?? '');

@@ -271,7 +271,7 @@ $month_names_de = [
 ];
 
 // Kann der aktuelle User Termine erstellen?
-$can_create = ($member_role !== 'mitglied');
+$can_create = !in_array($member_role, ['mitglied', 'aktive'], true);
 ?>
 
 <!-- ============================================================

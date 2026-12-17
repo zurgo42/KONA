@@ -674,6 +674,7 @@ function openSection(id) {
                     <label>Rolle:</label>
                     <select name="role" required>
                         <option value="Mitglied">Mitglied</option>
+                        <option value="aktive">Aktive (aktiv 1–12)</option>
                         <option value="fuehrungsteam">Führungsteam</option>
                         <option value="assistenz">Assistenz</option>
                         <option value="gf">Geschäftsführung</option>
@@ -807,6 +808,7 @@ function openSection(id) {
                         <label>Rolle:</label>
                         <select name="role" id="edit_role" required>
                             <option value="Mitglied">Mitglied</option>
+                        <option value="aktive">Aktive (aktiv 1–12)</option>
                             <option value="fuehrungsteam">Führungsteam</option>
                             <option value="assistenz">Assistenz</option>
                             <option value="gf">Geschäftsführung</option>
@@ -1618,8 +1620,14 @@ function editMember(memberId) {
         document.getElementById('edit_last_name').value = member.last_name;
         document.getElementById('edit_email').value = member.email;
         document.getElementById('edit_membership_number').value = member.membership_number || '';
-        document.getElementById('edit_role').value = member.role;
-        document.getElementById('edit_aktiv').value = member.aktiv || 1;
+        // Rolle unabhängig von Groß-/Kleinschreibung wählen (sonst bleibt das Feld leer und die Rolle geht verloren)
+        (function () {
+            var sel = document.getElementById('edit_role'), rolle = String(member.role || 'Mitglied').toLowerCase();
+            sel.value = 'Mitglied';
+            for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value.toLowerCase() === rolle) { sel.selectedIndex = i; break; }
+        })();
+        // aktiv = 0 ist ein gültiger Wert (nicht durch 1 ersetzen)
+        document.getElementById('edit_aktiv').value = (member.aktiv === null || member.aktiv === undefined || member.aktiv === '') ? 1 : member.aktiv;
         document.getElementById('edit_funktion').value = member.funktion || '';
         document.getElementById('edit_is_admin').checked = member.is_admin == 1;
         document.getElementById('edit_is_confidential').checked = member.is_confidential == 1;
