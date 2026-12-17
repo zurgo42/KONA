@@ -20,7 +20,7 @@ $_tab_process_url = isset($terminplanung_process_url) ? $terminplanung_process_u
 $_tab_redirect_to = isset($terminplanung_share_url) ? $terminplanung_share_url : '';
 
 // Umfragen laden (nur die, bei denen User Teilnehmer oder Ersteller ist)
-$is_admin = in_array($current_user['role'], ['assistenz', 'gf']);
+$is_admin = darf($current_user, 'termin.alle_verwalten');
 
 if ($is_admin) {
     // Admins sehen alle Umfragen
@@ -830,7 +830,7 @@ if (isset($_SESSION['error'])) {
 
         <?php foreach ($_visible_polls as $poll):
             $is_creator = ($poll['created_by_member_id'] == $current_user['member_id']);
-            $is_admin = in_array($current_user['role'], ['assistenz', 'gf']);
+            $is_admin = darf($current_user, 'termin.alle_verwalten');
             $can_edit = $is_creator || $is_admin;
         ?>
             <div class="poll-card status-<?php echo $poll['status']; ?>" style="display: block; overflow: visible; position: static;">
@@ -1082,7 +1082,7 @@ if (isset($_SESSION['error'])) {
 
             // Berechtigungen
             $is_creator = ($poll['created_by_member_id'] == $current_user['member_id']);
-            $is_admin = in_array($current_user['role'], ['assistenz', 'gf']);
+            $is_admin = darf($current_user, 'termin.alle_verwalten');
             $can_edit = $is_creator || $is_admin;
             $can_vote = $poll['status'] === 'open';
 

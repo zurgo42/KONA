@@ -111,7 +111,6 @@ if (empty($agenda_items)) {
 $can_see_confidential = (
     $current_user['is_admin'] == 1 ||
     $current_user['is_confidential'] == 1 ||
-    in_array($current_user['role'], ['vorstand', 'gf']) ||
     $is_secretary ||
     $is_chairman
 );

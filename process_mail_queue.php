@@ -10,7 +10,7 @@
  *
  * VERWENDUNG:
  * 1. Als Cron-Job (empfohlen alle 5 Minuten):
- *    */5 * * * * /usr/bin/php /pfad/zu/process_mail_queue.php >> /var/log/mail_queue.log 2>&1
+ *    alle 5 Minuten (Cron-Zeit: Minute = Stern/5, übrige Felder Stern): /usr/bin/php /pfad/zu/process_mail_queue.php >> /var/log/mail_queue.log 2>&1
  *
  * 2. Manuell via CLI:
  *    php process_mail_queue.php
@@ -44,7 +44,7 @@ if (PHP_SAPI === 'cli') {
     // User-Rolle über Adapter holen
     $user = get_member_by_id($pdo, $_SESSION['member_id']);
 
-    if (!$user || !in_array($user['role'], ['assistenz', 'gf'])) {
+    if (!$user || !darf($user, 'mailqueue.verwalten')) {
         die('Nur für Admins');
     }
 }

@@ -11,7 +11,7 @@ if (!$poll) {
 }
 
 $is_creator = $current_user && ($poll['creator_member_id'] == $current_user['member_id']);
-$is_admin = $current_user && in_array($current_user['role'], ['assistenz', 'gf']);
+$is_admin = $current_user && darf($current_user, 'meinungsbild.alle_verwalten');
 
 // Prüfen ob User geantwortet hat
 $session_token = $current_user ? null : get_or_create_session_token();

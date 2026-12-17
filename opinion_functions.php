@@ -379,7 +379,7 @@ function can_show_final_results($poll, $user = null, $has_responded = false) {
         if ($poll['creator_member_id'] == $user['member_id']) {
             return true;
         }
-        if (in_array($user['role'], ['assistenz', 'gf'])) {
+        if (darf($user, 'meinungsbild.alle_verwalten')) {
             return true;
         }
     }

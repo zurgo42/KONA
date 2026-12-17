@@ -49,7 +49,7 @@ try {
 
     // Nur Uploader oder Admin darf löschen
     $current_user = get_member_by_id($pdo, $current_member_id);
-    $is_admin = ($current_user['is_admin'] ?? 0) == 1 || ($current_user['role'] ?? '') === 'assistenz';
+    $is_admin = darf($current_user, 'anhang.loeschen');
     $is_uploader = ($attachment['uploaded_by_member_id'] == $current_member_id);
 
     if (!$is_uploader && !$is_admin) {

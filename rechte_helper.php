@@ -107,6 +107,8 @@ function sv_rechte_katalog() {
         'termin.alle_verwalten'         => ['Terminumfragen: alle sehen, ändern, löschen', 'assistenz', true],
         'todo.alle_verwalten'           => ['ToDos: alle verwalten', 'assistenz', true],
         'anhang.loeschen'               => ['Tagesordnungs-Anhänge anderer löschen', 'assistenz', true],
+        'meinungsbild.alle_verwalten'   => ['Meinungsbilder: alle sehen, ändern, löschen', 'assistenz', true],
+        'mailqueue.verwalten'           => ['Mail-Warteschlange verwalten', 'assistenz', true],
         'protokoll.vertraulich_sehen'   => ['Vertrauliche Protokolle und Sitzungsinhalte sehen', 'vertraulich', true],
         'text.bearbeiten'               => ['Gemeinsame Texte bearbeiten', '11-99', true],
         'sitzung.einladungsliste_wie_gf'=> ['In der Einladungsliste wie die Geschäftsführung geführt', '16-99', false],

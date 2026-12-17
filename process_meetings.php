@@ -65,7 +65,7 @@ function is_authorized_for_meeting($meeting, $current_user, $allowed_statuses = 
 
     // Berechtigung: Ersteller ODER Assistenz/GF ODER is_admin-Flag
     $is_creator = ($meeting['invited_by_member_id'] == $current_user['member_id']);
-    $is_admin = in_array($current_user['role'], ['assistenz', 'gf']) || ($current_user['is_admin'] ?? 0) == 1;
+    $is_admin = darf($current_user, 'sitzung.fremde_verwalten');
 
     // Status muss erlaubt sein
     $status_ok = in_array($meeting['status'], $allowed_statuses);
@@ -86,7 +86,7 @@ function can_delete_meeting($meeting, $current_user) {
     }
 
     $is_creator = ($meeting['invited_by_member_id'] == $current_user['member_id']);
-    $is_admin = in_array($current_user['role'], ['assistenz', 'gf']);
+    $is_admin = darf($current_user, 'sitzung.fremde_verwalten');
 
     // Im preparation-Status: Ersteller ODER Admin
     if ($meeting['status'] === 'preparation') {
@@ -746,7 +746,7 @@ if (isset($_POST['duplicate_meeting'])) {
 
     // Berechtigung prüfen: Ersteller ODER Admin
     $is_creator = ($original_meeting['invited_by_member_id'] == $current_user['member_id']);
-    $is_admin = in_array($current_user['role'], ['assistenz', 'gf']);
+    $is_admin = darf($current_user, 'sitzung.fremde_verwalten');
 
     if (!$is_creator && !$is_admin) {
         header("Location: index.php?tab=meetings&error=permission");
@@ -858,7 +858,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'send_agenda_reminder') {
     }
 
     $is_creator = ($meeting['invited_by_member_id'] == $current_user['member_id']);
-    $is_admin   = in_array($current_user['role'], ['assistenz', 'gf']) || ($current_user['is_admin'] ?? 0) == 1;
+    $is_admin   = darf($current_user, 'sitzung.fremde_verwalten');
     if (!$is_creator && !$is_admin) {
         header("Location: index.php?tab=meetings&error=permission_denied");
         exit;

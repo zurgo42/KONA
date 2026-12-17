@@ -93,7 +93,7 @@ function _r_opinion_poll($poll_id, $view = 'detail') {
  */
 function is_admin($user) {
     if (!$user) return false;
-    return in_array($user['role'], ['assistenz', 'gf']);
+    return darf($user, 'meinungsbild.alle_verwalten');
 }
 
 /**
