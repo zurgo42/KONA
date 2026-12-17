@@ -131,13 +131,7 @@ function bb_zusatz(array $b) {
 }
 
 // Berechtigungen
-$kann_intern_sehen = (
-    ($user['is_admin'] ?? 0) == 1 ||
-    ($user['is_confidential'] ?? 0) == 1 ||
-    in_array($user['role'] ?? '', ['vorstand', 'gf']) ||
-    ($user['aktiv'] ?? 0) > 17 ||
-    ($user['funktion'] ?? $user['Funktion'] ?? '') === 'VA'
-);
+$kann_intern_sehen = darf($user, 'antrag.intern_sehen');
 $kann_duplizieren = ($user['aktiv'] >= 9);
 
 // Schalter fg=1 (Link aus den Zahlungsfreigaben): vereinfachte Freigabe und Antragsunterlagen zeigen - nur für unmittelbar Beteiligte (Kasse, Freigebende)

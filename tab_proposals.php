@@ -12,13 +12,7 @@ $user_berecht = $user_berecht_stmt->fetch();
 $user_aktiv = (int)($user_berecht['aktiv'] ?? ($current_user['aktiv'] ?? 0));
 
 // Berechtigungen prüfen
-$kann_intern_sehen = (
-    ($current_user['is_admin'] ?? 0) == 1 ||
-    ($current_user['is_confidential'] ?? 0) == 1 ||
-    in_array($current_user['role'] ?? '', ['vorstand', 'gf']) ||
-    $user_aktiv > 17 ||
-    ($user_berecht['Funktion'] ?? '') === 'VA'
-);
+$kann_intern_sehen = darf(array_merge($current_user, ['aktiv' => $user_aktiv, 'funktion' => ($user_berecht['Funktion'] ?? ($current_user['funktion'] ?? ''))]), 'antrag.intern_sehen');
 $ist_admin = ($user_aktiv >= 19 || ($current_user['is_admin'] ?? 0) == 1);
 
 // POST-Verarbeitung für permanentes Löschen
