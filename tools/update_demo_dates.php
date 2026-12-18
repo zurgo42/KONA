@@ -317,6 +317,7 @@ function demo_shift_freigaben($pdo, $delta) {
         return date('Y.m.d', strtotime($days, mktime(12, 0, 0, (int)$m[2], (int)$m[3], (int)$m[1]))) . $m[4];
     };
     foreach ($rows as $r) {
+        if (($r['ereignr'] ?? '') === 'DEMO-FIX') continue;   // feste Datumsangaben (frühere Zahlung)
         $set = [];
         foreach (['feld2', 'bezahlt', 'log', 'datumscan', 'df1', 'df2', 'df3', 'df4', 'df5', 'df6'] as $c) {
             if (!array_key_exists($c, $r) || !preg_match('/^\d{4}\.\d{2}\.\d{2}/', (string)$r[$c])) continue;

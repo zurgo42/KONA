@@ -35,6 +35,8 @@ const docs = [
   { f: 'demo-beleg-11.pdf', typ: 'Rechnung', von: 'Kulturhaus Demo', adr: 'Kulturplatz 1, 01067 Dresden', an: 'Demo-Verein e. V.', nr: 'KH-26-077',
     pos: [['Saalmiete Jahrestreffen, 2 Tage × 190,00 €', 380]], brutto: 380, ust: 0, iban: IB[2], zweck: 'Saalmiete 2 Tage',
     hinweis: 'Vermietung nach § 4 Nr. 12 UStG umsatzsteuerfrei. Grundlage ist der Mietvertrag (liegt dem Verein noch nicht unterschrieben vor).' },
+  { f: 'demo-beleg-12.pdf', typ: 'Rechnung', von: 'Landgasthof Demo GmbH', adr: 'Dorfstraße 21, 99084 Erfurt', an: 'Demo-Verein e. V.', nr: '2024-031',
+    pos: [['Tagungspauschale Vorstandsklausur, 1 Tag, Raum und Technik', 403.36]], brutto: 480, ust: 19, iban: IB[2], zweck: 'Rechnung 2024-031 Tagungspauschale', frist: 'Zahlbar innerhalb von 14 Tagen.' },
 ];
 
 function html(d) {

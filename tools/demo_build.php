@@ -243,6 +243,16 @@ class DemoBuilder
             }
             $this->add('freigabe', $row);
         }
+        // Frühere Zahlung mit festen Datumsangaben (ereignr DEMO-FIX: wird beim täglichen Verschieben nicht angefasst),
+        // damit ein Ehemaliger (Rolf Ehemals) in seiner Liste etwas Realistisches findet
+        $this->add('freigabe', [
+            'belegnr' => 'BNr202498', 'ereignr' => 'DEMO-FIX', 'feld2' => '2024.03.12', 'feld1' => $kasse, 'wer' => 'V',
+            'stichwort' => 'Tagungspauschale Vorstandsklausur 2024', 'betrag' => '480', 'ktoinhab' => 'Landgasthof Demo GmbH', 'iban' => $iban2,
+            'zweck' => 'Rechnung 2024-031 Tagungspauschale', 'scan1' => 'demo-beleg-12.pdf',
+            'bemerkung' => '13.03.2024 10:15 ' . $kasse . ': Rechnung liegt vor.<br>20.03.2024 10:15 ' . $kasse . ': Überwiesen.',
+            'f1' => 12, 'vf1' => 'F', 'df1' => '2024.03.14 - 10:15', 'f2' => 1, 'vf2' => 'F', 'df2' => '2024.03.15 - 09:40',
+            'bezahlt' => '2024.03.20', 'log' => '2024.03.12',
+        ]);
     }
 
     // =====================================================================
