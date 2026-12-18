@@ -25,7 +25,7 @@
  *  Erika Musterfrau (2)   vorstand       19     FVv       nein   ja   (Vertreterin Finanzvorstand)
  *  Lukas Beispiel (3)     vorstand       19     Vo        nein   ja
  *  Julia Sommer (4)       gf             18     GF        ja     ja
- *  Thomas Winter (5)      Mitglied       0      -         ja     nein (aktiv 0, keine Funktion: seine Admin-Rechte kommen ersichtlich nur aus is_admin)
+ *  Thomas Server (5)      Mitglied       0      AD        ja     nein (aktiv 0: seine Rechte kommen ersichtlich nur aus Funktion AD und is_admin)
  *  Sabine Herbst (6)      assistenz      11     SV        nein   ja
  *  Hans Lehmann (7)       assistenz      17     VA        nein   ja   (Vorstandsassistenz, VA mit 17: aktiv 18 wäre im Adapter "gf")
  *  Anna Berger (8)      fuehrungsteam  15     RL        nein   nein
@@ -36,7 +36,7 @@
  *  Nina Alltag (13)       Mitglied       0      -         nein   nein (normales Mitglied ohne weitere Rechte)
  *  Kurt Kassen (14)       Aktive         2      Ka        nein   nein (nur Kassenfunktion: legt Freigabe-Vorgänge an)
  *  Kevin Kohl (15)        Aktive         7      -         nein   nein (zeigt die Sicht eines Aktiven ab 7 auf Anträge)
- *  Cirsten Nobel (16)     Aktive         1      -         nein   nein (Beitritte-Verwaltung: trägt Beitritte ein)
+ *  Cirsten Beitritt (16)  Aktive         1      -         nein   nein (Beitritte-Verwaltung: trägt Beitritte ein)
  *
  * RECHTE (siehe rechte_helper.php): Assistenz-Rechte nur über is_assistenz (hier aus VA/SV abgeleitet), Kasse über is_kasse
  * (Funktion Ka), Prüfung über is_pruefung (FP bzw. aktiv 17). Admin sieht Vertrauliches nur mit is_confidential.
@@ -143,7 +143,7 @@ class DemoBuilder
             [2,  'Erika',  'Musterfrau', 'erika',  'vorstand',      19, 'FVv', 0, 1, 1],
             [3,  'Lukas',  'Beispiel',   'lukas',  'vorstand',      19, 'Vo',  0, 1, 1],
             [4,  'Julia',  'Sommer',     'julia',  'gf',            18, 'GF',  1, 1, 1],
-            [5,  'Thomas', 'Winter',     'thomas', 'Mitglied',      0,  null, 1, 0, 1],
+            [5,  'Thomas', 'Server',     'thomas', 'Mitglied',      0,  'AD', 1, 0, 1],
             [6,  'Sabine', 'Herbst',     'sabine', 'assistenz',     11, 'SV',  0, 1, 1],
             [7,  'Hans',   'Lehmann',    'hans',   'assistenz',     17, 'VA',  0, 1, 1],
             [8,  'Anna',   'Berger',   'anna',   'fuehrungsteam', 15, 'RL',  0, 0, 1],
@@ -154,7 +154,7 @@ class DemoBuilder
             [13, 'Nina',   'Alltag',     'nina',   'Mitglied',      0,   null,  0, 0, 1],
             [14, 'Kurt',   'Kassen',     'kurt',   'Aktive',        2,  'Ka',  0, 0, 1],
             [15, 'Kevin',  'Kohl',       'kevin',  'Aktive',        7,  null,  0, 0, 1],
-            [16, 'Cirsten','Nobel',      'cirsten','Aktive',        1,  null,  0, 0, 1],
+            [16, 'Cirsten','Beitritt',   'cirsten','Aktive',        1,  null,  0, 0, 1],
         ];
         foreach ($m as [$id, $fn, $ln, $mail, $role, $aktiv, $fkt, $adm, $conf, $act]) {
             $this->add('svmembers', [
@@ -571,7 +571,7 @@ class DemoBuilder
         $this->antrag('A' . $this->ymd(-2) . '02', 'B', 5, 'Prüfung eines Umzugs der Geschäftsstelle',
             'Der Vorstand beauftragt die Geschäftsführung mit der Prüfung von zwei Alternativstandorten.',
             'Der Mietvertrag läuft Ende nächsten Jahres aus.',
-            ['fin' => 12000, 'fintext' => 'Geschätzte jährliche Mehrkosten', 'int_ext' => 'i', 'r1' => 7, 'verant' => 'Thomas Winter',
+            ['fin' => 12000, 'fintext' => 'Geschätzte jährliche Mehrkosten', 'int_ext' => 'i', 'r1' => 7, 'verant' => 'Thomas Server',
              'lzugriff' => $this->dt(-2, '15:10'), 'created' => $this->dt(-2, '15:00'), 'verein' => 'S']);
 
         // Beispiel "automatisch zur Abstimmung stellen": Wartezeit endet in 2 Tagen, danach stellt der Cron den Antrag ein
@@ -686,7 +686,7 @@ class DemoBuilder
              'created' => $this->dt(-16, '15:00'), 'lzugriff' => $this->dt(-15, '16:20')]);
         $this->antrag('Z' . $this->ymd(-25) . '01', 'R', 7, 'Mietvertrag Lagerraum (Duplikat)',
             'Der Verein mietet einen Lagerraum.', 'Doppelt eingereicht.',
-            ['fin' => 1500, 'status' => 'Z', 'r1' => 7, 'hinweis' => $h(-25, 'T. Winter', 'Duplikat, siehe laufender Antrag zur Raumplanung.', '13:00'),
+            ['fin' => 1500, 'status' => 'Z', 'r1' => 7, 'hinweis' => $h(-25, 'T. Server', 'Duplikat, siehe laufender Antrag zur Raumplanung.', '13:00'),
              'created' => $this->dt(-26, '12:00'), 'lzugriff' => $this->dt(-25, '13:00')]);
 
         // --- MV-Beschlüsse ---
@@ -1047,7 +1047,7 @@ class DemoBuilder
             ['Betriebsausflug', 'Ganztägiger Ausflug der Geschäftsstelle.', 'Treffpunkt Hauptbahnhof', $this->dt(21, '00:00'), null, 1, 'treffen', 'none', null, 'all', null, 6, 'active'],
             ['Vorstandsklausur', 'Interne Klausur, nur für den Vorstand.', 'Seminarhaus am See (Beispiel)', $this->dt(35, '09:00'), $this->dt(36, '16:00'), 0, 'sitzung', 'none', null, 'roles', 'vorstand', 4, 'active'],
             ['Projektgruppe Website', 'Arbeitstreffen der Projektgruppe (Teilnehmerliste).', 'Online per Jitsi', $this->dt(5, '17:00'), $this->dt(5, '18:30'), 0, 'treffen', 'none', null, 'list', null, 11, 'active'],
-            ['Urlaub Julia Sommer', 'Vertretung: Thomas Winter.', null, $this->dt(-2, '00:00'), $this->dt(5, '23:59'), 1, 'abwesenheit', 'none', null, 'all', null, 4, 'active'],
+            ['Urlaub Julia Sommer', 'Vertretung: Thomas Server.', null, $this->dt(-2, '00:00'), $this->dt(5, '23:59'), 1, 'abwesenheit', 'none', null, 'all', null, 4, 'active'],
             ['Frist: Mitgliedsbeiträge prüfen', 'Bis dahin müssen die Zahlungseingänge geprüft sein.', null, $this->dt(12, '00:00'), null, 1, 'frist', 'none', null, 'all', null, 7, 'active'],
             ['Hausmeister-Termin Geschäftsstelle', 'Begehung der Räume.', 'Geschäftsstelle', $this->dt(9, '14:00'), $this->dt(9, '15:00'), 0, 'sonstiges', 'none', null, 'all', null, 6, 'active'],
             ['Workshop Zeitmanagement (abgesagt)', 'Wegen zu geringer Beteiligung abgesagt.', 'Geschäftsstelle', $this->dt(8, '10:00'), $this->dt(8, '13:00'), 0, 'sonstiges', 'none', null, 'all', null, 6, 'cancelled'],
