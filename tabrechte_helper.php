@@ -66,8 +66,7 @@ function sv_tabrechte_specs($pdo) {
 function sv_ehemalig_hinweis_html() {
     return '<div style="background:#e8f1fb;border-left:4px solid #3b7dd8;padding:12px 16px;margin-bottom:16px;border-radius:4px;">'
          . '<strong>Schön, dass du vorbeischaust!</strong> Du bist derzeit nicht mehr als Mitglied geführt, deshalb sind die Bereiche für dich nicht mehr freigeschaltet. '
-         . 'Nur deine früheren eigenen Freigaben kannst du hier weiterhin einsehen. '
-         . 'Falls du wieder dabei sein möchtest, melde dich gern bei der Geschäftsstelle &ndash; wir freuen uns auf dich.</div>';
+         . 'Nur deine früheren eigenen Freigaben kannst du hier weiterhin einsehen.</div>';
 }
 
 /** Ehemalige (Funktion Vx/Rx/Xx: ehem. Vorstand, ehem. Ressortleitung, Sonstige): sie sehen keinen Bereich mehr, nur ihre früheren eigenen Freigaben */

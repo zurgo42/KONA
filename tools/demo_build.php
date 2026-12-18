@@ -27,7 +27,7 @@
  *  Julia Sommer (4)       gf             18     GF        ja     ja
  *  Thomas Winter (5)      Mitglied       0      -         ja     nein (aktiv 0, keine Funktion: seine Admin-Rechte kommen ersichtlich nur aus is_admin)
  *  Sabine Herbst (6)      assistenz      11     SV        nein   ja
- *  Hans Lehmann (7)       fuehrungsteam  17     RL        nein   ja   (Ressortleitung Finanzen)
+ *  Hans Lehmann (7)       assistenz      17     VA        nein   ja   (Vorstandsassistenz, VA mit 17: aktiv 18 wäre im Adapter "gf")
  *  Anna Berger (8)      fuehrungsteam  15     RL        nein   nein
  *  Petra Nord (9)         fuehrungsteam  14     RL        nein   nein (zweite Ressortleitung)
  *  Carl Controller (10)   Aktive         3      FP        nein   nein (Kassenprüfer, nur lesen)
@@ -145,7 +145,7 @@ class DemoBuilder
             [4,  'Julia',  'Sommer',     'julia',  'gf',            18, 'GF',  1, 1, 1],
             [5,  'Thomas', 'Winter',     'thomas', 'Mitglied',      0,  null, 1, 0, 1],
             [6,  'Sabine', 'Herbst',     'sabine', 'assistenz',     11, 'SV',  0, 1, 1],
-            [7,  'Hans',   'Lehmann',    'hans',   'fuehrungsteam', 17, 'RL',  0, 1, 1],
+            [7,  'Hans',   'Lehmann',    'hans',   'assistenz',     17, 'VA',  0, 1, 1],
             [8,  'Anna',   'Berger',   'anna',   'fuehrungsteam', 15, 'RL',  0, 0, 1],
             [9,  'Petra',  'Nord',       'petra',  'fuehrungsteam', 14, 'RL',  0, 0, 1],
             [10, 'Carl',   'Controller', 'carl',   'Aktive',        3,  'FP',  0, 0, 1],
@@ -243,6 +243,16 @@ class DemoBuilder
             }
             $this->add('freigabe', $row);
         }
+        // Frühere Zahlung mit festen Datumsangaben (ereignr DEMO-FIX: wird beim täglichen Verschieben nicht angefasst),
+        // damit ein Ehemaliger (Rolf Ehemals) in seiner Liste etwas Realistisches findet
+        $this->add('freigabe', [
+            'belegnr' => 'BNr202498', 'ereignr' => 'DEMO-FIX', 'feld2' => '2024.03.12', 'feld1' => $kasse, 'wer' => 'V',
+            'stichwort' => 'Tagungspauschale Vorstandsklausur 2024', 'betrag' => '480', 'ktoinhab' => 'Landgasthof Demo GmbH', 'iban' => $iban2,
+            'zweck' => 'Rechnung 2024-031 Tagungspauschale', 'scan1' => 'demo-beleg-12.pdf',
+            'bemerkung' => '13.03.2024 10:15 ' . $kasse . ': Rechnung liegt vor.<br>20.03.2024 10:15 ' . $kasse . ': Überwiesen.',
+            'f1' => 12, 'vf1' => 'F', 'df1' => '2024.03.14 - 10:15', 'f2' => 1, 'vf2' => 'F', 'df2' => '2024.03.15 - 09:40',
+            'bezahlt' => '2024.03.20', 'log' => '2024.03.12',
+        ]);
     }
 
     // =====================================================================

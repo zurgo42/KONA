@@ -303,10 +303,9 @@ if (isset($_GET['demo_email'])) {
                             <small><?php echo htmlspecialchars($member['role']); ?></small>
                             <small style="display:block;opacity:.8">
                                 <?php
-                                $tags = ['aktiv ' . (int)$member['aktiv']];
+                                $tags = [];
                                 if (!empty($member['funktion'])) $tags[] = 'Fkt. ' . $member['funktion'];
                                 if (!empty($member['is_admin'])) $tags[] = 'Admin';
-                                if (!empty($member['is_confidential'])) $tags[] = 'vertraulich';
                                 if (empty($member['is_active'])) $tags[] = 'ehemalig';
                                 echo htmlspecialchars(implode(' · ', $tags));
                                 ?>
