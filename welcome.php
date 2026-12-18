@@ -300,16 +300,20 @@ if (isset($_GET['demo_email'])) {
                     <?php foreach ($demo_members as $member): ?>
                         <a href="?demo_email=<?php echo urlencode($member['email']); ?>" class="demo-btn">
                             <strong><?php echo htmlspecialchars($member['first_name'] . ' ' . $member['last_name']); ?></strong>
-                            <small><?php echo htmlspecialchars($member['role']); ?></small>
-                            <small style="display:block;opacity:.8">
-                                <?php
-                                $tags = [];
-                                if (!empty($member['funktion'])) $tags[] = 'Fkt. ' . $member['funktion'];
-                                if (!empty($member['is_admin'])) $tags[] = 'Admin';
-                                if (empty($member['is_active'])) $tags[] = 'ehemalig';
-                                echo htmlspecialchars(implode(' · ', $tags));
-                                ?>
-                            </small>
+                            <small><?php
+                                // Klartext der Funktion bzw. der Rolle (wie auf der MISS-Startseite)
+                                $fkt_klartext = ['Vo' => 'Vorstand', 'FVo' => 'Finanzvorstand · Kassenführung', 'FVv' => 'Vorstand · Finanzverwaltung', 'GF' => 'Geschäftsführung',
+                                    'VA' => 'Vorstandsassistenz', 'SV' => 'Assistenz Sitzungsverwaltung', 'RL' => 'Ressortleitung', 'PL' => 'Projektleitung', 'FP' => 'Finanzprüfung (nur lesen)',
+                                    'AD' => 'Technik-Admin', 'Ka' => 'Kasse (nur Zahlungen)', 'Vx' => 'ehemaliger Vorstand', 'Rx' => 'ehemalige Ressortleitung', 'Xx' => 'ehemalig'];
+                                $rol_klartext = ['vorstand' => 'Vorstand', 'gf' => 'Geschäftsführung', 'assistenz' => 'Assistenz', 'fuehrungsteam' => 'Führungsteam', 'Aktive' => 'Aktives Mitglied', 'Mitglied' => 'Mitglied'];
+                                $fkt = (string)($member['funktion'] ?? '');
+                                echo htmlspecialchars($fkt_klartext[$fkt] ?? ($rol_klartext[$member['role']] ?? $member['role']));
+                            ?></small>
+                            <?php
+                            $tags = [];
+                            if (!empty($member['is_admin'])) $tags[] = 'Admin';
+                            if (empty($member['is_active'])) $tags[] = 'ehemalig';
+                            if ($tags): ?><small style="display:block;opacity:.8"><?php echo htmlspecialchars(implode(' · ', $tags)); ?></small><?php endif; ?>
                         </a>
                     <?php endforeach; ?>
                 </div>

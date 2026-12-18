@@ -1003,24 +1003,24 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         </a>
         <?php endif; ?>
 
-        <!-- Beitritte spezieller Mitglieder (Modul 'beitritte'; rot für Vorstand/GF bei Hinweisen auf entgegenstehende Erkenntnisse) -->
+        <!-- Beitritte spezieller Mitglieder (Modul 'beitritte'; gelb für Vorstand/GF, wenn Entscheidungen anstehen (Einspruch oder Erkenntnisse)) -->
         <?php
         require_once 'beitritte_helper.php';
         if (sv_module_enabled($pdo, 'beitritte') && sv_tab_erlaubt($pdo, $current_user, 'beitritte') && beitritte_darf_tab_sehen($current_user, $pdo)):
             $bt_rot = beitritte_menue_rot($pdo, $current_user); ?>
         <a href="?tab=beitritte" class="<?php echo $active_tab === 'beitritte' ? 'active' : ''; ?>"
-           <?php if ($bt_rot): ?>style="background:#c62828;color:#fff;" title="Offener Beitrittswunsch mit entgegenstehenden Erkenntnissen"<?php endif; ?>>
+           <?php if ($bt_rot): ?>style="background:#f9c01e;color:#000;" title="Es stehen Entscheidungen an (Einspruch oder Hinweise auf entgegenstehende Erkenntnisse)"<?php endif; ?>>
             🤝 Beitritte
         </a>
         <?php endif; ?>
 
-        <!-- Zahlungsfreigaben (Modul 'freigaben'; rot, wenn eigene Freigaben offen sind) -->
+        <!-- Zahlungsfreigaben (Modul 'freigaben'; gelb, wenn eigene Freigaben offen sind) -->
         <?php
         require_once 'freigaben_helper.php';
         if (sv_module_enabled($pdo, 'freigaben') && sv_tab_erlaubt($pdo, $current_user, 'freigaben') && freigaben_darf_tab_sehen($current_user) && freigaben_menue_sichtbar($current_user)):
             $fg_offen = freigaben_darf_freigeben($current_user) ? freigaben_anzahl_offen($pdo, $current_user) : 0; ?>
         <a href="?tab=freigaben" class="<?php echo $active_tab === 'freigaben' ? 'active' : ''; ?>"
-           <?php if ($fg_offen > 0): ?>style="background:#c62828;color:#fff;" title="<?php echo (int)$fg_offen; ?> offene Freigabe(n)"<?php endif; ?>>
+           <?php if ($fg_offen > 0): ?>style="background:#f9c01e;color:#000;" title="<?php echo (int)$fg_offen; ?> offene Freigabe(n)"<?php endif; ?>>
             💶 Freigaben<?php if ($fg_offen > 0): ?> (<?php echo (int)$fg_offen; ?>)<?php endif; ?>
         </a>
         <?php endif; ?>
@@ -1039,7 +1039,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
 
         <!-- Admin-Tab (nur für Admins sichtbar) -->
         <?php if ($current_user['is_admin']): ?>
-            <a href="?tab=admin" class="<?php echo $active_tab === 'admin' ? 'active' : ''; ?>">
+            <a href="?tab=admin" class="<?php echo $active_tab === 'admin' ? 'active' : ''; ?>" style="background:#6b7785;color:#fff;">
                 ⚙️ Admin
             </a>
         <?php endif; ?>
