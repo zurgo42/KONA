@@ -1003,13 +1003,13 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         </a>
         <?php endif; ?>
 
-        <!-- Beitritte spezieller Mitglieder (Modul 'beitritte'; rot für Vorstand/GF, wenn Entscheidungen anstehen (Einspruch)) -->
+        <!-- Beitritte spezieller Mitglieder (Modul 'beitritte'; gelb für Vorstand/GF, wenn Entscheidungen anstehen (Einspruch oder Erkenntnisse)) -->
         <?php
         require_once 'beitritte_helper.php';
         if (sv_module_enabled($pdo, 'beitritte') && sv_tab_erlaubt($pdo, $current_user, 'beitritte') && beitritte_darf_tab_sehen($current_user, $pdo)):
             $bt_rot = beitritte_menue_rot($pdo, $current_user); ?>
         <a href="?tab=beitritte" class="<?php echo $active_tab === 'beitritte' ? 'active' : ''; ?>"
-           <?php if ($bt_rot): ?>style="background:#c62828;color:#fff;" title="Es stehen Entscheidungen an (Einspruch)"<?php endif; ?>>
+           <?php if ($bt_rot): ?>style="background:#f9c01e;color:#000;" title="Es stehen Entscheidungen an (Einspruch oder Hinweise auf entgegenstehende Erkenntnisse)"<?php endif; ?>>
             🤝 Beitritte
         </a>
         <?php endif; ?>

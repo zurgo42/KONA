@@ -176,12 +176,16 @@ function beitritte_kein_beitritt($pdo, $user) {
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** Menüpunkt rot? Nur für Vorstand/GF: Es steht eine Entscheidung an (Einspruch erhoben, Ergebnis noch nicht eingetragen) */
+/** Menüpunkt gelb? Nur für Vorstand/GF: Es steht eine Entscheidung an (Einspruch erhoben, Ergebnis noch offen)
+ *  oder es gibt einen offenen Vorgang (Frist läuft, noch kein Einspruch) mit Eintrag bei "Erkenntnisse" */
 function beitritte_menue_rot($pdo, $user) {
     if (!beitritte_darf_einspruch($user)) return false;
     try {
         beitritte_tabellen_sicherstellen($pdo);
-        $st = $pdo->query("SELECT COUNT(*) FROM svbeitritte WHERE aufgenommen_am IS NULL AND einspruch_am IS NOT NULL AND ergebnis IS NULL");
+        $st = $pdo->prepare("SELECT COUNT(*) FROM svbeitritte WHERE aufgenommen_am IS NULL AND (
+                (einspruch_am IS NOT NULL AND ergebnis IS NULL)
+                OR (einspruch_von IS NULL AND einspruch_am IS NULL AND einspruch_bis >= ? AND erkenntnisse IS NOT NULL AND TRIM(erkenntnisse) <> ''))");
+        $st->execute([date('Y-m-d')]);
         return (int)$st->fetchColumn() > 0;
     } catch (\Throwable $e) {
         return false;
