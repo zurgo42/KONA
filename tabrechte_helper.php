@@ -69,10 +69,12 @@ function sv_ehemalig_hinweis_html() {
          . 'Nur deine früheren eigenen Freigaben kannst du hier weiterhin einsehen.</div>';
 }
 
-/** Ehemalige (Funktion Vx/Rx/Xx: ehem. Vorstand, ehem. Ressortleitung, Sonstige): sie sehen keinen Bereich mehr, nur ihre früheren eigenen Freigaben */
+/** Ehemalige (Rechtekatalog mitglied.ehemalig, Vorgabe Funktion Vx/Rx/Xx: ehem. Vorstand, ehem. Ressortleitung, Sonstige): sie sehen keinen Bereich mehr, nur ihre früheren eigenen Freigaben */
 function sv_ist_ehemalig($user) {
-    $f = (string)($user['funktion'] ?? $user['Funktion'] ?? '');
-    return in_array($f, ['Vx', 'Rx', 'Xx'], true);
+    require_once __DIR__ . '/rechte_helper.php';
+    if (!is_array($user)) return false;
+    if (!isset($user['funktion']) && isset($user['Funktion'])) $user['funktion'] = $user['Funktion'];
+    return darf($user, 'mitglied.ehemalig');   // Rechtekatalog (Vorgabe: Funktion Vx, Rx, Xx; im Admin einstellbar)
 }
 
 function sv_tab_erlaubt($pdo, $user, $tab) {
