@@ -23,6 +23,7 @@ function sv_modul_definitionen() {
         // 4. Wert: Vorgabe, solange kein Schalter gespeichert ist (Standard: an). Beitritte sind vereinsspezifisch: zunächst aus.
         'beitritte'      => ['🤝 Beitritte spezieller Mitglieder', 'Wiederaufnahmen, Transfers und Gastmitgliedschaften mit Einspruchsfrist des Vorstands (Einstellungen weiter unten)', 0, 0],
         'freigaben'      => ['💶 Zahlungsfreigaben', 'Freigabe von Zahlungen mit Liste und Import der Abrechnungsdaten aus der Mitgliederdatenbank (Einstellungen weiter unten)', 0, 0],
+        'msuchen'        => ['🔎 M suchen', 'Mitgliedersuche im LDAP (Name, Vorname, E-Mail, MNr; genau oder Teilstring) mit Link zur Mitgliederverwaltung; setzt LDAP_ENABLED in der config.php voraus', 0, 0],
     ];
 }
 
@@ -30,7 +31,7 @@ function sv_modul_definitionen() {
 function sv_modul_tab_zuordnung() {
     return [
         'proposals' => 'proposals', 'opinion' => 'opinion', 'kalender' => 'kalender',
-        'mv_beschluesse' => 'mv_beschluesse', 'texte' => 'texte', 'vertretung' => 'vertretung', 'beitritte' => 'beitritte', 'freigaben' => 'freigaben',
+        'mv_beschluesse' => 'mv_beschluesse', 'texte' => 'texte', 'vertretung' => 'vertretung', 'beitritte' => 'beitritte', 'freigaben' => 'freigaben', 'msuchen' => 'msuchen',
     ];
 }
 

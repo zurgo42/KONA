@@ -111,3 +111,71 @@ function ldap_search_by_name(string $query, int $limit = 30): array {
 
     return $results;
 }
+
+
+/**
+ * Baut den LDAP-Filter für die Mitgliedersuche ("M suchen").
+ * Die Eingabe wird in Wörter zerlegt; jedes Wort muss in Nachname, Vorname, Anzeigename, E-Mail oder MNr (uid) vorkommen
+ * ("Hans Meier" findet also Vorname Hans + Name Meier). $modus 'genau' = ganzes Feld muss übereinstimmen,
+ * 'teil' = Teilstring (Groß-/Kleinschreibung egal). Bei genauer Suche wird einer reinen Zahl auch das Präfix 049 vorangestellt.
+ */
+function ldap_member_filter(string $query, string $modus = 'genau'): string {
+    $woerter = preg_split('/\s+/u', trim($query), -1, PREG_SPLIT_NO_EMPTY);
+    $teile = '';
+    foreach ($woerter as $w) {
+        $q = ldap_escape($w, '', LDAP_ESCAPE_FILTER);
+        if ($modus === 'teil') {
+            $oder = '(uid=*' . $q . '*)(sn=*' . $q . '*)(givenName=*' . $q . '*)(displayName=*' . $q . '*)(mail=*' . $q . '*)';
+        } else {
+            $oder = '(uid=' . $q . ')(sn=' . $q . ')(givenName=' . $q . ')(displayName=' . $q . ')(mail=' . $q . ')';
+            if (ctype_digit($w) && $w[0] !== '0') $oder .= '(uid=049' . $q . ')';
+        }
+        $teile .= '(|' . $oder . ')';
+    }
+    return '(&' . $teile . LDAP_GROUP_A . ')';
+}
+
+/**
+ * Mitgliedersuche im LDAP für "M suchen": Name, Vorname, E-Mail-Adresse oder Mitgliedsnummer.
+ *
+ * @param string $modus  'genau' (Feld muss exakt übereinstimmen) oder 'teil' (Teilstring)
+ * @return array  ['treffer' => [ ['mnr','vorname','name','email','url','kid'], ... ], 'mehr' => bool]
+ *                oder ['error' => '...']
+ */
+function ldap_member_search(string $query, string $modus = 'genau', int $limit = 50): array {
+    $query = trim($query);
+    if (mb_strlen($query) < 2) {
+        return ['error' => 'Bitte mindestens 2 Zeichen eingeben.'];
+    }
+    $ldap = _ldap_open();
+    if (is_array($ldap)) return $ldap;
+
+    $filter = ldap_member_filter($query, $modus === 'teil' ? 'teil' : 'genau');
+    $attrs  = ['uid', 'givenname', 'sn', 'mail', 'displayname', 'x-de-mensa-url', 'x-de-mensa-kid'];
+    // Eines mehr anfordern, um zu erkennen, ob es weitere Treffer gibt
+    $sr = @ldap_search($ldap, LDAP_DN, $filter, $attrs, 0, $limit + 1);
+    if (!$sr) {
+        $err = ldap_error($ldap);
+        ldap_close($ldap);
+        return ['error' => 'LDAP-Suche fehlgeschlagen: ' . $err];
+    }
+    $entries = ldap_get_entries($ldap, $sr);
+    ldap_close($ldap);
+
+    $treffer = [];
+    for ($i = 0; $i < $entries['count']; $i++) {
+        $e = $entries[$i];
+        $treffer[] = [
+            'mnr'     => $e['uid'][0] ?? '',
+            'vorname' => $e['givenname'][0] ?? '',
+            'name'    => $e['sn'][0] ?? '',
+            'email'   => $e['mail'][0] ?? '',
+            'url'     => $e['x-de-mensa-url'][0] ?? '',
+            'kid'     => $e['x-de-mensa-kid'][0] ?? '',
+        ];
+    }
+    usort($treffer, function ($a, $b) { return strcasecmp($a['name'] . ' ' . $a['vorname'], $b['name'] . ' ' . $b['vorname']); });
+    $mehr = count($treffer) > $limit;
+    if ($mehr) $treffer = array_slice($treffer, 0, $limit);
+    return ['treffer' => $treffer, 'mehr' => $mehr];
+}

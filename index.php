@@ -841,7 +841,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
     $sv_org_logo = $sso_config && !empty($sso_config['logo_path']) ? $sso_config['logo_path'] : sv_org_logo($sv_org_name);
     $sv_bereiche = ['proposals' => 'Anträge/Beschlüsse', 'meetings' => 'Sitzungen', 'agenda' => 'Tagesordnung', 'protokolle' => 'Protokolle',
         'termine' => 'Termin finden', 'todos' => 'ToDo/Erledigen', 'opinion' => 'Meinungsbild', 'kalender' => 'Kalender', 'documents' => 'Dokumente',
-        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'admin' => 'Administration', 'admin_init' => 'Administration'];
+        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'msuchen' => 'M suchen', 'admin' => 'Administration', 'admin_init' => 'Administration'];
     $sv_bereich = $sv_bereiche[$active_tab] ?? ucfirst((string)$active_tab);
     ?>
     <div class="header">
@@ -1025,6 +1025,13 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         </a>
         <?php endif; ?>
 
+        <!-- M suchen (Modul 'msuchen'; Mitgliedersuche im LDAP) -->
+        <?php if (defined('LDAP_ENABLED') && LDAP_ENABLED && sv_module_enabled($pdo, 'msuchen') && sv_tab_erlaubt($pdo, $current_user, 'msuchen') && darf($current_user, 'mitglied.suchen')): ?>
+        <a href="?tab=msuchen" class="<?php echo $active_tab === 'msuchen' ? 'active' : ''; ?>">
+            🔎 M suchen
+        </a>
+        <?php endif; ?>
+
         <!-- Projektbewertung (temporär, nur für freigeschaltete Personen) -->
         <?php
         require_once 'projektbewertung_helper.php';
@@ -1178,6 +1185,11 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
             case 'freigaben':
                 // Zahlungsfreigaben (Freigabe, Liste, Import, Kasse)
                 include 'tab_freigaben.php';
+                break;
+
+            case 'msuchen':
+                // Mitgliedersuche im LDAP
+                include 'tab_msuchen.php';
                 break;
 
             case 'projekte':
