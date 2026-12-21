@@ -117,7 +117,7 @@ function sv_rechte_katalog() {
         'fuehrung.mitglied'             => ['Zum Führungsteam gehörig (Auswahlhilfe „Führungsrollen“, Priorität/Dauer bei TOPs, Sitzungen für Angemeldete, Dokumente ab Stufe 15)', '11-99,assistenz,fn:RL,fn:PL,fn:JT,fn:TM', false],
         'text.bearbeiten'               => ['Gemeinsame Texte bearbeiten', '11-99,assistenz,fn:RL,fn:PL,fn:JT,fn:TM', true],
         'sitzung.einladungsliste_wie_gf'=> ['In der Einladungsliste wie die Geschäftsführung geführt (Auswahlhilfe „Vorstand/GF/Assistenz“)', '16-99,assistenz', false],
-        'sitzung.alle_sehen'            => ['Sitzungen und Protokolle: alle sehen (Vorstand, GF, Assistenz)', '18-99,assistenz', false],
+        'sitzung.alle_sehen'            => ['Sitzungen und Protokolle: alle sehen (Vorstand, GF, Assistenz, Admin)', '18-99,assistenz', true],
         'sitzung.erstellen'             => ['Sitzungen erstellen', '13-99,assistenz,fn:RL,fn:PL,fn:JT,fn:TM', true],
         'kalender.erstellen'            => ['Kalendereinträge erstellen', '13-99,assistenz,fn:RL,fn:PL,fn:JT,fn:TM', true],
         'hinweise.sehen'                => ['Hinweiskasten (Benachrichtigungen auf der Startseite) sehen', '13-99,assistenz,fn:RL,fn:PL,fn:JT,fn:TM', false],
@@ -127,6 +127,7 @@ function sv_rechte_katalog() {
         'freigabe.alle_sehen'           => ['Freigaben: alle Vorgänge sehen', '18-99,fn:FVo,fn:FVv,kasse,pruefung', true],
         'freigabe.freigeben'            => ['Freigaben: eigene Freigaben bearbeiten', 'pruefung,8,11-99,kasse', false],
         'freigabe.liste'                => ['Freigaben: Liste und Menüpunkt sehen', '8-99,kasse,pruefung', true],
+        'mitglied.ehemalig'             => ['Ehemalige: sehen keinen Bereich mehr, nur ihre früheren eigenen Freigaben (gilt vor allen anderen Rechten, auch für Admins)', 'fn:Vx,fn:Rx,fn:Xx', false],
     ];
 }
 
