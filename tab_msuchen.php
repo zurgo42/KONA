@@ -9,8 +9,9 @@ require_once __DIR__ . '/ldap_functions.php';
 $ms_ok = defined('LDAP_ENABLED') && LDAP_ENABLED && darf($current_user, 'mitglied.suchen');
 $ms_q = trim((string)($_GET['q'] ?? ''));
 $ms_modus = (($_GET['modus'] ?? 'genau') === 'teil') ? 'teil' : 'genau';
+$ms_nur = (($_GET['wer'] ?? 'mitglieder') !== 'alle');   // Vorgabe: nur Mitglieder
 $ms_erg = null;
-if ($ms_ok && $ms_q !== '') $ms_erg = ldap_member_search($ms_q, $ms_modus);
+if ($ms_ok && $ms_q !== '') $ms_erg = ldap_member_search($ms_q, $ms_modus, 50, $ms_nur);
 
 /** Nur http(s)-Adressen werden verlinkt */
 function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
@@ -29,6 +30,10 @@ function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
             <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="modus" value="genau"<?= $ms_modus === 'genau' ? ' checked' : '' ?>> genau (ganzes Feld)</label>
             <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="modus" value="teil"<?= $ms_modus === 'teil' ? ' checked' : '' ?>> enthält (Teilstring)</label>
         </fieldset>
+        <fieldset style="border:0;margin:0;padding:0;font-size:14px;">
+            <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="mitglieder"<?= $ms_nur ? ' checked' : '' ?>> nur Mitglieder</label>
+            <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="alle"<?= $ms_nur ? '' : ' checked' ?>> alle Einträge</label>
+        </fieldset>
         <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Suchen</button>
     </form>
     <p style="color:#666;font-size:13px;margin:10px 0 0;">Mehrere Wörter („Hans Meier“) müssen alle zutreffen, jeweils in Name, Vorname, E-Mail-Adresse oder Mitgliedsnummer.</p>
@@ -37,7 +42,7 @@ function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
     <?php if (isset($ms_erg['error'])): ?>
         <p style="color:#c62828;margin-top:16px;">⚠️ <?= htmlspecialchars($ms_erg['error'], ENT_QUOTES, 'UTF-8') ?></p>
     <?php elseif (!$ms_erg['treffer']): ?>
-        <p style="margin-top:16px;color:#555;">Keine Treffer.<?= $ms_modus === 'genau' ? ' Mit „enthält (Teilstring)“ wird breiter gesucht.' : '' ?></p>
+        <p style="margin-top:16px;color:#555;">Keine Treffer.<?= $ms_modus === 'genau' ? ' Mit „enthält (Teilstring)“ wird breiter gesucht.' : '' ?><?= $ms_nur ? ' Mit „alle Einträge“ werden auch Nicht-Mitglieder durchsucht.' : '' ?></p>
     <?php else: ?>
         <p style="margin-top:16px;color:#555;"><?= count($ms_erg['treffer']) ?> Treffer<?= $ms_erg['mehr'] ? ' (es gibt weitere – bitte die Suche eingrenzen)' : '' ?>:</p>
         <table style="width:100%;border-collapse:collapse;">

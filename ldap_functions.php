@@ -117,9 +117,9 @@ function ldap_search_by_name(string $query, int $limit = 30): array {
  * Baut den LDAP-Filter für die Mitgliedersuche ("M suchen").
  * Die Eingabe wird in Wörter zerlegt; jedes Wort muss in Nachname, Vorname, Anzeigename, E-Mail oder MNr (uid) vorkommen
  * ("Hans Meier" findet also Vorname Hans + Name Meier). $modus 'genau' = ganzes Feld muss übereinstimmen,
- * 'teil' = Teilstring (Groß-/Kleinschreibung egal). Bei genauer Suche wird einer reinen Zahl auch das Präfix 049 vorangestellt.
+ * 'teil' = Teilstring (Groß-/Kleinschreibung egal). $nur_mitglieder = false: alle Einträge unter ou=members, nicht nur die Gruppe der Mitglieder. Bei genauer Suche wird einer reinen Zahl auch das Präfix 049 vorangestellt.
  */
-function ldap_member_filter(string $query, string $modus = 'genau'): string {
+function ldap_member_filter(string $query, string $modus = 'genau', bool $nur_mitglieder = true): string {
     $woerter = preg_split('/\s+/u', trim($query), -1, PREG_SPLIT_NO_EMPTY);
     $teile = '';
     foreach ($woerter as $w) {
@@ -132,17 +132,18 @@ function ldap_member_filter(string $query, string $modus = 'genau'): string {
         }
         $teile .= '(|' . $oder . ')';
     }
-    return '(&' . $teile . LDAP_GROUP_A . ')';
+    return '(&' . $teile . ($nur_mitglieder ? LDAP_GROUP_A : '') . ')';
 }
 
 /**
  * Mitgliedersuche im LDAP für "M suchen": Name, Vorname, E-Mail-Adresse oder Mitgliedsnummer.
  *
  * @param string $modus  'genau' (Feld muss exakt übereinstimmen) oder 'teil' (Teilstring)
+ * @param bool $nur_mitglieder  true = nur Mitglieder (Gruppe MinD-MIGS), false = alle Einträge
  * @return array  ['treffer' => [ ['mnr','vorname','name','email','url','kid'], ... ], 'mehr' => bool]
  *                oder ['error' => '...']
  */
-function ldap_member_search(string $query, string $modus = 'genau', int $limit = 50): array {
+function ldap_member_search(string $query, string $modus = 'genau', int $limit = 50, bool $nur_mitglieder = true): array {
     $query = trim($query);
     if (mb_strlen($query) < 2) {
         return ['error' => 'Bitte mindestens 2 Zeichen eingeben.'];
@@ -150,7 +151,7 @@ function ldap_member_search(string $query, string $modus = 'genau', int $limit =
     $ldap = _ldap_open();
     if (is_array($ldap)) return $ldap;
 
-    $filter = ldap_member_filter($query, $modus === 'teil' ? 'teil' : 'genau');
+    $filter = ldap_member_filter($query, $modus === 'teil' ? 'teil' : 'genau', $nur_mitglieder);
     $attrs  = ['uid', 'givenname', 'sn', 'mail', 'displayname', 'x-de-mensa-url', 'x-de-mensa-kid'];
     // Eines mehr anfordern, um zu erkennen, ob es weitere Treffer gibt
     $sr = @ldap_search($ldap, LDAP_DN, $filter, $attrs, 0, $limit + 1);
