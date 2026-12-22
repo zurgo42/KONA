@@ -14,6 +14,11 @@ $ml_ok = $ml_mnr !== '' && darf($current_user, 'mail.lesen');
 $ml_pw = $ml_ok ? mail_pw_holen() : null;
 $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
+// Filter nach Absender: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
+$ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : 'mdialog, mchat, failure';
+$ml_ausblenden = (($_GET['fm'] ?? 'aus') !== 'nur');
+$ml_woerter = array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
+$ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . ($ml_ausblenden ? 'aus' : 'nur');   // Filter in Links mitführen
 $ml_liste = null; $ml_mail = null;
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
@@ -24,7 +29,7 @@ if ($ml_pw !== null) {
             $roh = $c->roh($ml_uid);
             if ($roh !== null) $ml_mail = mail_lesen($roh); else $ml_fehler = 'Mail nicht gefunden.';
         } else {
-            $ml_liste = $c->letzte($n, $ml_x);
+            $ml_liste = $c->letzte($n, $ml_x, $ml_woerter, $ml_ausblenden);
         }
         $c->schliessen();
     } else {
@@ -50,7 +55,7 @@ if ($ml_pw !== null) {
         </form>
     </div>
 <?php elseif ($ml_mail !== null): ?>
-    <p><a href="?tab=mail&amp;x=<?= $ml_x ?>">← zurück zur Liste</a></p>
+    <p><a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">← zurück zur Liste</a></p>
     <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
         <h3 style="margin-top:0;"><?= htmlspecialchars($ml_mail['subject'] ?: '(ohne Betreff)') ?></h3>
         <p style="color:#555;font-size:14px;">Von: <?= htmlspecialchars($ml_mail['from']) ?><br>An: <?= htmlspecialchars($ml_mail['to']) ?><br>Datum: <?= htmlspecialchars($ml_mail['date']) ?></p>
@@ -58,17 +63,26 @@ if ($ml_pw !== null) {
         <div style="white-space:pre-wrap;word-wrap:break-word;border-top:1px solid #eee;padding-top:12px;"><?= htmlspecialchars($ml_mail['text'] !== '' ? $ml_mail['text'] : '(kein Textinhalt)') ?></div>
     </div>
 <?php elseif ($ml_liste !== null): ?>
+    <p style="background:#fff8e1;border-left:4px solid #f9c01e;padding:8px 12px;font-size:13px;color:#555;">
+        Hinweis: Mails werden hier nur als reiner Text angezeigt. HTML-Mails werden vereinfacht (Skripte, Bilder und Formatierungen entfallen, Links sind nicht klickbar),
+        Anhänge werden nur genannt und lassen sich hier nicht öffnen – dafür bitte das Mailprogramm nutzen.
+    </p>
     <form method="get" style="margin-bottom:12px;">
         <input type="hidden" name="tab" value="mail">
         Letzte <select name="x" onchange="this.form.submit()"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails
-        <a href="?tab=mail&amp;x=<?= $ml_x ?>" style="margin-left:12px;">🔄 aktualisieren</a>
+        &nbsp; Absender enthält
+        <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="26" style="padding:4px;">
+        <select name="fm"><option value="aus"<?= $ml_ausblenden ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_ausblenden ? '' : ' selected' ?>>→ nur diese zeigen</option></select>
+        <button type="submit" class="btn" style="padding:4px 12px;">Filtern</button>
+        <a href="?tab=mail&amp;x=<?= $ml_x ?>&amp;f=" style="margin-left:8px;font-size:13px;">Filter leeren</a>
+        <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>" style="margin-left:12px;">🔄 aktualisieren</a>
     </form>
     <table style="width:100%;border-collapse:collapse;background:white;">
         <tr style="text-align:left;background:#f4f4f4;"><th style="padding:6px;">Von</th><th style="padding:6px;">Betreff</th><th style="padding:6px;">Datum</th></tr>
         <?php foreach ($ml_liste as $m): ?>
         <tr style="border-top:1px solid #eee;<?= $m['gelesen'] ? '' : 'font-weight:bold;' ?>">
             <td style="padding:6px;"><?= htmlspecialchars($m['from']) ?></td>
-            <td style="padding:6px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>&amp;x=<?= $ml_x ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a></td>
+            <td style="padding:6px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a></td>
             <td style="padding:6px;white-space:nowrap;"><?= htmlspecialchars($m['date'] ? date('d.m.Y H:i', strtotime($m['date']) ?: 0) : '') ?></td>
         </tr>
         <?php endforeach; ?>
