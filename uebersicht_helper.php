@@ -10,13 +10,11 @@ require_once __DIR__ . '/offen_helper.php';
 function uebersicht_tabellen($pdo): void {
     static $ok = false;
     if ($ok) return;
-    $pdo->exec("CREATE TABLE IF NOT EXISTS svlinks_vorgabe (
-        id INT AUTO_INCREMENT PRIMARY KEY, titel VARCHAR(120) NOT NULL, url VARCHAR(500) NOT NULL, sort INT NOT NULL DEFAULT 0
-    ) DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS svlinks (
-        id INT AUTO_INCREMENT PRIMARY KEY, member_id INT NOT NULL, titel VARCHAR(120) NOT NULL, url VARCHAR(500) NOT NULL, sort INT NOT NULL DEFAULT 0,
+        id INT AUTO_INCREMENT PRIMARY KEY, member_id INT NOT NULL, gruppe VARCHAR(60) NOT NULL DEFAULT '', titel VARCHAR(120) NOT NULL, url VARCHAR(500) NOT NULL, sort INT NOT NULL DEFAULT 0,
         INDEX idx_member (member_id)
     ) DEFAULT CHARSET=utf8mb4");
+    if (!$pdo->query("SHOW COLUMNS FROM svlinks LIKE 'gruppe'")->fetch()) $pdo->exec("ALTER TABLE svlinks ADD COLUMN gruppe VARCHAR(60) NOT NULL DEFAULT '' AFTER member_id");
     $pdo->exec("CREATE TABLE IF NOT EXISTS svlinks_init (
         member_id INT PRIMARY KEY, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) DEFAULT CHARSET=utf8mb4");
@@ -29,45 +27,51 @@ function uebersicht_url_ok(string $u): bool {
     return $u !== '' && strlen($u) <= 500 && (bool)preg_match('~^(https?://[^\s]+|\?[^\s]*|/[^\s]*|[A-Za-z0-9_\-]+\.php[^\s]*)$~i', $u);
 }
 
-/** Beim ersten Aufruf die Vorgaben in die eigene Liste kopieren */
+/**
+ * Vorgabe als Text: je Zeile "Titel | Adresse"; eine Zeile "# Gruppenname" beginnt eine Gruppe.
+ * Gibt [Zeilen [gruppe, titel, url], Fehlerzeilen] zurück.
+ */
+function uebersicht_vorgaben_parsen(string $text): array {
+    $rows = []; $fehler = []; $gruppe = '';
+    foreach (preg_split('/\r?\n/', $text) as $i => $z) {
+        $z = trim($z);
+        if ($z === '') continue;
+        if ($z[0] === '#') { $gruppe = mb_substr(trim(ltrim($z, '# ')), 0, 60); continue; }
+        $p = array_map('trim', explode('|', $z, 2));
+        if (count($p) !== 2 || $p[0] === '' || !uebersicht_url_ok($p[1])) { $fehler[] = 'Zeile ' . ($i + 1) . ': ' . $z; continue; }
+        $rows[] = [$gruppe, mb_substr($p[0], 0, 120), $p[1]];
+    }
+    return [$rows, $fehler];
+}
+
+function uebersicht_vorgaben_text($pdo): string {
+    try { $s = $pdo->prepare("SELECT config_value FROM svconfig WHERE config_key = 'uebersicht_links_vorgabe'"); $s->execute(); return (string)$s->fetchColumn(); }
+    catch (Throwable $e) { return ''; }
+}
+
+/** Speichert die Vorgabe; gibt ungültige Zeilen zurück (dann wird nichts gespeichert) */
+function uebersicht_vorgaben_speichern($pdo, string $text): array {
+    [, $fehler] = uebersicht_vorgaben_parsen($text);
+    if ($fehler) return $fehler;
+    $pdo->prepare("INSERT INTO svconfig (config_key, config_value, config_type, description, category)
+                   VALUES ('uebersicht_links_vorgabe', ?, 'text', 'Übersicht: Vorgabe der Linkliste (Zeilen: Titel | Adresse; # Gruppe)', 'uebersicht')
+                   ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")->execute([trim($text)]);
+    return [];
+}
+
+/** Beim ersten Aufruf die Vorgabe in die eigene Liste kopieren */
 function uebersicht_links_holen($pdo, int $mid): array {
     uebersicht_tabellen($pdo);
     $st = $pdo->prepare("INSERT IGNORE INTO svlinks_init (member_id) VALUES (?)");
     $st->execute([$mid]);
     if ($st->rowCount() > 0) {   // erster Aufruf
-        $pdo->prepare("INSERT INTO svlinks (member_id, titel, url, sort) SELECT ?, titel, url, sort FROM svlinks_vorgabe")->execute([$mid]);
+        [$rows] = uebersicht_vorgaben_parsen(uebersicht_vorgaben_text($pdo));
+        $ins = $pdo->prepare("INSERT INTO svlinks (member_id, gruppe, titel, url, sort) VALUES (?, ?, ?, ?, ?)");
+        foreach ($rows as $n => [$g, $ti, $u]) $ins->execute([$mid, $g, $ti, $u, $n]);
     }
-    $st = $pdo->prepare("SELECT id, titel, url FROM svlinks WHERE member_id = ? ORDER BY sort, id");
+    $st = $pdo->prepare("SELECT id, gruppe, titel, url FROM svlinks WHERE member_id = ? ORDER BY sort, id");
     $st->execute([$mid]);
     return $st->fetchAll(PDO::FETCH_ASSOC);
-}
-
-/** Vorgaben als Text "Titel | URL" je Zeile (Admin) */
-function uebersicht_vorgaben_text($pdo): string {
-    uebersicht_tabellen($pdo);
-    $z = [];
-    foreach ($pdo->query("SELECT titel, url FROM svlinks_vorgabe ORDER BY sort, id")->fetchAll(PDO::FETCH_ASSOC) as $r) $z[] = $r['titel'] . ' | ' . $r['url'];
-    return implode("\n", $z);
-}
-
-/** Speichert die Vorgaben (ersetzt alle); gibt Liste ungültiger Zeilen zurück */
-function uebersicht_vorgaben_speichern($pdo, string $text): array {
-    uebersicht_tabellen($pdo);
-    $fehler = []; $zeilen = [];
-    foreach (preg_split('/\r?\n/', $text) as $i => $z) {
-        $z = trim($z);
-        if ($z === '') continue;
-        $p = array_map('trim', explode('|', $z, 2));
-        if (count($p) !== 2 || $p[0] === '' || !uebersicht_url_ok($p[1])) { $fehler[] = 'Zeile ' . ($i + 1) . ': ' . $z; continue; }
-        $zeilen[] = [mb_substr($p[0], 0, 120), $p[1]];
-    }
-    if ($fehler) return $fehler;
-    $pdo->beginTransaction();
-    $pdo->exec("DELETE FROM svlinks_vorgabe");
-    $ins = $pdo->prepare("INSERT INTO svlinks_vorgabe (titel, url, sort) VALUES (?, ?, ?)");
-    foreach ($zeilen as $n => $r) $ins->execute([$r[0], $r[1], $n]);
-    $pdo->commit();
-    return [];
 }
 
 function uebersicht_csrf(): string {
@@ -84,14 +88,15 @@ function uebersicht_post_verarbeiten($pdo, array $user): string {
     $a = $_POST['aktion'] ?? '';
     $titel = trim((string)($_POST['titel'] ?? ''));
     $url = trim((string)($_POST['url'] ?? ''));
+    $gruppe = mb_substr(trim((string)($_POST['gruppe'] ?? '')), 0, 60);
     if ($a === 'link_neu' || $a === 'link_speichern') {
         if ($titel === '' || !uebersicht_url_ok($url)) return 'Bitte Titel und eine gültige Adresse (https://… oder interne Seite) angeben.';
         $titel = mb_substr($titel, 0, 120);
         if ($a === 'link_neu') {
             $max = $pdo->prepare("SELECT COALESCE(MAX(sort), 0) + 1 FROM svlinks WHERE member_id = ?"); $max->execute([$mid]);
-            $pdo->prepare("INSERT INTO svlinks (member_id, titel, url, sort) VALUES (?, ?, ?, ?)")->execute([$mid, $titel, $url, (int)$max->fetchColumn()]);
+            $pdo->prepare("INSERT INTO svlinks (member_id, gruppe, titel, url, sort) VALUES (?, ?, ?, ?, ?)")->execute([$mid, $gruppe, $titel, $url, (int)$max->fetchColumn()]);
         } else {
-            $pdo->prepare("UPDATE svlinks SET titel = ?, url = ? WHERE id = ? AND member_id = ?")->execute([$titel, $url, (int)($_POST['id'] ?? 0), $mid]);
+            $pdo->prepare("UPDATE svlinks SET gruppe = ?, titel = ?, url = ? WHERE id = ? AND member_id = ?")->execute([$gruppe, $titel, $url, (int)($_POST['id'] ?? 0), $mid]);
         }
     } elseif ($a === 'link_loeschen') {
         $pdo->prepare("DELETE FROM svlinks WHERE id = ? AND member_id = ?")->execute([(int)($_POST['id'] ?? 0), $mid]);
@@ -102,60 +107,43 @@ function uebersicht_post_verarbeiten($pdo, array $user): string {
     exit;
 }
 
-/** Offene Aufgaben: Liste von ['icon','text','link'] mit direktem Sprung */
+/** Offene Aufgaben, je Art EINE Zeile: ['text' (HTML), 'knopf', 'link'] */
 function uebersicht_aufgaben($pdo, array $user): array {
     $o = sv_offen_zaehlen($pdo, $user);
     $mid = (int)$user['member_id'];
     $r = [];
     $mod = function ($k) use ($pdo) { return sv_module_enabled($pdo, $k); };
+    $zeile = function ($n, $einzahl, $mehrzahl, $knopf, $link) use (&$r) {
+        if ($n > 0) $r[] = ['text' => '<strong>' . (int)$n . '</strong> ' . ($n == 1 ? $einzahl : $mehrzahl), 'knopf' => $knopf, 'link' => $link];
+    };
 
-    if ($mod('proposals')) {
+    $darf = function ($tab) use ($pdo, $user) { return sv_tab_erlaubt($pdo, $user, $tab); };   // nur Zeilen für Bereiche, die der User auch öffnen darf
+    if ($mod('proposals') && $darf('proposals')) {
+        $zeile($o['proposals'], 'Antrag wartet auf deine Stimmabgabe', 'Anträge warten auf deine Stimmabgabe', 'Abstimmen', '?tab=proposals&view=voting');
         try {
-            foreach ($pdo->query("SELECT * FROM " . TABLE_ANTRAEGE . " WHERE antrnr LIKE 'B%'")->fetchAll() as $a) {
-                for ($i = 1; $i <= 6; $i++) {
-                    if (($a["VName$i"] ?? null) == $mid && in_array((int)($a["Votum$i"] ?? 0), [0, 5], true)) {
-                        $r[] = ['🗳️', 'Abstimmung offen: ' . $a['antrnr'] . ' – ' . mb_substr((string)$a['titel'], 0, 60), 'abstimmungen.php?antrnr=' . urlencode($a['antrnr'])];
-                        break;
-                    }
-                }
-            }
-            // in den letzten 24 Stunden gestellte Anträge (b_date hat nur das Datum: heute und gestern)
-            $st = $pdo->query("SELECT antrnr, titel FROM " . TABLE_ANTRAEGE . " WHERE b_date >= DATE_SUB(CURDATE(), INTERVAL 1 DAY) ORDER BY b_date DESC, antrnr DESC LIMIT 5");
-            foreach ($st->fetchAll() as $a) $r[] = ['🆕', 'Neuer Antrag: ' . $a['antrnr'] . ' – ' . mb_substr((string)$a['titel'], 0, 60), 'antrag_ansehen.php?antrnr=' . urlencode($a['antrnr'])];
+            // b_date enthält nur das Datum: "letzte 24 Stunden" = gestern und heute
+            $n = (int)$pdo->query("SELECT COUNT(*) FROM " . TABLE_ANTRAEGE . " WHERE b_date >= DATE_SUB(CURDATE(), INTERVAL 1 DAY)")->fetchColumn();
+            $zeile($n, 'neuer Antrag an den letzten beiden Tagen', 'neue Anträge an den letzten beiden Tagen', 'Anschauen/Editieren', '?tab=proposals&view=list');
         } catch (Throwable $e) {}
     }
-    if ($o['meetings'] > 0) {
-        try {
-            $st = $pdo->prepare("SELECT m.meeting_id, m.meeting_name, m.meeting_date FROM svmeetings m
-                INNER JOIN svmeeting_participants mp ON mp.meeting_id = m.meeting_id AND mp.member_id = ?
-                WHERE m.status IN ('preparation','active') AND DATE(m.meeting_date) BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 1 DAY) ORDER BY m.meeting_date");
-            $st->execute([$mid]);
-            foreach ($st->fetchAll() as $m) {
-                $heute = date('Y-m-d', strtotime($m['meeting_date'])) === date('Y-m-d');
-                $r[] = ['📅', ($heute ? 'Heute' : 'Morgen') . ' Sitzung: ' . $m['meeting_name'] . ' (' . date('H:i', strtotime($m['meeting_date'])) . ' Uhr)', '?tab=agenda&meeting_id=' . (int)$m['meeting_id']];
-            }
-        } catch (Throwable $e) {}
-    }
-    if ($o['todos'] > 0) $r[] = ['✅', $o['todos'] . ($o['todos'] == 1 ? ' Aufgabe' : ' Aufgaben') . ' offen unter Erledigen', '?tab=todos'];
-    if ($o['termine'] > 0 && sv_tab_erlaubt($pdo, $user, 'termine')) $r[] = ['📆', $o['termine'] . ($o['termine'] == 1 ? ' offene Terminanfrage' : ' offene Terminanfragen'), '?tab=termine'];
-    if ($o['opinion'] > 0 && $mod('opinion')) $r[] = ['📊', $o['opinion'] . ($o['opinion'] == 1 ? ' Meinungsbild wartet' : ' Meinungsbilder warten') . ' auf deine Teilnahme', '?tab=opinion'];
+    if ($darf('meetings')) $zeile($o['meetings'], 'Sitzung steht heute oder morgen an', 'Sitzungen stehen heute oder morgen an', 'Sitzungen aufrufen', '?tab=meetings');
+    if ($darf('todos')) $zeile($o['todos'], 'Aufgabe ist offen', 'Aufgaben sind offen', 'Erledigen', '?tab=todos');
+    if ($darf('termine')) $zeile($o['termine'], 'Terminanfrage wartet auf deine Antwort', 'Terminanfragen warten auf deine Antwort', 'Termine', '?tab=termine');
+    if ($mod('opinion') && $darf('opinion')) $zeile($o['opinion'], 'Meinungsbild wartet auf deine Teilnahme', 'Meinungsbilder warten auf deine Teilnahme', 'Meinungsbild', '?tab=opinion');
     if ($mod('beitritte')) {
         require_once __DIR__ . '/beitritte_helper.php';
-        if (beitritte_darf_tab_sehen($user, $pdo) && beitritte_menue_rot($pdo, $user)) $r[] = ['🤝', 'Bei den Beitritten stehen Entscheidungen an', '?tab=beitritte'];
+        if (beitritte_darf_tab_sehen($user, $pdo) && beitritte_menue_rot($pdo, $user)) $r[] = ['text' => 'Bei den <strong>Beitritten</strong> stehen Entscheidungen an', 'knopf' => 'Beitritte', 'link' => '?tab=beitritte'];
     }
     if ($mod('freigaben')) {
         require_once __DIR__ . '/freigaben_helper.php';
-        if (freigaben_darf_tab_sehen($user) && freigaben_darf_freigeben($user)) {
-            $n = freigaben_anzahl_offen($pdo, $user);
-            if ($n > 0) $r[] = ['💶', $n . ($n == 1 ? ' Zahlung wartet' : ' Zahlungen warten') . ' auf deine Freigabe', '?tab=freigaben'];
-        }
+        if (freigaben_darf_tab_sehen($user) && freigaben_darf_freigeben($user)) $zeile(freigaben_anzahl_offen($pdo, $user), 'Zahlung wartet auf deine Freigabe', 'Zahlungen warten auf deine Freigabe', 'Freigeben', '?tab=freigaben');
     }
-    if ($o['notifications'] > 0) $r[] = ['🔔', $o['notifications'] . ' ungelesene Nachricht' . ($o['notifications'] == 1 ? '' : 'en'), 'meine_benachrichtigungen.php'];
+    $zeile($o['notifications'], 'ungelesene Nachricht', 'ungelesene Nachrichten', 'Nachrichten', 'meine_benachrichtigungen.php');
     return $r;
 }
 
 /** Anstehende Termine: nächste Sitzungen und feststehende Termine (max. $max) */
-function uebersicht_termine($pdo, array $user, int $max = 6): array {
+function uebersicht_termine($pdo, array $user, int $max = 6, string $nur = ''): array {
     $mid = (int)$user['member_id'];
     try {
         $st = $pdo->prepare("
@@ -166,13 +154,15 @@ function uebersicht_termine($pdo, array $user, int $max = 6): array {
             (SELECT 'poll', p.poll_id, p.title, pd.suggested_date
              FROM svpolls p INNER JOIN svpoll_participants pp ON p.poll_id = pp.poll_id
              INNER JOIN svpoll_dates pd ON p.final_date_id = pd.date_id
-             WHERE pp.member_id = ? AND p.status = 'finalized' AND p.meeting_id IS NULL AND pd.suggested_date >= NOW())
+             WHERE pp.member_id = ? AND p.status = 'finalized' AND p.meeting_id IS NULL AND pd.suggested_date >= NOW()
+               AND NOT EXISTS (SELECT 1 FROM svmeetings sm WHERE sm.meeting_date = pd.suggested_date AND sm.status IN ('preparation','active')))
             ORDER BY zeit ASC");
         $st->execute([$mid, $mid]);
         $seen = []; $out = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $t) {
             $k = $t['typ'] . $t['id'];
             if (isset($seen[$k])) continue;
+            if ($nur !== '' && $t['typ'] !== $nur) continue;
             $seen[$k] = 1; $out[] = $t;
             if (count($out) >= $max) break;
         }

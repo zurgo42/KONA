@@ -10,7 +10,8 @@ $ue_fehler = $ue_post_fehler ?? '';
 $ue_csrf = uebersicht_csrf();
 $ue_edit = !empty($_GET['edit']);
 $ue_aufgaben = uebersicht_aufgaben($pdo, $current_user);
-$ue_termine = uebersicht_termine($pdo, $current_user);
+$ue_sitzungen = uebersicht_termine($pdo, $current_user, 3, 'meeting');
+$ue_weitere = uebersicht_termine($pdo, $current_user, 5, 'poll');
 $ue_abw = uebersicht_abwesenheiten($pdo);
 $ue_links = uebersicht_links_holen($pdo, $ue_mid);
 $ue_box = 'background:white;padding:16px 20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:18px;';
@@ -24,13 +25,12 @@ function ue_ziel($u) { return preg_match('~^https?://~i', $u) ? ' target="kona_l
     <?php if (!$ue_aufgaben): ?>
         <p style="color:#2e7d32;margin:0;">✔ Im Moment ist nichts offen.</p>
     <?php else: ?>
-        <ul style="list-style:none;margin:0;padding:0;">
-        <?php foreach ($ue_aufgaben as [$icon, $text, $link]): ?>
-            <li style="padding:6px 0;border-bottom:1px solid #f0f0f0;">
-                <a href="<?= htmlspecialchars($link) ?>" style="display:inline-block;background:#f9c01e;color:#000;padding:5px 12px;border-radius:4px;text-decoration:none;font-weight:600;"><?= $icon ?> <?= htmlspecialchars($text) ?> →</a>
-            </li>
+        <?php foreach ($ue_aufgaben as $z): ?>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0 7px 12px;border-left:3px solid #f1d98a;border-bottom:1px solid #f3f3f3;">
+                <span><?= $z['text'] ?></span>
+                <a href="<?= htmlspecialchars($z['link']) ?>" style="white-space:nowrap;background:#fff;border:1px solid #cdbd85;color:#5f5018;padding:3px 12px;border-radius:4px;font-size:13px;text-decoration:none;"><?= htmlspecialchars($z['knopf']) ?> →</a>
+            </div>
         <?php endforeach; ?>
-        </ul>
     <?php endif; ?>
 </div>
 
@@ -42,10 +42,10 @@ if ($ue_mail_an):
     $ue_mx = max(10, min(100, (int)($_GET['mx'] ?? 10)));
     $ue_mf = $_SESSION['mail_filter'] ?? ['f' => mail_standardfilter($pdo), 'fm' => 'aus', 'u' => false];
     $ue_mliste = null; $ue_mfehler = '';
-    $ue_mpw = mail_pw_holen();
+    $ue_mpw = mail_demo_aktiv($pdo) ? 'demo' : mail_pw_holen();
     if ($ue_mpw !== null) {
         [$mh, $mp] = mail_imap_ziel();
-        $mc = new MailImap();
+        $mc = mail_client($pdo);
         if ($mc->verbinden($mh, $mp) && $mc->anmelden((string)$current_user['membership_number'], $ue_mpw)) {
             $mw = $ue_mf['fm'] === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', (string)$ue_mf['f'])), 'strlen'));
             $ue_mliste = $mc->letzte($mc->inbox_oeffnen(), $ue_mx, $mw, $ue_mf['fm'] !== 'nur', !empty($ue_mf['u']));
@@ -80,14 +80,16 @@ if ($ue_mail_an):
 <div style="display:flex;flex-wrap:wrap;gap:18px;">
     <div style="<?= $ue_box ?>flex:1;min-width:280px;">
         <h3 style="margin-top:0;">In Kürze</h3>
-        <?php if (!$ue_termine): ?><p style="color:#777;margin:0;">Keine Termine in Sicht.</p><?php endif; ?>
-        <?php foreach ($ue_termine as $t): ?>
-            <p style="margin:4px 0;">
-                <?= $t['typ'] === 'meeting' ? '📅' : '📆' ?> <strong><?= date('d.m. H:i', strtotime($t['zeit'])) ?></strong>
-                <?php if ($t['typ'] === 'meeting'): ?><a href="?tab=agenda&amp;meeting_id=<?= (int)$t['id'] ?>"><?= htmlspecialchars($t['titel']) ?></a>
-                <?php else: ?><a href="?tab=termine"><?= htmlspecialchars($t['titel']) ?></a><?php endif; ?>
-            </p>
+        <?php if (!$ue_sitzungen): ?><p style="color:#777;margin:0;">Keine Sitzung in Sicht.</p><?php endif; ?>
+        <?php foreach ($ue_sitzungen as $t): ?>
+            <p style="margin:4px 0;">📅 <strong><?= date('d.m. H:i', strtotime($t['zeit'])) ?></strong> <a href="?tab=agenda&amp;meeting_id=<?= (int)$t['id'] ?>"><?= htmlspecialchars($t['titel']) ?></a></p>
         <?php endforeach; ?>
+        <?php if ($ue_weitere): ?>
+            <h4 style="margin:14px 0 4px;color:#555;">Weitere Termine</h4>
+            <?php foreach ($ue_weitere as $t): ?>
+                <p style="margin:4px 0;">📆 <strong><?= date('d.m. H:i', strtotime($t['zeit'])) ?></strong> <a href="?tab=termine"><?= htmlspecialchars($t['titel']) ?></a></p>
+            <?php endforeach; ?>
+        <?php endif; ?>
     </div>
 
     <?php if (sv_module_enabled($pdo, 'vertretung')): ?>
@@ -111,7 +113,8 @@ if ($ue_mail_an):
     </h3>
     <?php if (!$ue_links && !$ue_edit): ?><p style="color:#777;margin:0;">Noch keine Links – über „bearbeiten“ kannst du welche anlegen.</p><?php endif; ?>
     <?php if (!$ue_edit): ?>
-        <?php foreach ($ue_links as $l): ?>
+        <?php $ue_g = null; foreach ($ue_links as $l): ?>
+            <?php if ($l['gruppe'] !== $ue_g): $ue_g = $l['gruppe']; if ($ue_g !== ''): ?><h4 style="margin:12px 0 4px;color:#555;"><?= htmlspecialchars($ue_g) ?></h4><?php endif; endif; ?>
             <p style="margin:4px 0;">🔗 <a href="<?= htmlspecialchars($l['url']) ?>"<?= ue_ziel($l['url']) ?>><?= htmlspecialchars($l['titel']) ?></a></p>
         <?php endforeach; ?>
         <p style="margin:10px 0 0;font-size:12px;color:#777;">Die Links öffnen sich jeweils im selben, festen Browser-Tab.</p>
@@ -119,6 +122,7 @@ if ($ue_mail_an):
         <?php foreach ($ue_links as $l): ?>
         <form method="post" action="?tab=uebersicht&amp;edit=1" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($ue_csrf) ?>"><input type="hidden" name="id" value="<?= (int)$l['id'] ?>"><input type="hidden" name="edit" value="1">
+            <input type="text" name="gruppe" value="<?= htmlspecialchars($l['gruppe']) ?>" maxlength="60" placeholder="Gruppe" style="padding:5px;width:120px;">
             <input type="text" name="titel" value="<?= htmlspecialchars($l['titel']) ?>" maxlength="120" style="padding:5px;width:200px;">
             <input type="text" name="url" value="<?= htmlspecialchars($l['url']) ?>" maxlength="500" style="padding:5px;width:340px;">
             <button name="aktion" value="link_speichern" class="btn btn-primary" style="padding:4px 12px;">Speichern</button>
@@ -127,6 +131,7 @@ if ($ue_mail_an):
         <?php endforeach; ?>
         <form method="post" action="?tab=uebersicht&amp;edit=1" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid #eee;">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($ue_csrf) ?>"><input type="hidden" name="edit" value="1">
+            <input type="text" name="gruppe" placeholder="Gruppe (optional)" maxlength="60" style="padding:5px;width:120px;">
             <input type="text" name="titel" placeholder="Titel" maxlength="120" style="padding:5px;width:200px;">
             <input type="text" name="url" placeholder="https://… oder ?tab=…" maxlength="500" style="padding:5px;width:340px;">
             <button name="aktion" value="link_neu" class="btn btn-primary" style="padding:4px 12px;">Hinzufügen</button>

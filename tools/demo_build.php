@@ -185,6 +185,11 @@ class DemoBuilder
     private function freigaben()
     {
         $this->tables['svconfig'][] = $this->cfgRow('module_freigaben', '1', 'boolean', 'Bereich ein-/ausschalten: Zahlungsfreigaben', 'modules');
+        // Mails: Demo-Postfach mit Beispielmails (kein Mailserver nötig); Übersicht (Startseite) mit Vorgabe der Linkliste
+        $this->tables['svconfig'][] = $this->cfgRow('module_mail', '1', 'boolean', 'Bereich ein-/ausschalten: Mails', 'modules');
+        $this->tables['svconfig'][] = $this->cfgRow('mail_demo', '1', 'boolean', 'Mails: Demo-Postfach mit Beispielmails', 'mail');
+        $this->tables['svconfig'][] = $this->cfgRow('module_uebersicht', '1', 'boolean', 'Bereich ein-/ausschalten: Übersicht (Startseite)', 'modules');
+        $this->tables['svconfig'][] = $this->cfgRow('uebersicht_links_vorgabe', "# Dokumente\nSatzung | https://example.org/demo/satzung.pdf\nGeschäftsordnung | https://example.org/demo/geschaeftsordnung.pdf\nReisekostenrichtlinie | https://example.org/demo/reisekostenrichtlinie.pdf\nDokumentation | https://example.org/demo/dokumentation\n# Webseiten\nMitgliederverwaltung | https://example.org/demo/mitgliederverwaltung\nMitgliederversammlung | https://example.org/demo/mitgliederversammlung\nDiskussionsforum | https://example.org/demo/forum\nKandidaten-Diskussion | https://example.org/demo/kandidaten", 'text', 'Übersicht: Vorgabe der Linkliste (Zeilen: Titel | Adresse; # Gruppe)', 'uebersicht');
         $this->tables['svconfig'][] = $this->cfgRow('freigaben_beleg_verzeichnis', 'tools/demo_belege', 'text', 'Freigaben: Verzeichnis der Belege (Demo-Belege liegen im Programmpaket)', 'freigaben');
         $kasse = 'Kurt Kassen';
         // [Stichwort, Betrag, Tag(feld2), Empfaenger, IBAN, Zweck, [[member, Votum, Tag/null], ...], bezahlt-Tag/null, Bemerkung]

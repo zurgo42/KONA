@@ -2112,7 +2112,11 @@ if (isset($_POST['save_mail_config'])) {
                        VALUES ('mail_standardfilter', ?, 'text', 'Mails: Standardfilter (Absender/Betreff, mit Komma getrennt)', 'mail')
                        ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")
             ->execute([trim((string)($_POST['mail_standardfilter'] ?? ''))]);
-        $success_message = 'Standardfilter für Mails gespeichert.';
+        $pdo->prepare("INSERT INTO svconfig (config_key, config_value, config_type, description, category)
+                       VALUES ('mail_demo', ?, 'boolean', 'Mails: Demo-Postfach mit Beispielmails', 'mail')
+                       ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")
+            ->execute([!empty($_POST['mail_demo']) ? '1' : '0']);
+        $success_message = 'Einstellungen für Mails gespeichert.';
     } catch (PDOException $e) {
         $error_message = "Fehler beim Speichern: " . $e->getMessage();
     }
