@@ -1,0 +1,242 @@
+<?php
+/**
+ * mail_imap.php - Minimaler IMAP-Client (ohne PHP-Erweiterung) und Mail-Parser für das Modul "Mails" (tab_mail.php)
+ *
+ * Das Passwort des Postfachs wird NICHT dauerhaft gespeichert: Es liegt nur für die Dauer der Sitzung
+ * verschlüsselt in der Session (Schlüssel in einem eigenen Cookie, der nie auf dem Server liegt).
+ */
+
+/** Verbindungsdaten: Konstanten MAIL_IMAP_HOST / MAIL_IMAP_PORT in config.php, sonst mail.mensa.de:993 */
+function mail_imap_ziel(): array {
+    return [defined('MAIL_IMAP_HOST') ? MAIL_IMAP_HOST : 'mail.mensa.de', defined('MAIL_IMAP_PORT') ? (int)MAIL_IMAP_PORT : 993];
+}
+
+// ---------- Passwort nur für die Sitzung ----------
+
+function mail_pw_setzen(string $pw): bool {
+    if (!function_exists('openssl_encrypt')) return false;
+    $key = random_bytes(32);
+    $iv = random_bytes(12);
+    $tag = '';
+    $c = openssl_encrypt($pw, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+    if ($c === false) return false;
+    $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    setcookie('kona_mk', base64_encode($key), ['expires' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
+    $_COOKIE['kona_mk'] = base64_encode($key);
+    $_SESSION['mail_pw_enc'] = base64_encode($iv . $tag . $c);
+    return true;
+}
+
+function mail_pw_holen(): ?string {
+    if (empty($_SESSION['mail_pw_enc']) || empty($_COOKIE['kona_mk'])) return null;
+    $key = base64_decode((string)$_COOKIE['kona_mk'], true);
+    $raw = base64_decode((string)$_SESSION['mail_pw_enc'], true);
+    if ($key === false || $raw === false || strlen($key) !== 32 || strlen($raw) < 29) return null;
+    $pw = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+    return $pw === false ? null : $pw;
+}
+
+function mail_pw_vergessen(): void {
+    unset($_SESSION['mail_pw_enc']);
+    if (isset($_COOKIE['kona_mk'])) { setcookie('kona_mk', '', ['expires' => 1, 'path' => '/']); unset($_COOKIE['kona_mk']); }
+}
+
+// ---------- IMAP ----------
+
+class MailImap {
+    private $fp = null;
+    private int $n = 0;
+    public string $fehler = '';
+
+    public function verbinden(string $host, int $port): bool {
+        $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
+        $this->fp = @stream_socket_client(($port === 993 ? 'ssl://' : 'tcp://') . "$host:$port", $en, $es, 10, STREAM_CLIENT_CONNECT, $ctx);
+        if (!$this->fp) { $this->fehler = 'Mailserver nicht erreichbar'; return false; }
+        stream_set_timeout($this->fp, 20);
+        if (trim((string)fgets($this->fp, 4096)) === '') { $this->fehler = 'Mailserver antwortet nicht'; return false; }
+        if ($port !== 993 && !in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {   // Port 143: STARTTLS (nur lokal ohne)
+            [$ok] = $this->cmd('STARTTLS');
+            if (!$ok || !stream_socket_enable_crypto($this->fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) { $this->fehler = 'TLS nicht möglich'; return false; }
+        }
+        return true;
+    }
+
+    /** Sendet einen Befehl. Gibt [ok, untagged] zurück; untagged = Liste von ['zeile'=>…, 'lit'=>[Literale]] */
+    public function cmd(string $c): array {
+        $tag = 'k' . (++$this->n);
+        fwrite($this->fp, "$tag $c\r\n");
+        $res = [];
+        while (($l = fgets($this->fp, 65536)) !== false) {
+            $l = rtrim($l, "\r\n");
+            if (strpos($l, "$tag ") === 0) return [stripos($l, "$tag OK") === 0, $res];
+            $e = ['zeile' => $l, 'erste' => $l, 'lit' => []];
+            while (preg_match('/\{(\d+)\}$/', $e['zeile'], $m)) {
+                $len = (int)$m[1];
+                if ($len > 8 * 1024 * 1024) { $this->fehler = 'Mail zu groß'; return [false, []]; }
+                $buf = '';
+                while (strlen($buf) < $len && ($d = fread($this->fp, $len - strlen($buf))) !== false && $d !== '') $buf .= $d;
+                $e['lit'][] = $buf;
+                $e['zeile'] = rtrim((string)fgets($this->fp, 65536), "\r\n");   // Rest nach dem Literal
+            }
+            $res[] = $e;
+        }
+        return [false, $res];
+    }
+
+    private static function q(string $s): string { return '"' . addcslashes($s, '"\\') . '"'; }
+
+    public function anmelden(string $user, string $pw): bool {
+        [$ok] = $this->cmd('AUTHENTICATE PLAIN ' . base64_encode("\0$user\0$pw"));
+        if (!$ok) [$ok] = $this->cmd('LOGIN ' . self::q($user) . ' ' . self::q($pw));
+        if (!$ok) $this->fehler = 'Anmeldung am Postfach fehlgeschlagen';
+        return $ok;
+    }
+
+    public function inbox_oeffnen(): int {
+        [$ok, $z] = $this->cmd('EXAMINE INBOX');
+        $n = 0;
+        foreach ($z as $e) if (preg_match('/^\* (\d+) EXISTS/', $e['zeile'], $m)) $n = (int)$m[1];
+        return $ok ? $n : 0;
+    }
+
+    /** Die letzten $x Mails (neueste zuerst): [['uid','gelesen','from','subject','date'], …] */
+    public function letzte(int $gesamt, int $x): array {
+        if ($gesamt < 1) return [];
+        $von = max(1, $gesamt - $x + 1);
+        [$ok, $z] = $this->cmd("FETCH $von:$gesamt (UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])");
+        $liste = [];
+        foreach ($z as $e) {
+            if (!preg_match('/^\* (\d+) FETCH/', $e['erste']) || !preg_match('/\bUID (\d+)/', $e['erste'], $mu)) continue;
+            $h = mail_header_parsen($e['lit'][0] ?? '');
+            $liste[] = [
+                'uid' => (int)$mu[1],
+                'gelesen' => (bool)preg_match('/FLAGS \([^)]*\\Seen/i', $e['erste']),
+                'from' => mail_header_dekodieren($h['from'] ?? ''),
+                'subject' => mail_header_dekodieren($h['subject'] ?? ''),
+                'date' => $h['date'] ?? '',
+            ];
+        }
+        return array_reverse($liste);
+    }
+
+    /** Eine ganze Mail (Rohtext) per UID, ohne sie als gelesen zu markieren; null wenn nicht vorhanden */
+    public function roh(int $uid): ?string {
+        [$ok, $z] = $this->cmd("UID FETCH $uid (BODY.PEEK[])");
+        foreach ($z as $e) if (!empty($e['lit'][0])) return $e['lit'][0];
+        return null;
+    }
+
+    public function schliessen(): void { if ($this->fp) { @$this->cmd('LOGOUT'); @fclose($this->fp); $this->fp = null; } }
+}
+
+// ---------- Mail-Parser ----------
+
+function mail_header_parsen(string $kopf): array {
+    $kopf = preg_replace("/\r?\n[ \t]+/", ' ', $kopf);   // gefaltete Zeilen zusammenfügen
+    $h = [];
+    foreach (preg_split("/\r?\n/", $kopf) as $l) {
+        if (preg_match('/^([A-Za-z0-9\-]+):\s*(.*)$/', $l, $m)) { $k = strtolower($m[1]); if (!isset($h[$k])) $h[$k] = trim($m[2]); }
+    }
+    return $h;
+}
+
+function mail_header_dekodieren(string $s): string {
+    if ($s === '') return '';
+    $d = function_exists('iconv_mime_decode') ? @iconv_mime_decode($s, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') : false;
+    if ($d === false && function_exists('mb_decode_mimeheader')) $d = mb_decode_mimeheader($s);
+    return $d === false ? $s : $d;
+}
+
+function mail_zeichensatz(string $text, string $cs): string {
+    $cs = strtoupper(trim($cs, "\"' ")) ?: 'UTF-8';
+    if ($cs === 'UTF-8' || $cs === 'US-ASCII') return mb_check_encoding($text, 'UTF-8') ? $text : mb_convert_encoding($text, 'UTF-8', 'ISO-8859-1');
+    $r = @mb_convert_encoding($text, 'UTF-8', $cs);
+    return $r === false ? $text : $r;
+}
+
+/** Header-Parameter wie charset=…, boundary=…, name=… aus einer Content-Type-Zeile */
+function mail_params(string $wert): array {
+    $p = [];
+    if (preg_match_all('/;\s*([A-Za-z0-9\-*]+)=(?:"([^"]*)"|([^;\s]*))/', $wert, $m, PREG_SET_ORDER))
+        foreach ($m as $x) $p[strtolower($x[1])] = $x[2] !== '' ? $x[2] : ($x[3] ?? '');
+    return $p;
+}
+
+/** Zerlegt eine Mail rekursiv; sammelt text/plain, text/html und Anhangnamen */
+function mail_teile(string $roh, array &$aus, int $tiefe = 0): void {
+    if ($tiefe > 8) return;
+    $t = preg_split("/\r?\n\r?\n/", $roh, 2);
+    $h = mail_header_parsen($t[0]);
+    $body = $t[1] ?? '';
+    $ct = $h['content-type'] ?? 'text/plain';
+    $typ = strtolower(trim(explode(';', $ct)[0]));
+    $par = mail_params($ct);
+    if (strpos($typ, 'multipart/') === 0 && !empty($par['boundary'])) {
+        $b = preg_quote($par['boundary'], '/');
+        foreach (preg_split('/\r?\n?--' . $b . '(?:--)?[ \t]*\r?\n?/', $body) as $i => $teil) {
+            if ($i === 0 || trim($teil) === '') continue;
+            mail_teile($teil, $aus, $tiefe + 1);
+        }
+        return;
+    }
+    $disp = $h['content-disposition'] ?? '';
+    $name = mail_params($disp)['filename'] ?? ($par['name'] ?? '');
+    if ($name !== '' || stripos($disp, 'attachment') === 0) { $aus['anhang'][] = mail_header_dekodieren($name !== '' ? $name : $typ); return; }
+    $enc = strtolower($h['content-transfer-encoding'] ?? '7bit');
+    if ($enc === 'base64') $body = base64_decode($body);
+    elseif ($enc === 'quoted-printable') $body = quoted_printable_decode($body);
+    if ($typ === 'text/plain') $aus['text'][] = mail_zeichensatz($body, $par['charset'] ?? 'UTF-8');
+    elseif ($typ === 'text/html') $aus['html'][] = mail_zeichensatz($body, $par['charset'] ?? 'UTF-8');
+    elseif (strpos($typ, 'message/rfc822') === 0) $aus['text'][] = '[angehängte Mail]';
+    else $aus['anhang'][] = $typ;
+}
+
+/** Gibt ['from','to','subject','date','text','anhang'] zurück; HTML wird nur als reiner Text angezeigt (kein Skript, keine Bilder) */
+function mail_lesen(string $roh): array {
+    $t = preg_split("/\r?\n\r?\n/", $roh, 2);
+    $h = mail_header_parsen($t[0]);
+    $aus = ['text' => [], 'html' => [], 'anhang' => []];
+    mail_teile($roh, $aus);
+    $text = trim(implode("\n\n", $aus['text']));
+    if ($text === '' && $aus['html']) {
+        $x = implode("\n", $aus['html']);
+        $x = preg_replace('~<(script|style|head)\b.*?</\1>~is', '', $x);
+        $x = preg_replace('~<br\s*/?>|</p>|</div>|</tr>|</li>~i', "\n", $x);
+        $text = trim(preg_replace("/\n{3,}/", "\n\n", html_entity_decode(strip_tags($x), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    }
+    return [
+        'from' => mail_header_dekodieren($h['from'] ?? ''), 'to' => mail_header_dekodieren($h['to'] ?? ''),
+        'subject' => mail_header_dekodieren($h['subject'] ?? ''), 'date' => $h['date'] ?? '',
+        'text' => $text, 'anhang' => $aus['anhang'],
+    ];
+}
+
+/** CSRF-Token für die Formulare des Mail-Tabs */
+function mail_csrf(): string {
+    if (empty($_SESSION['mail_csrf'])) $_SESSION['mail_csrf'] = bin2hex(random_bytes(16));
+    return $_SESSION['mail_csrf'];
+}
+
+/**
+ * Verarbeitet die Formulare des Mail-Tabs (Passwort eingeben / sperren). MUSS vor jeder Ausgabe aufgerufen werden
+ * (Cookie). Bei Erfolg Weiterleitung; sonst Rückgabe der Fehlermeldung ('' = kein Fehler).
+ */
+function mail_post_verarbeiten(array $user): string {
+    $mnr = (string)($user['membership_number'] ?? '');
+    if ($mnr === '' || !darf($user, 'mail.lesen')) return '';
+    if (!hash_equals(mail_csrf(), (string)($_POST['csrf'] ?? ''))) return 'Ungültige Anfrage.';
+    $aktion = $_POST['aktion'] ?? '';
+    if ($aktion === 'sperren') { mail_pw_vergessen(); header('Location: index.php?tab=mail'); exit; }
+    if ($aktion === 'anmelden') {
+        $pw = (string)($_POST['mailpw'] ?? '');
+        [$h, $p] = mail_imap_ziel();
+        $c = new MailImap();
+        if ($pw === '' || !$c->verbinden($h, $p) || !$c->anmelden($mnr, $pw)) return $c->fehler ?: 'Anmeldung fehlgeschlagen.';
+        $c->schliessen();
+        if (!mail_pw_setzen($pw)) return 'Das Passwort kann auf diesem Server nicht sicher gehalten werden (openssl fehlt).';
+        session_write_close();
+        header('Location: index.php?tab=mail');
+        exit;
+    }
+    return '';
+}

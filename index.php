@@ -588,6 +588,13 @@ if ($display_mode === 'SSOdirekt' && isset($SSO_DIRECT_CONFIG)) {
     $sso_config = null;
 }
 
+// Modul Mails: Passwort-Formular vor jeder Ausgabe verarbeiten (setzt ein Cookie, leitet danach weiter)
+$mail_post_fehler = '';
+if (($_GET['tab'] ?? '') === 'mail' && $_SERVER['REQUEST_METHOD'] === 'POST' && sv_module_enabled($pdo, 'mail')) {
+    require_once __DIR__ . '/mail_imap.php';
+    $mail_post_fehler = mail_post_verarbeiten($current_user);
+}
+
 // ============================================
 // DARK MODE: Serverseitige Erkennung (verhindert Flash)
 // ============================================
@@ -841,7 +848,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
     $sv_org_logo = $sso_config && !empty($sso_config['logo_path']) ? $sso_config['logo_path'] : sv_org_logo($sv_org_name);
     $sv_bereiche = ['proposals' => 'Anträge/Beschlüsse', 'meetings' => 'Sitzungen', 'agenda' => 'Tagesordnung', 'protokolle' => 'Protokolle',
         'termine' => 'Termin finden', 'todos' => 'ToDo/Erledigen', 'opinion' => 'Meinungsbild', 'kalender' => 'Kalender', 'documents' => 'Dokumente',
-        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'msuchen' => 'M suchen', 'admin' => 'Administration', 'admin_init' => 'Administration'];
+        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'msuchen' => 'M suchen', 'mail' => 'Mails', 'admin' => 'Administration', 'admin_init' => 'Administration'];
     $sv_bereich = $sv_bereiche[$active_tab] ?? ucfirst((string)$active_tab);
     ?>
     <div class="header">
@@ -1025,6 +1032,13 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         </a>
         <?php endif; ?>
 
+        <!-- Mails (Modul 'mail'; eigenes Mensa-Postfach per IMAP) -->
+        <?php if (sv_module_enabled($pdo, 'mail') && sv_tab_erlaubt($pdo, $current_user, 'mail') && darf($current_user, 'mail.lesen')): ?>
+        <a href="?tab=mail" class="<?php echo $active_tab === 'mail' ? 'active' : ''; ?>">
+            ✉️ Mails
+        </a>
+        <?php endif; ?>
+
         <!-- M suchen (Modul 'msuchen'; Mitgliedersuche im LDAP) -->
         <?php if (defined('LDAP_ENABLED') && LDAP_ENABLED && sv_module_enabled($pdo, 'msuchen') && sv_tab_erlaubt($pdo, $current_user, 'msuchen') && darf($current_user, 'mitglied.suchen')): ?>
         <a href="?tab=msuchen" class="<?php echo $active_tab === 'msuchen' ? 'active' : ''; ?>">
@@ -1185,6 +1199,11 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
             case 'freigaben':
                 // Zahlungsfreigaben (Freigabe, Liste, Import, Kasse)
                 include 'tab_freigaben.php';
+                break;
+
+            case 'mail':
+                // Eigenes Mensa-Postfach (IMAP)
+                include 'tab_mail.php';
                 break;
 
             case 'msuchen':
