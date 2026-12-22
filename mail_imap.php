@@ -101,15 +101,19 @@ class MailImap {
 
     /**
      * Die letzten $x Mails (neueste zuerst): [['uid','gelesen','from','subject','date'], …]
-     * $absender: Suchbegriffe für den Absender (Teilstring, ODER-verknüpft); $ausblenden: true = diese Mails weglassen, false = nur diese zeigen
+     * $absender: Suchbegriffe für Absender und Betreff (Teilstring, ODER-verknüpft); $ausblenden: true = diese Mails weglassen, false = nur diese zeigen
      */
     public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true): array {
         if ($gesamt < 1) return [];
         $teile = [];
         foreach ($absender as $w) { $w = trim($w); if ($w !== '') $teile[] = self::q($w); }
         if ($teile) {
-            if ($ausblenden) { $kriterium = implode(' ', array_map(fn($t) => "NOT FROM $t", $teile)); }
-            else { $kriterium = str_repeat('OR ', count($teile) - 1) . implode(' ', array_map(fn($t, $i) => "FROM $t", $teile, array_keys($teile))); }
+            // Treffer = Begriff im Absender ODER im Betreff
+            if ($ausblenden) { $kriterium = implode(' ', array_map(fn($t) => "NOT FROM $t NOT SUBJECT $t", $teile)); }
+            else {
+                $paare = array_map(fn($t) => "OR FROM $t SUBJECT $t", $teile);
+                $kriterium = str_repeat('OR ', count($paare) - 1) . implode(' ', $paare);
+            }
             [$ok, $z] = $this->cmd("SEARCH $kriterium");
             $nummern = [];
             foreach ($z as $e) if (preg_match('/^\* SEARCH ?(.*)$/', $e['zeile'], $m)) $nummern = array_map('intval', preg_split('/\s+/', trim($m[1]), -1, PREG_SPLIT_NO_EMPTY));
