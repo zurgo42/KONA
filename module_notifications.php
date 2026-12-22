@@ -23,6 +23,15 @@ function render_user_notifications($pdo, $member_id, $options = []) {
     if (!sv_module_enabled($pdo, 'hinweise')) {
         return;   // Hinweiskasten ist ausgeschaltet
     }
+    // Ist die Übersichtsseite aktiv, zeigt sie alles Offene selbst. Dann bleibt hier nur eine Abwesenheitszeile,
+    // und zwar nur auf Seiten, die dafür Text und Zeitraum mitgeben (Option 'abw_label'); sonst entfällt der Kasten.
+    $kompakt = false;
+    if (sv_module_enabled($pdo, 'uebersicht')) {
+        require_once __DIR__ . '/tabrechte_helper.php';
+        $m0 = get_member_by_id($pdo, $member_id);
+        $kompakt = $m0 && sv_tab_erlaubt($pdo, $m0, 'uebersicht');
+        if ($kompakt && empty($options['abw_label'])) return;
+    }
     // Mitglied-Rolle ermitteln - über Adapter!
     $member = get_member_by_id($pdo, $member_id);
     $member_role = $member['role'] ?? '';
@@ -33,7 +42,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
     }
 
     $notifications = [];
-
+    if (!$kompakt) {
     // 1. AUSSTEHENDE ABSTIMMUNGEN (ANTRÄGE) - GANZ OBEN
     // Prüfe offene Abstimmungen für aktuellen User in antraege-Tabelle
     $pending_stmt = $pdo->query("SELECT * FROM " . TABLE_ANTRAEGE . " WHERE antrnr LIKE 'B%'");
@@ -317,9 +326,12 @@ function render_user_notifications($pdo, $member_id, $options = []) {
         ];
     }
 
+    }   // Ende: Teile, die bei aktiver Übersichtsseite entfallen
+
     // 9. ABWESENHEITEN (AM ENDE, NACH TERMINEN)
     if (empty($options['hide_absences']) && sv_module_enabled($pdo, 'vertretung')) {
-        $all_absences = get_absences_with_names($pdo, "a.end_date >= CURDATE()");
+        $abw_tage = $kompakt ? (int)($options['abw_tage'] ?? 0) : 0;   // 0 = alle aktuellen und künftigen
+        $all_absences = get_absences_with_names($pdo, "a.end_date >= CURDATE()" . ($abw_tage > 0 ? " AND a.start_date <= DATE_ADD(CURDATE(), INTERVAL " . $abw_tage . " DAY)" : ''));
 
         // is_current Flag hinzufügen
         foreach ($all_absences as &$abs) {
@@ -441,7 +453,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
     $first_name = htmlspecialchars($member['first_name'] ?? '');
 
     echo '<div style="background: #f9f9f9; padding: 10px 15px; margin-bottom: 20px; border-radius: 6px; border: 1px solid #ffc107; border-left: 4px solid #ffc107;">';
-    if ($first_name !== '') {
+    if ($first_name !== '' && !$kompakt) {
         echo '<div style="font-weight: 700; color: #333; margin-bottom: 8px; font-size: 15px;">Hallo ' . $first_name . '!</div>';
     }
 
@@ -452,7 +464,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
 
         if ($notif['type'] === 'absences') {
             // Abwesenheiten: Text + Button
-            echo '<strong style="color: #333;">Abwesenheiten:</strong> ' . $notif['text'];
+            echo '<strong style="color: #333;">' . htmlspecialchars($kompakt ? ($options['abw_label'] ?? 'Abwesenheiten') : 'Abwesenheiten') . ':</strong> ' . $notif['text'];
             if (isset($notif['button']) && $notif['button']) {
                 echo ' <a href="' . $notif['link'] . '" style="display: inline-block; margin-left: 10px; padding: 4px 12px; background: #ffc107; color: #333; text-decoration: none; border-radius: 4px; font-size: 12px; font-weight: 600;">' . $notif['link_text'] . '</a>';
             }
