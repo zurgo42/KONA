@@ -127,7 +127,8 @@ function sv_rechte_katalog() {
         'freigabe.alle_sehen'           => ['Freigaben: alle Vorgänge sehen', '18-99,fn:FVo,fn:FVv,kasse,pruefung', true],
         'freigabe.freigeben'            => ['Freigaben: eigene Freigaben bearbeiten', 'pruefung,8,11-99,kasse', false],
         'freigabe.liste'                => ['Freigaben: Liste und Menüpunkt sehen', '8-99,kasse,pruefung', true],
-        'mitglied.suchen'               => ['Mitgliedersuche „M suchen“ (LDAP) benutzen', '14-99', true],
+        'mitglied.suchen'               => ['Mitgliedersuche „M suchen“ (LDAP) benutzen', '14-99,assistenz', true],
+        'mitglied.suchen_ohne_anb'      => ['„M suchen“: auch Mitglieder ohne ANB-Zustimmung sehen', 'assistenz', true],
         'mitglied.ehemalig'             => ['Ehemalige: sehen keinen Bereich mehr, nur ihre früheren eigenen Freigaben (gilt vor allen anderen Rechten, auch für Admins)', 'fn:Vx,fn:Rx,fn:Xx', false],
     ];
 }

@@ -36,8 +36,8 @@ function _ldap_open(): mixed {
 }
 
 const LDAP_DN      = 'ou=members,dc=mensa,dc=de';
-/** Zweiter Suchbereich (nur für Admins in „M suchen“): auch Personen ohne ANB */
-const LDAP_DN_OHNE_ANB = 'ou=auch_ohne_anb,dc=mensa,dc=de';
+/** Gruppe „auch ohne ANB: MinD-MIGS“ (Mitglieder, die den ANB nicht zugestimmt haben) – nur für berechtigte Nutzer in „M suchen“ */
+const LDAP_GROUP_OHNE_ANB = '(memberof=cn=auch ohne ANB: MinD-MIGS,ou=auch_ohne_anb,ou=login,ou=groups,dc=mensa,dc=de)';
 const LDAP_GROUP_A = '(memberof=cn=MinD-MIGS,ou=login,ou=groups,dc=mensa,dc=de)';
 const LDAP_ATTRS   = ['uid', 'givenname', 'sn', 'mail'];
 
@@ -121,7 +121,7 @@ function ldap_search_by_name(string $query, int $limit = 30): array {
  * ("Hans Meier" findet also Vorname Hans + Name Meier). $modus 'genau' = ganzes Feld muss übereinstimmen,
  * 'teil' = Teilstring (Groß-/Kleinschreibung egal). $nur_mitglieder = false: alle Einträge unter ou=members, nicht nur die Gruppe der Mitglieder. Bei genauer Suche wird einer reinen Zahl auch das Präfix 049 vorangestellt.
  */
-function ldap_member_filter(string $query, string $modus = 'genau', bool $nur_mitglieder = true): string {
+function ldap_member_filter(string $query, string $modus = 'genau', bool $nur_mitglieder = true, bool $ohne_anb = false): string {
     $woerter = preg_split('/\s+/u', trim($query), -1, PREG_SPLIT_NO_EMPTY);
     $teile = '';
     foreach ($woerter as $w) {
@@ -134,7 +134,7 @@ function ldap_member_filter(string $query, string $modus = 'genau', bool $nur_mi
         }
         $teile .= '(|' . $oder . ')';
     }
-    return '(&' . $teile . ($nur_mitglieder ? LDAP_GROUP_A : '') . ')';
+    return '(&' . $teile . ($ohne_anb ? LDAP_GROUP_OHNE_ANB : ($nur_mitglieder ? LDAP_GROUP_A : '')) . ')';
 }
 
 /**
@@ -142,11 +142,11 @@ function ldap_member_filter(string $query, string $modus = 'genau', bool $nur_mi
  *
  * @param string $modus  'genau' (Feld muss exakt übereinstimmen) oder 'teil' (Teilstring)
  * @param bool $nur_mitglieder  true = nur Mitglieder (Gruppe MinD-MIGS), false = alle Einträge
- * @param string $basis  Suchbasis (Vorgabe ou=members; LDAP_DN_OHNE_ANB für ou=auch_ohne_anb)
+ * @param bool $ohne_anb  true = stattdessen die Gruppe „auch ohne ANB: MinD-MIGS“ (ou=auch_ohne_anb)
  * @return array  ['treffer' => [ ['mnr','vorname','name','email','url','kid'], ... ], 'mehr' => bool]
  *                oder ['error' => '...']
  */
-function ldap_member_search(string $query, string $modus = 'genau', int $limit = 50, bool $nur_mitglieder = true, string $basis = LDAP_DN): array {
+function ldap_member_search(string $query, string $modus = 'genau', int $limit = 50, bool $nur_mitglieder = true, bool $ohne_anb = false): array {
     $query = trim($query);
     if (mb_strlen($query) < 2) {
         return ['error' => 'Bitte mindestens 2 Zeichen eingeben.'];
@@ -154,10 +154,10 @@ function ldap_member_search(string $query, string $modus = 'genau', int $limit =
     $ldap = _ldap_open();
     if (is_array($ldap)) return $ldap;
 
-    $filter = ldap_member_filter($query, $modus === 'teil' ? 'teil' : 'genau', $nur_mitglieder);
+    $filter = ldap_member_filter($query, $modus === 'teil' ? 'teil' : 'genau', $nur_mitglieder, $ohne_anb);
     $attrs  = ['uid', 'givenname', 'sn', 'mail', 'displayname', 'x-de-mensa-url', 'x-de-mensa-kid'];
     // Eines mehr anfordern, um zu erkennen, ob es weitere Treffer gibt
-    $sr = @ldap_search($ldap, $basis, $filter, $attrs, 0, $limit + 1);
+    $sr = @ldap_search($ldap, LDAP_DN, $filter, $attrs, 0, $limit + 1);
     if (!$sr) {
         $err = ldap_error($ldap);
         ldap_close($ldap);
