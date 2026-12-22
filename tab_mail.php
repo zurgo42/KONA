@@ -15,7 +15,7 @@ $ml_pw = $ml_ok ? mail_pw_holen() : null;
 $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
-$ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : 'MDialog, MChat, Infomail, Abwesenheitsnotiz, Confluence, Sitzungstool, failure';
+$ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : mail_standardfilter($pdo);
 $ml_fm = in_array($_GET['fm'] ?? 'aus', ['aus', 'nur', 'off'], true) ? $_GET['fm'] : 'aus';   // aus = ausblenden (Vorgabe), nur = nur diese zeigen, off = Filter aus
 $ml_ausblenden = ($ml_fm !== 'nur');
 $ml_ungelesen = !empty($_GET['u']);

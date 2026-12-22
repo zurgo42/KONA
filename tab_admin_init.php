@@ -1326,6 +1326,27 @@ body.dark-mode .init-danger-list {
         </div>
     </div>
 
+    <!-- MAILS: Standardfilter (Ein-/Ausschalten oben bei den Modulen) -->
+    <div class="admin-section">
+        <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
+            ✉️ Mails (Einstellungen)
+        </h3>
+        <div class="admin-section-content collapsed">
+            <?php require_once __DIR__ . '/mail_imap.php'; ?>
+            <p style="color:#555;font-size:13px;margin-bottom:14px;">
+                Ein- und ausgeschaltet wird die Funktion oben bei den Modulen („Mails“). Der Postfachserver steht in der config.php (MAIL_IMAP_HOST / MAIL_IMAP_PORT).
+                Der Standardfilter blendet beim ersten Öffnen des Mail-Tabs und auf der Übersichtsseite Mails aus, in deren Absender oder Betreff einer der Begriffe vorkommt.
+            </p>
+            <form method="POST" action="?tab=admin_init" style="display:flex;flex-direction:column;gap:12px;max-width:560px;">
+                <input type="hidden" name="save_mail_config" value="1">
+                <label>Standardfilter (Begriffe mit Komma trennen; leer = kein Filter)<br>
+                    <input type="text" name="mail_standardfilter" value="<?= htmlspecialchars(mail_standardfilter($pdo)) ?>" style="width:100%;padding:6px;">
+                </label>
+                <div><button type="submit" class="btn-primary">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
     <!-- ZAHLUNGSFREIGABEN: Einstellungen (Ein-/Ausschalten oben bei den Modulen) -->
     <div class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
