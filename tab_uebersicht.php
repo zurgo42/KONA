@@ -34,7 +34,48 @@ function ue_ziel($u) { return preg_match('~^https?://~i', $u) ? ' target="kona_l
     <?php endif; ?>
 </div>
 
-<?php /* MAILS_PLATZHALTER */ ?>
+<?php
+// ---- Mails (nur wenn Modul an, Recht vorhanden; Filter wie zuletzt im Mail-Tab) ----
+$ue_mail_an = sv_module_enabled($pdo, 'mail') && sv_tab_erlaubt($pdo, $current_user, 'mail') && darf($current_user, 'mail.lesen') && !empty($current_user['membership_number']);
+if ($ue_mail_an):
+    require_once __DIR__ . '/mail_imap.php';
+    $ue_mx = max(10, min(100, (int)($_GET['mx'] ?? 10)));
+    $ue_mf = $_SESSION['mail_filter'] ?? ['f' => mail_standardfilter($pdo), 'fm' => 'aus', 'u' => false];
+    $ue_mliste = null; $ue_mfehler = '';
+    $ue_mpw = mail_pw_holen();
+    if ($ue_mpw !== null) {
+        [$mh, $mp] = mail_imap_ziel();
+        $mc = new MailImap();
+        if ($mc->verbinden($mh, $mp) && $mc->anmelden((string)$current_user['membership_number'], $ue_mpw)) {
+            $mw = $ue_mf['fm'] === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', (string)$ue_mf['f'])), 'strlen'));
+            $ue_mliste = $mc->letzte($mc->inbox_oeffnen(), $ue_mx, $mw, $ue_mf['fm'] !== 'nur', !empty($ue_mf['u']));
+            $mc->schliessen();
+        } else { $ue_mfehler = $mc->fehler ?: 'Postfach nicht erreichbar.'; }
+    }
+?>
+<div style="<?= $ue_box ?>">
+    <h3 style="margin-top:0;">✉️ Mails <a href="?tab=mail" style="font-size:13px;font-weight:normal;margin-left:10px;">zum Postfach →</a></h3>
+    <?php if ($ue_mpw === null): ?>
+        <p style="margin:0;color:#555;">Das Postfach ist noch nicht geöffnet. <a href="?tab=mail">Passwort eingeben</a>, dann erscheinen hier deine neuesten Mails.</p>
+    <?php elseif ($ue_mfehler): ?>
+        <p style="margin:0;color:#c62828;"><?= htmlspecialchars($ue_mfehler) ?> <a href="?tab=mail">Zum Mail-Tab</a></p>
+    <?php elseif (!$ue_mliste): ?>
+        <p style="margin:0;color:#777;">Keine Mails (mit dem aktuellen Filter).</p>
+    <?php else: ?>
+        <table style="width:100%;border-collapse:collapse;">
+        <?php foreach ($ue_mliste as $m): ?>
+            <tr style="border-top:1px solid #eee;<?= $m['gelesen'] ? '' : 'font-weight:bold;' ?>">
+                <td style="padding:5px;width:30%;"><?= htmlspecialchars($m['from']) ?></td>
+                <td style="padding:5px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a></td>
+                <td style="padding:5px;white-space:nowrap;"><?= htmlspecialchars($m['date'] ? date('d.m. H:i', strtotime($m['date']) ?: 0) : '') ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </table>
+        <?php if (count($ue_mliste) >= $ue_mx): ?><p style="margin:8px 0 0;"><a href="?tab=uebersicht&amp;mx=<?= $ue_mx + 10 ?>">10 weitere Mails anzeigen</a></p><?php endif; ?>
+        <p style="margin:8px 0 0;font-size:12px;color:#777;">Filter wie im Mail-Tab eingestellt (dort änderbar).</p>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
 
 <div style="display:flex;flex-wrap:wrap;gap:18px;">
     <div style="<?= $ue_box ?>flex:1;min-width:280px;">

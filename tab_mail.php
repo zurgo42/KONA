@@ -16,10 +16,11 @@ $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
 $ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : mail_standardfilter($pdo);
-$ml_fm = in_array($_GET['fm'] ?? 'aus', ['aus', 'nur', 'off'], true) ? $_GET['fm'] : 'aus';   // aus = ausblenden (Vorgabe), nur = nur diese zeigen, off = Filter aus
+$ml_fm = (string)($_GET['fm'] ?? 'aus'); if (!in_array($ml_fm, ['aus', 'nur', 'off'], true)) $ml_fm = 'aus';   // aus = ausblenden (Vorgabe), nur = nur diese zeigen, off = Filter aus
 $ml_ausblenden = ($ml_fm !== 'nur');
 $ml_ungelesen = !empty($_GET['u']);
 $ml_woerter = $ml_fm === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
+$_SESSION['mail_filter'] = ['f' => $ml_filter, 'fm' => $ml_fm, 'u' => $ml_ungelesen];   // Filter der Mails auf der Übersichtsseite übernehmen
 $ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '');   // Filter in Links mitführen
 $ml_liste = null; $ml_mail = null;
 if ($ml_pw !== null) {
