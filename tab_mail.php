@@ -14,7 +14,7 @@ $ml_ok = $ml_mnr !== '' && darf($current_user, 'mail.lesen');
 $ml_pw = $ml_ok ? mail_pw_holen() : null;
 $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
-// Filter nach Absender: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
+// Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
 $ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : 'mdialog, mchat, failure';
 $ml_ausblenden = (($_GET['fm'] ?? 'aus') !== 'nur');
 $ml_woerter = array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
@@ -70,7 +70,7 @@ if ($ml_pw !== null) {
     <form method="get" style="margin-bottom:12px;">
         <input type="hidden" name="tab" value="mail">
         Letzte <select name="x" onchange="this.form.submit()"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails
-        &nbsp; Absender enthält
+        &nbsp; Absender/Betreff enthält
         <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="26" style="padding:4px;">
         <select name="fm"><option value="aus"<?= $ml_ausblenden ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_ausblenden ? '' : ' selected' ?>>→ nur diese zeigen</option></select>
         <button type="submit" class="btn" style="padding:4px 12px;">Filtern</button>
