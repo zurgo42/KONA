@@ -897,17 +897,18 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
     <!-- NAVIGATION / TABS -->
     <div class="navigation">
         <!-- 1. ZEILE -->
+        <?php require_once 'offen_helper.php'; $sv_offen = sv_offen_zaehlen($pdo, $current_user); ?>
 
         <!-- Anträge & Beschlüsse-Tab (Modul 'proposals') -->
         <?php if (sv_module_enabled($pdo, 'proposals') && sv_tab_erlaubt($pdo, $current_user, 'proposals')): ?>
-        <a href="?tab=proposals" class="<?php echo $active_tab === 'proposals' ? 'active' : ''; ?>">
+        <a href="?tab=proposals" class="<?php echo $active_tab === 'proposals' ? 'active' : ''; ?>"<?= sv_gelb_attr($sv_offen['proposals'] ?? 0, 'Offene Abstimmungen') ?>>
             📋 Anträge/Beschlüsse
         </a>
         <?php endif; ?>
 
         <!-- Sitzungen-Tab (Tab-Rechte) -->
         <?php if (sv_tab_erlaubt($pdo, $current_user, 'meetings')): ?>
-        <a href="?tab=meetings" class="<?php echo $active_tab === 'meetings' ? 'active' : ''; ?>">
+        <a href="?tab=meetings" class="<?php echo $active_tab === 'meetings' ? 'active' : ''; ?>"<?= sv_gelb_attr($sv_offen['meetings'] ?? 0, 'Sitzung heute oder morgen') ?>>
             🤝 Sitzungen
         </a>
         <?php endif; ?>
@@ -929,21 +930,21 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
 
         <!-- Termin finden-Tab (immer sichtbar) -->
         <?php if (sv_tab_erlaubt($pdo, $current_user, 'termine')): ?>
-        <a href="?tab=termine" class="<?php echo $active_tab === 'termine' ? 'active' : ''; ?>">
+        <a href="?tab=termine" class="<?php echo $active_tab === 'termine' ? 'active' : ''; ?>"<?= sv_gelb_attr($sv_offen['termine'] ?? 0, 'Offene Terminanfragen') ?>>
             📆 Termin finden
         </a>
         <?php endif; ?>
 
         <!-- ToDo/Erledigen-Tab (immer sichtbar) -->
         <?php if (sv_tab_erlaubt($pdo, $current_user, 'todos')): ?>
-        <a href="?tab=todos" class="<?php echo $active_tab === 'todos' ? 'active' : ''; ?>">
+        <a href="?tab=todos" class="<?php echo $active_tab === 'todos' ? 'active' : ''; ?>"<?= sv_gelb_attr($sv_offen['todos'] ?? 0, 'Offene Aufgaben') ?>>
             ✅ ToDo/Erledigen
         </a>
         <?php endif; ?>
 
         <!-- Meinungsbild-Tab (Modul 'opinion') -->
         <?php if (sv_module_enabled($pdo, 'opinion') && sv_tab_erlaubt($pdo, $current_user, 'opinion')): ?>
-        <a href="?tab=opinion" class="<?php echo $active_tab === 'opinion' ? 'active' : ''; ?>">
+        <a href="?tab=opinion" class="<?php echo $active_tab === 'opinion' ? 'active' : ''; ?>"<?= sv_gelb_attr($sv_offen['opinion'] ?? 0, 'Offene Meinungsbilder') ?>>
             📊 Meinungsbild
         </a>
         <?php endif; ?>

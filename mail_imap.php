@@ -278,3 +278,15 @@ function mail_post_verarbeiten(array $user): string {
     }
     return '';
 }
+
+/** Vorgabe des Absender-/Betreff-Filters (Admin → Mails); Vorgabe ab Werk siehe MAIL_STANDARDFILTER */
+const MAIL_STANDARDFILTER = 'MDialog, MChat, Infomail, Abwesenheitsnotiz, Confluence, Sitzungstool, failure';
+function mail_standardfilter($pdo): string {
+    try {
+        $s = $pdo->prepare("SELECT config_value FROM svconfig WHERE config_key = 'mail_standardfilter'");
+        $s->execute();
+        $v = $s->fetchColumn();
+        if ($v !== false) return trim((string)$v);   // auch leer = bewusst kein Standardfilter
+    } catch (Throwable $e) {}
+    return MAIL_STANDARDFILTER;
+}

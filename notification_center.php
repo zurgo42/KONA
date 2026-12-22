@@ -194,7 +194,7 @@ body.dark-mode .notification-footer {
 </style>
 
 <!-- Notification Bell -->
-<div class="notification-bell" id="notification-bell" onclick="toggleNotificationDropdown()">
+<div class="notification-bell" id="notification-bell" onclick="toggleNotificationDropdown()"<?= $unread_count > 0 ? ' style="background:#f9c01e;color:#000;" title="' . (int)$unread_count . ' ungelesene Nachricht(en)"' : '' ?>>
     🔔 Nachrichten
     <?php if ($unread_count > 0): ?>
         <span class="notification-badge" id="notification-badge"><?php echo $unread_count; ?></span>
