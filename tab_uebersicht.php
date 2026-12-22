@@ -42,7 +42,7 @@ if ($ue_mail_an):
     $ue_mx = max(10, min(100, (int)($_GET['mx'] ?? 10)));
     $ue_mf = $_SESSION['mail_filter'] ?? ['f' => mail_standardfilter($pdo), 'fm' => 'aus', 'u' => false];
     $ue_mliste = null; $ue_mfehler = '';
-    $ue_mpw = mail_demo_aktiv($pdo) ? 'demo' : mail_pw_holen();
+    $ue_mpw = mail_demo_aktiv($pdo) ? (mail_demo_offen() ? 'demo' : null) : mail_pw_holen();
     if ($ue_mpw !== null) {
         [$mh, $mp] = mail_imap_ziel();
         $mc = mail_client($pdo);

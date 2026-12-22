@@ -37,7 +37,7 @@ function mail_pw_holen(): ?string {
 }
 
 function mail_pw_vergessen(): void {
-    unset($_SESSION['mail_pw_enc']);
+    unset($_SESSION['mail_pw_enc'], $_SESSION['mail_demo_offen']);
     if (isset($_COOKIE['kona_mk'])) { setcookie('kona_mk', '', ['expires' => 1, 'path' => '/']); unset($_COOKIE['kona_mk']); }
 }
 
@@ -259,12 +259,18 @@ function mail_csrf(): string {
  * Verarbeitet die Formulare des Mail-Tabs (Passwort eingeben / sperren). MUSS vor jeder Ausgabe aufgerufen werden
  * (Cookie). Bei Erfolg Weiterleitung; sonst Rückgabe der Fehlermeldung ('' = kein Fehler).
  */
-function mail_post_verarbeiten(array $user): string {
+function mail_post_verarbeiten(array $user, $pdo): string {
     $mnr = (string)($user['membership_number'] ?? '');
     if ($mnr === '' || !darf($user, 'mail.lesen')) return '';
     if (!hash_equals(mail_csrf(), (string)($_POST['csrf'] ?? ''))) return 'Ungültige Anfrage.';
     $aktion = $_POST['aktion'] ?? '';
     if ($aktion === 'sperren') { mail_pw_vergessen(); header('Location: index.php?tab=mail'); exit; }
+    if ($aktion === 'anmelden' && mail_demo_aktiv($pdo)) {   // Demo-Postfach: Passwortfeld ist vorbelegt, ein Klick genügt
+        $_SESSION['mail_demo_offen'] = 1;
+        session_write_close();
+        header('Location: index.php?tab=mail');
+        exit;
+    }
     if ($aktion === 'anmelden') {
         $pw = (string)($_POST['mailpw'] ?? '');
         [$h, $p] = mail_imap_ziel();
@@ -301,6 +307,9 @@ function mail_demo_aktiv($pdo): bool {
         return (string)$s->fetchColumn() === '1';
     } catch (Throwable $e) { return false; }
 }
+
+/** Demo-Postfach: wurde „Postfach öffnen“ in dieser Sitzung geklickt? */
+function mail_demo_offen(): bool { return !empty($_SESSION['mail_demo_offen']); }
 
 /** Liefert den Mail-Client: Demo-Postfach oder echtes IMAP – beide haben dieselben Methoden */
 function mail_client($pdo) { return mail_demo_aktiv($pdo) ? new MailDemo() : new MailImap(); }
