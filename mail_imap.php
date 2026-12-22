@@ -61,12 +61,22 @@ class MailImap {
         return true;
     }
 
+    /** Liest eine VOLLSTÄNDIGE Zeile (auch sehr lange, z.B. SEARCH-Ergebnisse mit zehntausenden Nummern) */
+    private function zeile() {
+        $l = '';
+        while (($t = fgets($this->fp, 8192)) !== false) {
+            $l .= $t;
+            if (substr($t, -1) === "\n") break;
+        }
+        return $l === '' ? false : $l;
+    }
+
     /** Sendet einen Befehl. Gibt [ok, untagged] zurück; untagged = Liste von ['zeile'=>…, 'lit'=>[Literale]] */
     public function cmd(string $c): array {
         $tag = 'k' . (++$this->n);
         fwrite($this->fp, "$tag $c\r\n");
         $res = [];
-        while (($l = fgets($this->fp, 65536)) !== false) {
+        while (($l = $this->zeile()) !== false) {
             $l = rtrim($l, "\r\n");
             if (strpos($l, "$tag ") === 0) return [stripos($l, "$tag OK") === 0, $res];
             $e = ['zeile' => $l, 'erste' => $l, 'lit' => []];
@@ -76,7 +86,7 @@ class MailImap {
                 $buf = '';
                 while (strlen($buf) < $len && ($d = fread($this->fp, $len - strlen($buf))) !== false && $d !== '') $buf .= $d;
                 $e['lit'][] = $buf;
-                $e['zeile'] = rtrim((string)fgets($this->fp, 65536), "\r\n");   // Rest nach dem Literal
+                $e['zeile'] = rtrim((string)$this->zeile(), "\r\n");   // Rest nach dem Literal
             }
             $res[] = $e;
         }
