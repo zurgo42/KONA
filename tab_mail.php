@@ -12,7 +12,7 @@ $ml_fehler = $mail_post_fehler ?? '';   // aus index.php (Formulare werden vor d
 $ml_ok = $ml_mnr !== '' && darf($current_user, 'mail.lesen');
 
 $ml_demo = mail_demo_aktiv($pdo);
-$ml_pw = $ml_ok ? ($ml_demo ? 'demo' : mail_pw_holen()) : null;
+$ml_pw = $ml_ok ? ($ml_demo ? (mail_demo_offen() ? 'demo' : null) : mail_pw_holen()) : null;
 $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
@@ -50,11 +50,11 @@ if ($ml_pw !== null) {
 
 <?php if ($ml_pw === null): ?>
     <div style="background:white;padding:20px;border-radius:8px;max-width:520px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-        <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends dauerhaft gespeichert und endet mit der Sitzung.</p>
+        <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends dauerhaft gespeichert und endet mit der Sitzung.<?= $ml_demo ? ' <strong>Demo:</strong> Das Passwort ist vorbelegt – ein Klick auf „Postfach öffnen“ genügt.' : '' ?></p>
         <form method="post" action="?tab=mail" autocomplete="off">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
             <input type="hidden" name="aktion" value="anmelden">
-            <input type="password" name="mailpw" required placeholder="Passwort" style="padding:8px;width:240px;">
+            <input type="password" name="mailpw" required placeholder="Passwort" value="<?= $ml_demo ? 'demo-passwort' : '' ?>" style="padding:8px;width:240px;">
             <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Postfach öffnen</button>
         </form>
     </div>
@@ -96,7 +96,7 @@ if ($ml_pw !== null) {
     </table>
 <?php endif; ?>
 
-<?php if ($ml_pw !== null && !$ml_demo): ?>
+<?php if ($ml_pw !== null): ?>
     <form method="post" action="?tab=mail" style="margin-top:16px;">
         <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
         <input type="hidden" name="aktion" value="sperren">

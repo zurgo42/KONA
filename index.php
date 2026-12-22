@@ -597,7 +597,7 @@ if (($_GET['tab'] ?? '') === 'uebersicht' && $_SERVER['REQUEST_METHOD'] === 'POS
 $mail_post_fehler = '';
 if (($_GET['tab'] ?? '') === 'mail' && $_SERVER['REQUEST_METHOD'] === 'POST' && sv_module_enabled($pdo, 'mail')) {
     require_once __DIR__ . '/mail_imap.php';
-    $mail_post_fehler = mail_post_verarbeiten($current_user);
+    $mail_post_fehler = mail_post_verarbeiten($current_user, $pdo);
 }
 
 // ============================================
