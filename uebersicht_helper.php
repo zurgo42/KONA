@@ -114,31 +114,31 @@ function uebersicht_aufgaben($pdo, array $user): array {
     $r = [];
     $mod = function ($k) use ($pdo) { return sv_module_enabled($pdo, $k); };
     $zeile = function ($n, $einzahl, $mehrzahl, $knopf, $link) use (&$r) {
-        if ($n > 0) $r[] = ['text' => '<strong>' . (int)$n . '</strong> ' . ($n == 1 ? $einzahl : $mehrzahl), 'knopf' => $knopf, 'link' => $link];
+        if ($n > 0) $r[] = ['text' => (int)$n . ' ' . ($n == 1 ? $einzahl : $mehrzahl), 'knopf' => $knopf, 'link' => $link];
     };
 
     $darf = function ($tab) use ($pdo, $user) { return sv_tab_erlaubt($pdo, $user, $tab); };   // nur Zeilen für Bereiche, die der User auch öffnen darf
     if ($mod('proposals') && $darf('proposals')) {
-        $zeile($o['proposals'], 'Antrag wartet auf deine Stimmabgabe', 'Anträge warten auf deine Stimmabgabe', 'Abstimmen', '?tab=proposals&view=voting');
+        $zeile($o['proposals'], '<strong>Abstimmung</strong> wartet auf dein Votum', '<strong>Abstimmungen</strong> warten auf dein Votum', 'Abstimmen', '?tab=proposals&view=voting');
         try {
             // b_date enthält nur das Datum: "letzte 24 Stunden" = gestern und heute
             $n = (int)$pdo->query("SELECT COUNT(*) FROM " . TABLE_ANTRAEGE . " WHERE b_date >= DATE_SUB(CURDATE(), INTERVAL 1 DAY)")->fetchColumn();
-            $zeile($n, 'neuer Antrag an den letzten beiden Tagen', 'neue Anträge an den letzten beiden Tagen', 'Anschauen/Editieren', '?tab=proposals&view=list');
+            $zeile($n, 'neuer <strong>Antrag</strong> an den letzten beiden Tagen', 'neue <strong>Anträge</strong> an den letzten beiden Tagen', 'Anschauen/Editieren', '?tab=proposals&view=list');
         } catch (Throwable $e) {}
     }
-    if ($darf('meetings')) $zeile($o['meetings'], 'Sitzung steht heute oder morgen an', 'Sitzungen stehen heute oder morgen an', 'Sitzungen aufrufen', '?tab=meetings');
-    if ($darf('todos')) $zeile($o['todos'], 'Aufgabe ist offen', 'Aufgaben sind offen', 'Erledigen', '?tab=todos');
-    if ($darf('termine')) $zeile($o['termine'], 'Terminanfrage wartet auf deine Antwort', 'Terminanfragen warten auf deine Antwort', 'Termine', '?tab=termine');
-    if ($mod('opinion') && $darf('opinion')) $zeile($o['opinion'], 'Meinungsbild wartet auf deine Teilnahme', 'Meinungsbilder warten auf deine Teilnahme', 'Meinungsbild', '?tab=opinion');
+    if ($darf('meetings')) $zeile($o['meetings'], '<strong>Sitzung</strong> steht heute oder morgen an', '<strong>Sitzungen</strong> stehen heute oder morgen an', 'Sitzungen aufrufen', '?tab=meetings');
+    if ($darf('todos')) $zeile($o['todos'], '<strong>Aufgabe</strong> ist offen', '<strong>Aufgaben</strong> sind offen', 'Erledigen', '?tab=todos');
+    if ($darf('termine')) $zeile($o['termine'], '<strong>Terminanfrage</strong> wartet auf deine Antwort', '<strong>Terminanfragen</strong> warten auf deine Antwort', 'Termine', '?tab=termine');
+    if ($mod('opinion') && $darf('opinion')) $zeile($o['opinion'], '<strong>Meinungsbild</strong> wartet auf deine Teilnahme', '<strong>Meinungsbilder</strong> warten auf deine Teilnahme', 'Meinungsbild', '?tab=opinion');
     if ($mod('beitritte')) {
         require_once __DIR__ . '/beitritte_helper.php';
         if (beitritte_darf_tab_sehen($user, $pdo) && beitritte_menue_rot($pdo, $user)) $r[] = ['text' => 'Bei den <strong>Beitritten</strong> stehen Entscheidungen an', 'knopf' => 'Beitritte', 'link' => '?tab=beitritte'];
     }
     if ($mod('freigaben')) {
         require_once __DIR__ . '/freigaben_helper.php';
-        if (freigaben_darf_tab_sehen($user) && freigaben_darf_freigeben($user)) $zeile(freigaben_anzahl_offen($pdo, $user), 'Zahlung wartet auf deine Freigabe', 'Zahlungen warten auf deine Freigabe', 'Freigeben', '?tab=freigaben');
+        if (freigaben_darf_tab_sehen($user) && freigaben_darf_freigeben($user)) $zeile(freigaben_anzahl_offen($pdo, $user), '<strong>Zahlung</strong> wartet auf deine Freigabe', '<strong>Zahlungen</strong> warten auf deine Freigabe', 'Freigeben', '?tab=freigaben');
     }
-    $zeile($o['notifications'], 'ungelesene Nachricht', 'ungelesene Nachrichten', 'Nachrichten', 'meine_benachrichtigungen.php');
+    $zeile($o['notifications'], 'ungelesene <strong>Nachricht</strong>', 'ungelesene <strong>Nachrichten</strong>', 'Nachrichten', 'meine_benachrichtigungen.php');
     return $r;
 }
 
