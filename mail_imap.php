@@ -135,7 +135,12 @@ class MailImap {
                 'date' => $h['date'] ?? '',
             ];
         }
-        return array_reverse($liste);
+        // Neueste zuerst nach Datum der Mail (die Reihenfolge im Postfach entspricht nicht immer dem Datum)
+        usort($liste, function ($a, $b) {
+            $d = (strtotime($b['date']) ?: 0) <=> (strtotime($a['date']) ?: 0);
+            return $d !== 0 ? $d : $b['uid'] <=> $a['uid'];
+        });
+        return $liste;
     }
 
     /** Eine ganze Mail (Rohtext) per UID, ohne sie als gelesen zu markieren; null wenn nicht vorhanden */
