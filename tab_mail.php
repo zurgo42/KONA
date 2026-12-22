@@ -15,11 +15,12 @@ $ml_pw = $ml_ok ? mail_pw_holen() : null;
 $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
-$ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : 'mdialog, mchat, failure';
-$ml_ausblenden = (($_GET['fm'] ?? 'aus') !== 'nur');
+$ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : 'MDialog, MChat, Infomail, Abwesenheitsnotiz, Confluence, Sitzungstool, failure';
+$ml_fm = in_array($_GET['fm'] ?? 'aus', ['aus', 'nur', 'off'], true) ? $_GET['fm'] : 'aus';   // aus = ausblenden (Vorgabe), nur = nur diese zeigen, off = Filter aus
+$ml_ausblenden = ($ml_fm !== 'nur');
 $ml_ungelesen = !empty($_GET['u']);
-$ml_woerter = array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
-$ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . ($ml_ausblenden ? 'aus' : 'nur') . ($ml_ungelesen ? '&u=1' : '');   // Filter in Links mitführen
+$ml_woerter = $ml_fm === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
+$ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '');   // Filter in Links mitführen
 $ml_liste = null; $ml_mail = null;
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
@@ -73,10 +74,10 @@ if ($ml_pw !== null) {
         Letzte <select name="x" onchange="this.form.submit()"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails
         &nbsp; Absender/Betreff enthält
         <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="26" style="padding:4px;">
-        <select name="fm"><option value="aus"<?= $ml_ausblenden ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_ausblenden ? '' : ' selected' ?>>→ nur diese zeigen</option></select>
+        <select name="fm"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_fm === 'nur' ? ' selected' : '' ?>>→ nur diese zeigen</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
         <label style="font-weight:normal;margin-left:8px;"><input type="checkbox" name="u" value="1"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
         <button type="submit" class="btn" style="padding:4px 12px;">Filtern</button>
-        <a href="?tab=mail&amp;x=<?= $ml_x ?>&amp;f=<?= $ml_ungelesen ? '&amp;u=1' : '' ?>" style="margin-left:8px;font-size:13px;">Filter leeren</a>
+        <a href="?tab=mail&amp;x=<?= $ml_x ?><?= $ml_ungelesen ? '&amp;u=1' : '' ?>" style="margin-left:8px;font-size:13px;">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>" style="margin-left:12px;">🔄 aktualisieren</a>
     </form>
     <table style="width:100%;border-collapse:collapse;background:white;">
