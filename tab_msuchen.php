@@ -9,9 +9,16 @@ require_once __DIR__ . '/ldap_functions.php';
 $ms_ok = defined('LDAP_ENABLED') && LDAP_ENABLED && darf($current_user, 'mitglied.suchen');
 $ms_q = trim((string)($_GET['q'] ?? ''));
 $ms_modus = (($_GET['modus'] ?? 'genau') === 'teil') ? 'teil' : 'genau';
-$ms_nur = (($_GET['wer'] ?? 'mitglieder') !== 'alle');   // Vorgabe: nur Mitglieder
+$ms_admin = !empty($current_user['is_admin']);
+$ms_wer = (string)($_GET['wer'] ?? 'mitglieder');
+if (!in_array($ms_wer, ['mitglieder', 'alle', 'ohne_anb'], true) || ($ms_wer === 'ohne_anb' && !$ms_admin)) $ms_wer = 'mitglieder';   // ou=auch_ohne_anb nur für Admins
+$ms_nur = ($ms_wer === 'mitglieder');   // Vorgabe: nur Mitglieder
 $ms_erg = null;
-if ($ms_ok && $ms_q !== '') $ms_erg = ldap_member_search($ms_q, $ms_modus, 50, $ms_nur);
+if ($ms_ok && $ms_q !== '') {
+    $ms_erg = $ms_wer === 'ohne_anb'
+        ? ldap_member_search($ms_q, $ms_modus, 50, false, LDAP_DN_OHNE_ANB)
+        : ldap_member_search($ms_q, $ms_modus, 50, $ms_nur);
+}
 
 /** Nur http(s)-Adressen werden verlinkt */
 function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
@@ -31,8 +38,9 @@ function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
             <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="modus" value="teil"<?= $ms_modus === 'teil' ? ' checked' : '' ?>> enthält (Teilstring)</label>
         </fieldset>
         <fieldset style="border:0;margin:0;padding:0;font-size:14px;">
-            <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="mitglieder"<?= $ms_nur ? ' checked' : '' ?>> nur Mitglieder</label>
-            <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="alle"<?= $ms_nur ? '' : ' checked' ?>> alle Einträge</label>
+            <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="mitglieder"<?= $ms_wer === 'mitglieder' ? ' checked' : '' ?>> nur Mitglieder</label>
+            <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="alle"<?= $ms_wer === 'alle' ? ' checked' : '' ?>> alle Einträge</label>
+            <?php if ($ms_admin): ?><label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="ohne_anb"<?= $ms_wer === 'ohne_anb' ? ' checked' : '' ?>> auch ohne ANB (nur Admin)</label><?php endif; ?>
         </fieldset>
         <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Suchen</button>
     </form>
@@ -42,7 +50,7 @@ function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
     <?php if (isset($ms_erg['error'])): ?>
         <p style="color:#c62828;margin-top:16px;">⚠️ <?= htmlspecialchars($ms_erg['error'], ENT_QUOTES, 'UTF-8') ?></p>
     <?php elseif (!$ms_erg['treffer']): ?>
-        <p style="margin-top:16px;color:#555;">Keine Treffer.<?= $ms_modus === 'genau' ? ' Mit „enthält (Teilstring)“ wird breiter gesucht.' : '' ?><?= $ms_nur ? ' Mit „alle Einträge“ werden auch Nicht-Mitglieder durchsucht.' : '' ?></p>
+        <p style="margin-top:16px;color:#555;">Keine Treffer.<?= $ms_modus === 'genau' ? ' Mit „enthält (Teilstring)“ wird breiter gesucht.' : '' ?><?= $ms_wer === 'mitglieder' ? ' Mit „alle Einträge“ werden auch Nicht-Mitglieder durchsucht.' : '' ?></p>
     <?php else: ?>
         <p style="margin-top:16px;color:#555;"><?= count($ms_erg['treffer']) ?> Treffer<?= $ms_erg['mehr'] ? ' (es gibt weitere – bitte die Suche eingrenzen)' : '' ?>:</p>
         <table style="width:100%;border-collapse:collapse;">
