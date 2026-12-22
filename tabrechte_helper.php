@@ -26,6 +26,7 @@ function sv_tabrechte_tabs() {
         'vertretung'     => ['🏖️ Abwesenheiten', '1,2,3,8-99'],
         'beitritte'      => ['🤝 Beitritte', '1,13-99'],
         'freigaben'      => ['💶 Freigaben', '2,3,8-99'],
+        'mail'           => ['✉️ Mails', '*'],   // maßgeblich ist das Recht mail.lesen im Rechtekatalog
         'msuchen'        => ['🔎 M suchen', '*'],   // maßgeblich ist das Recht mitglied.suchen im Rechtekatalog
         'projekte'       => ['📊 Projekte bewerten', '13-99'],
     ];

@@ -1,0 +1,85 @@
+<?php
+/**
+ * tab_mail.php - "Mails": die letzten Mails des persönlichen Mensa-Postfachs (Modul 'mail')
+ * Eingebunden von index.php (?tab=mail). IMAP über mail_imap.php. Das Postfach-Passwort wird einmal pro Sitzung
+ * abgefragt und nur verschlüsselt in der Session gehalten (nie in der Datenbank).
+ */
+require_once __DIR__ . '/mail_imap.php';
+
+$ml_mnr = (string)($current_user['membership_number'] ?? '');
+$ml_csrf = mail_csrf();
+$ml_fehler = $mail_post_fehler ?? '';   // aus index.php (Formulare werden vor der Ausgabe verarbeitet)
+$ml_ok = $ml_mnr !== '' && darf($current_user, 'mail.lesen');
+
+$ml_pw = $ml_ok ? mail_pw_holen() : null;
+$ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
+$ml_uid = (int)($_GET['uid'] ?? 0);
+$ml_liste = null; $ml_mail = null;
+if ($ml_pw !== null) {
+    [$h, $p] = mail_imap_ziel();
+    $c = new MailImap();
+    if ($c->verbinden($h, $p) && $c->anmelden($ml_mnr, $ml_pw)) {
+        $n = $c->inbox_oeffnen();
+        if ($ml_uid > 0) {
+            $roh = $c->roh($ml_uid);
+            if ($roh !== null) $ml_mail = mail_lesen($roh); else $ml_fehler = 'Mail nicht gefunden.';
+        } else {
+            $ml_liste = $c->letzte($n, $ml_x);
+        }
+        $c->schliessen();
+    } else {
+        $ml_fehler = $c->fehler ?: 'Postfach nicht erreichbar.';
+        mail_pw_vergessen(); $ml_pw = null;   // Passwort ungültig geworden (z.B. geändert): neu abfragen
+    }
+}
+?>
+<h2>✉️ Mails</h2>
+<?php if (!$ml_ok): ?>
+    <p style="color:#c62828;">Für dich ist kein Postfachzugriff freigeschaltet.</p>
+<?php else: ?>
+<?php if ($ml_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ml_fehler) ?></p><?php endif; ?>
+
+<?php if ($ml_pw === null): ?>
+    <div style="background:white;padding:20px;border-radius:8px;max-width:520px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+        <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends dauerhaft gespeichert und endet mit der Sitzung.</p>
+        <form method="post" action="?tab=mail" autocomplete="off">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
+            <input type="hidden" name="aktion" value="anmelden">
+            <input type="password" name="mailpw" required placeholder="Passwort" style="padding:8px;width:240px;">
+            <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Postfach öffnen</button>
+        </form>
+    </div>
+<?php elseif ($ml_mail !== null): ?>
+    <p><a href="?tab=mail&amp;x=<?= $ml_x ?>">← zurück zur Liste</a></p>
+    <div style="background:white;padding:20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+        <h3 style="margin-top:0;"><?= htmlspecialchars($ml_mail['subject'] ?: '(ohne Betreff)') ?></h3>
+        <p style="color:#555;font-size:14px;">Von: <?= htmlspecialchars($ml_mail['from']) ?><br>An: <?= htmlspecialchars($ml_mail['to']) ?><br>Datum: <?= htmlspecialchars($ml_mail['date']) ?></p>
+        <?php if ($ml_mail['anhang']): ?><p style="font-size:13px;">📎 Anhänge: <?= htmlspecialchars(implode(', ', $ml_mail['anhang'])) ?> (nicht abrufbar, bitte im Mailprogramm öffnen)</p><?php endif; ?>
+        <div style="white-space:pre-wrap;word-wrap:break-word;border-top:1px solid #eee;padding-top:12px;"><?= htmlspecialchars($ml_mail['text'] !== '' ? $ml_mail['text'] : '(kein Textinhalt)') ?></div>
+    </div>
+<?php elseif ($ml_liste !== null): ?>
+    <form method="get" style="margin-bottom:12px;">
+        <input type="hidden" name="tab" value="mail">
+        Letzte <select name="x" onchange="this.form.submit()"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails
+        <a href="?tab=mail&amp;x=<?= $ml_x ?>" style="margin-left:12px;">🔄 aktualisieren</a>
+    </form>
+    <table style="width:100%;border-collapse:collapse;background:white;">
+        <tr style="text-align:left;background:#f4f4f4;"><th style="padding:6px;">Von</th><th style="padding:6px;">Betreff</th><th style="padding:6px;">Datum</th></tr>
+        <?php foreach ($ml_liste as $m): ?>
+        <tr style="border-top:1px solid #eee;<?= $m['gelesen'] ? '' : 'font-weight:bold;' ?>">
+            <td style="padding:6px;"><?= htmlspecialchars($m['from']) ?></td>
+            <td style="padding:6px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>&amp;x=<?= $ml_x ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a></td>
+            <td style="padding:6px;white-space:nowrap;"><?= htmlspecialchars($m['date'] ? date('d.m.Y H:i', strtotime($m['date']) ?: 0) : '') ?></td>
+        </tr>
+        <?php endforeach; ?>
+    </table>
+<?php endif; ?>
+
+<?php if ($ml_pw !== null): ?>
+    <form method="post" action="?tab=mail" style="margin-top:16px;">
+        <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
+        <input type="hidden" name="aktion" value="sperren">
+        <button type="submit" class="btn" style="font-size:13px;">🔒 Postfach sperren (Passwort vergessen)</button>
+    </form>
+<?php endif; ?>
+<?php endif; ?>
