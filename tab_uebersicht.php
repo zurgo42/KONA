@@ -18,6 +18,7 @@ $ue_box = 'background:white;padding:16px 20px;border-radius:8px;box-shadow:0 2px
 function ue_ziel($u) { return preg_match('~^https?://~i', $u) ? ' target="kona_link" rel="noopener noreferrer"' : ' target="kona_link"'; }
 ?>
 <h2>🏠 Übersicht</h2>
+<?php if (trim((string)($current_user['first_name'] ?? '')) !== ''): ?><p style="font-size:16px;font-weight:600;color:#333;margin:0 0 14px;">Hallo <?= htmlspecialchars($current_user['first_name']) ?>!</p><?php endif; ?>
 <?php if ($ue_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ue_fehler) ?></p><?php endif; ?>
 
 <div style="<?= $ue_box ?>">

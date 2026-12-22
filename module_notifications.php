@@ -333,6 +333,13 @@ function render_user_notifications($pdo, $member_id, $options = []) {
         $abw_tage = $kompakt ? (int)($options['abw_tage'] ?? 0) : 0;   // 0 = alle aktuellen und künftigen
         $all_absences = get_absences_with_names($pdo, "a.end_date >= CURDATE()" . ($abw_tage > 0 ? " AND a.start_date <= DATE_ADD(CURDATE(), INTERVAL " . $abw_tage . " DAY)" : ''));
 
+        // Nur Abwesenheiten Stimmberechtigter (z. B. bei Abstimmungen im Vorstand)
+        if ($kompakt && !empty($options['abw_nur_stimmberechtigte'])) {
+            $all_absences = array_values(array_filter($all_absences, function ($a) use ($pdo) {
+                $mm = get_member_by_id($pdo, $a['member_id']);
+                return $mm && darf($mm, 'antrag.entscheiden');
+            }));
+        }
         // is_current Flag hinzufügen
         foreach ($all_absences as &$abs) {
             $abs['is_current'] = (strtotime('today') >= strtotime($abs['start_date']) &&
@@ -357,7 +364,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
 
                 // Vertretung (falls vorhanden)
                 $vertr = '';
-                if ($abs['substitute_member_id']) {
+                if ($abs['substitute_member_id'] && !($kompakt && !empty($options['abw_ohne_vertretung']))) {
                     $sub_first = htmlspecialchars($abs['sub_first_name']);
                     $sub_initial = strtoupper(substr($abs['sub_last_name'], 0, 1)) . '.';
                     $vertr = ' Vertr.: ' . $sub_first . ' ' . $sub_initial;

@@ -338,7 +338,7 @@ $antragsteller = $antragsteller_stmt->fetchAll();
 <!-- BENACHRICHTIGUNGEN -->
 <?php
 require_once 'module_notifications.php';
-render_user_notifications($pdo, $current_user['member_id'], ['abw_label' => 'Abwesend / Vertretung bei Abstimmungen']);
+render_user_notifications($pdo, $current_user['member_id'], ['abw_label' => 'Abwesend (Stimmberechtigte)', 'abw_nur_stimmberechtigte' => true, 'abw_ohne_vertretung' => true]);
 ?>
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
