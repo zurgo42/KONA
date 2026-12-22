@@ -113,10 +113,10 @@ if ($ue_mail_an):
     </h3>
     <?php if (!$ue_links && !$ue_edit): ?><p style="color:#777;margin:0;">Noch keine Links – über „bearbeiten“ kannst du welche anlegen.</p><?php endif; ?>
     <?php if (!$ue_edit): ?>
-        <?php $ue_g = null; foreach ($ue_links as $l): ?>
-            <?php if ($l['gruppe'] !== $ue_g): $ue_g = $l['gruppe']; if ($ue_g !== ''): ?><h4 style="margin:12px 0 4px;color:#555;"><?= htmlspecialchars($ue_g) ?></h4><?php endif; endif; ?>
-            <p style="margin:4px 0;">🔗 <a href="<?= htmlspecialchars($l['url']) ?>"<?= ue_ziel($l['url']) ?>><?= htmlspecialchars($l['titel']) ?></a></p>
-        <?php endforeach; ?>
+        <?php $ue_g = null; $ue_open = false; foreach ($ue_links as $l): ?>
+            <?php if ($l['gruppe'] !== $ue_g): if ($ue_open) echo '</div>'; $ue_g = $l['gruppe']; if ($ue_g !== ''): ?><div style="margin:10px 0 4px;font-size:12px;color:#777;text-transform:uppercase;letter-spacing:.04em;"><?= htmlspecialchars($ue_g) ?></div><?php endif; ?><div style="display:flex;flex-wrap:wrap;gap:6px;"><?php $ue_open = true; endif; ?>
+            <a href="<?= htmlspecialchars($l['url']) ?>"<?= ue_ziel($l['url']) ?> style="display:inline-block;padding:6px 12px;border:1px solid #ddd;border-radius:6px;background:#fafafa;color:#333;text-decoration:none;font-size:13px;white-space:nowrap;"><?= htmlspecialchars($l['titel']) ?></a>
+        <?php endforeach; if ($ue_open) echo '</div>'; ?>
         <p style="margin:10px 0 0;font-size:12px;color:#777;">Die Links öffnen sich jeweils im selben, festen Browser-Tab.</p>
     <?php else: ?>
         <?php foreach ($ue_links as $l): ?>

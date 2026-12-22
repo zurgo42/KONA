@@ -189,7 +189,7 @@ class DemoBuilder
         $this->tables['svconfig'][] = $this->cfgRow('module_mail', '1', 'boolean', 'Bereich ein-/ausschalten: Mails', 'modules');
         $this->tables['svconfig'][] = $this->cfgRow('mail_demo', '1', 'boolean', 'Mails: Demo-Postfach mit Beispielmails', 'mail');
         $this->tables['svconfig'][] = $this->cfgRow('module_uebersicht', '1', 'boolean', 'Bereich ein-/ausschalten: Übersicht (Startseite)', 'modules');
-        $this->tables['svconfig'][] = $this->cfgRow('uebersicht_links_vorgabe', "# Dokumente\nSatzung | https://example.org/demo/satzung.pdf\nGeschäftsordnung | https://example.org/demo/geschaeftsordnung.pdf\nReisekostenrichtlinie | https://example.org/demo/reisekostenrichtlinie.pdf\nDokumentation | https://example.org/demo/dokumentation\n# Webseiten\nMitgliederverwaltung | https://example.org/demo/mitgliederverwaltung\nMitgliederversammlung | https://example.org/demo/mitgliederversammlung\nDiskussionsforum | https://example.org/demo/forum\nKandidaten-Diskussion | https://example.org/demo/kandidaten", 'text', 'Übersicht: Vorgabe der Linkliste (Zeilen: Titel | Adresse; # Gruppe)', 'uebersicht');
+        $this->tables['svconfig'][] = $this->cfgRow('uebersicht_links_vorgabe', "# Dokumente\nSatzung | download_document.php?id=1\nGeschäftsordnung | download_document.php?id=2\nReisekostenrichtlinie | download_document.php?id=4\nDokumentation | https://docs.example.org/sitzungsverwaltung\n# Webseiten\nMISS | https://example.org/demo/miss\nVERA | https://example.org/demo/vera\nKAND | https://example.org/demo/kand\nWABS | https://example.org/demo/wabs\nDiskussionsforum | https://example.org/demo/forum", 'text', 'Übersicht: Vorgabe der Linkliste (Zeilen: Titel | Adresse; # Gruppe)', 'uebersicht');
         $this->tables['svconfig'][] = $this->cfgRow('freigaben_beleg_verzeichnis', 'tools/demo_belege', 'text', 'Freigaben: Verzeichnis der Belege (Demo-Belege liegen im Programmpaket)', 'freigaben');
         $kasse = 'Kurt Kassen';
         // [Stichwort, Betrag, Tag(feld2), Empfaenger, IBAN, Zweck, [[member, Votum, Tag/null], ...], bezahlt-Tag/null, Bemerkung]
@@ -1250,7 +1250,7 @@ class DemoBuilder
             $types = ['pdf' => 'application/pdf', 'docx' => 'application/msword', 'zip' => 'application/zip', 'jpg' => 'image/jpeg', 'url' => 'text/uri-list'];
             $row = [
                 'filename' => $file ? 'demo_' . $file : 'extern_link', 'original_filename' => $file ?: 'externer-link.url',
-                'filepath' => $file ? 'uploads/documents/demo/' . $file : '', 'filesize' => $file ? 80000 + $i * 17321 : 0,
+                'filepath' => $file ? (is_file(dirname(__DIR__) . '/tools/demo_dokumente/' . $file) ? 'tools/demo_dokumente/' : 'uploads/documents/demo/') . $file : '', 'filesize' => $file ? 80000 + $i * 17321 : 0,
                 'filetype' => $types[$ext] ?? 'application/octet-stream', 'title' => $title, 'description' => $desc,
                 'keywords' => $kw, 'version' => $ver, 'short_url' => null, 'category' => $cat, 'access_level' => $lvl, 'status' => $status,
                 'uploaded_by_member_id' => ($i % 2) ? 4 : 5, 'created_at' => $this->dt(-200 + $i * 12, '10:00'), 'updated_at' => $this->dt(-60 + $i * 5, '10:00'),
