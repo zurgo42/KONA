@@ -12,12 +12,13 @@ $ms_modus = (($_GET['modus'] ?? 'genau') === 'teil') ? 'teil' : 'genau';
 $ms_admin = $ms_ok && darf($current_user, 'mitglied.suchen_ohne_anb');   // Admin und Assistenz
 $ms_wer = (string)($_GET['wer'] ?? 'mitglieder');
 if (!in_array($ms_wer, ['mitglieder', 'alle', 'ohne_anb'], true) || ($ms_wer === 'ohne_anb' && !$ms_admin)) $ms_wer = 'mitglieder';   // Gruppe „auch ohne ANB“ nur mit Recht
-$ms_nur = ($ms_wer === 'mitglieder');   // Vorgabe: nur Mitglieder
+$ms_nur = ($ms_wer !== 'alle');   // Vorgabe: nur Mitglieder
+// Admin/Assistenz: „Mitglieder“ = alle Mitglieder (auch ohne ANB-Zustimmung), Sonderliste = nur die ohne ANB-Zustimmung;
+// alle anderen sehen nur Mitglieder mit ANB-Zustimmung
+$ms_bereich = $ms_wer === 'ohne_anb' ? 'ohne_anb' : ($ms_admin ? 'alle' : 'anb');
 $ms_erg = null;
 if ($ms_ok && $ms_q !== '') {
-    $ms_erg = $ms_wer === 'ohne_anb'
-        ? ldap_member_search($ms_q, $ms_modus, 50, false, true)
-        : ldap_member_search($ms_q, $ms_modus, 50, $ms_nur);
+    $ms_erg = ldap_member_search($ms_q, $ms_modus, 50, $ms_nur, $ms_bereich);
 }
 
 /** Nur http(s)-Adressen werden verlinkt */
@@ -38,9 +39,9 @@ function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
             <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="modus" value="teil"<?= $ms_modus === 'teil' ? ' checked' : '' ?>> enthält (Teilstring)</label>
         </fieldset>
         <fieldset style="border:0;margin:0;padding:0;font-size:14px;">
-            <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="mitglieder"<?= $ms_wer === 'mitglieder' ? ' checked' : '' ?>> nur Mitglieder</label>
+            <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="mitglieder"<?= $ms_wer === 'mitglieder' ? ' checked' : '' ?>> <?= $ms_admin ? 'alle Mitglieder (auch ohne ANB-Zustimmung)' : 'nur Mitglieder' ?></label>
             <label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="alle"<?= $ms_wer === 'alle' ? ' checked' : '' ?>> alle Einträge</label>
-            <?php if ($ms_admin): ?><label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="ohne_anb"<?= $ms_wer === 'ohne_anb' ? ' checked' : '' ?>> auch ohne ANB (nur Admin/Assistenz)</label><?php endif; ?>
+            <?php if ($ms_admin): ?><label style="display:block;margin:0;font-weight:normal;"><input type="radio" name="wer" value="ohne_anb"<?= $ms_wer === 'ohne_anb' ? ' checked' : '' ?>> nur Mitglieder ohne ANB-Zustimmung</label><?php endif; ?>
         </fieldset>
         <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Suchen</button>
     </form>
