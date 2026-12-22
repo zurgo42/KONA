@@ -68,6 +68,7 @@ if ($ml_pw !== null) {
     <p style="background:#fff8e1;border-left:4px solid #f9c01e;padding:8px 12px;font-size:13px;color:#555;">
         Hinweis: Mails werden hier nur als reiner Text angezeigt. HTML-Mails werden vereinfacht (Skripte, Bilder und Formatierungen entfallen, Links sind nicht klickbar),
         Anhänge werden nur genannt und lassen sich hier nicht öffnen – dafür bitte das Mailprogramm nutzen.
+        Als gelesen gilt nur, was im Mailprogramm geöffnet wurde – das Öffnen hier in KONA markiert eine Mail nicht als gelesen.
     </p>
     <form method="get" style="margin-bottom:12px;">
         <input type="hidden" name="tab" value="mail">
