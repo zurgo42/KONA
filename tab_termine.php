@@ -673,7 +673,7 @@ function copyToClipboard(text) {
 </script>
 
 <!-- BENACHRICHTIGUNGEN (nicht im MTool-Modus) -->
-<?php if (empty($TERMINPLANUNG_MTOOL_MODE)) render_user_notifications($pdo, $current_user['member_id']); ?>
+<?php if (empty($TERMINPLANUNG_MTOOL_MODE)) render_user_notifications($pdo, $current_user['member_id'], ['abw_label' => 'Abwesend (nächste 4 Wochen)', 'abw_tage' => 28]); ?>
 
 <h2>📆 Terminplanung & Umfragen</h2>
 

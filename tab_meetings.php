@@ -64,7 +64,7 @@ require_once 'module_notifications.php';
 </style>
 
 <!-- BENACHRICHTIGUNGEN -->
-<?php render_user_notifications($pdo, $current_user['member_id']); ?>
+<?php render_user_notifications($pdo, $current_user['member_id'], ['abw_label' => 'Abwesend (nächste 14 Tage)', 'abw_tage' => 14]); ?>
 
 <h2>🤝 Sitzungen verwalten</h2>
 
