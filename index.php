@@ -471,7 +471,7 @@ try {
 }
 
 // Aktiven Tab aus URL ermitteln (Standard: 'meetings')
-$active_tab = $_GET['tab'] ?? 'meetings';
+$active_tab = $_GET['tab'] ?? (sv_module_enabled($pdo, 'uebersicht') ? 'uebersicht' : 'meetings');   // Startseite: Übersicht
 
 // Ausgeschaltete Bereiche nicht anzeigen und nicht verarbeiten
 $sv_tab_modul = sv_modul_tab_zuordnung();
@@ -589,6 +589,11 @@ if ($display_mode === 'SSOdirekt' && isset($SSO_DIRECT_CONFIG)) {
 }
 
 // Modul Mails: Passwort-Formular vor jeder Ausgabe verarbeiten (setzt ein Cookie, leitet danach weiter)
+$ue_post_fehler = '';
+if (($_GET['tab'] ?? '') === 'uebersicht' && $_SERVER['REQUEST_METHOD'] === 'POST' && sv_module_enabled($pdo, 'uebersicht')) {
+    require_once __DIR__ . '/uebersicht_helper.php';
+    $ue_post_fehler = uebersicht_post_verarbeiten($pdo, $current_user);
+}
 $mail_post_fehler = '';
 if (($_GET['tab'] ?? '') === 'mail' && $_SERVER['REQUEST_METHOD'] === 'POST' && sv_module_enabled($pdo, 'mail')) {
     require_once __DIR__ . '/mail_imap.php';
@@ -848,7 +853,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
     $sv_org_logo = $sso_config && !empty($sso_config['logo_path']) ? $sso_config['logo_path'] : sv_org_logo($sv_org_name);
     $sv_bereiche = ['proposals' => 'Anträge/Beschlüsse', 'meetings' => 'Sitzungen', 'agenda' => 'Tagesordnung', 'protokolle' => 'Protokolle',
         'termine' => 'Termin finden', 'todos' => 'ToDo/Erledigen', 'opinion' => 'Meinungsbild', 'kalender' => 'Kalender', 'documents' => 'Dokumente',
-        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'msuchen' => 'M suchen', 'mail' => 'Mails', 'admin' => 'Administration', 'admin_init' => 'Administration'];
+        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'msuchen' => 'M suchen', 'mail' => 'Mails', 'uebersicht' => 'Übersicht', 'admin' => 'Administration', 'admin_init' => 'Administration'];
     $sv_bereich = $sv_bereiche[$active_tab] ?? ucfirst((string)$active_tab);
     ?>
     <div class="header">
@@ -898,6 +903,13 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
     <div class="navigation">
         <!-- 1. ZEILE -->
         <?php require_once 'offen_helper.php'; $sv_offen = sv_offen_zaehlen($pdo, $current_user); ?>
+
+        <!-- Übersicht (Startseite; Modul 'uebersicht') -->
+        <?php if (sv_module_enabled($pdo, 'uebersicht')): ?>
+        <a href="?tab=uebersicht" class="<?php echo $active_tab === 'uebersicht' ? 'active' : ''; ?>">
+            🏠 Übersicht
+        </a>
+        <?php endif; ?>
 
         <!-- Anträge & Beschlüsse-Tab (Modul 'proposals') -->
         <?php if (sv_module_enabled($pdo, 'proposals') && sv_tab_erlaubt($pdo, $current_user, 'proposals')): ?>
@@ -1200,6 +1212,10 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
             case 'freigaben':
                 // Zahlungsfreigaben (Freigabe, Liste, Import, Kasse)
                 include 'tab_freigaben.php';
+                break;
+
+            case 'uebersicht':
+                include 'tab_uebersicht.php';
                 break;
 
             case 'mail':

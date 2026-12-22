@@ -2088,6 +2088,21 @@ if (isset($_POST['save_freigaben_config'])) {
 }
 
 // ============================================================
+// Übersicht: Vorgabe der Linkliste speichern (Zeile: "Titel | Adresse")
+// POST-Parameter: save_link_vorgaben, link_vorgaben
+// ============================================================
+if (isset($_POST['save_link_vorgaben'])) {
+    require_once __DIR__ . '/uebersicht_helper.php';
+    try {
+        $fehler = uebersicht_vorgaben_speichern($pdo, (string)($_POST['link_vorgaben'] ?? ''));
+        if ($fehler) $error_message = 'Nicht gespeichert – ungültige Zeilen (Format „Titel | https://…“): ' . implode('; ', $fehler);
+        else $success_message = 'Vorgabe der Linkliste gespeichert (gilt für User, die die Übersicht noch nie geöffnet haben).';
+    } catch (Throwable $e) {
+        $error_message = "Fehler beim Speichern: " . $e->getMessage();
+    }
+}
+
+// ============================================================
 // Mails: Vorgabe des Absender-/Betreff-Filters speichern
 // POST-Parameter: save_mail_config, mail_standardfilter
 // ============================================================

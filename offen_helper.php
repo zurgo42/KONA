@@ -29,7 +29,7 @@ function sv_offen_zaehlen($pdo, array $user): array {
     // Sitzungen: am Tag vor der Sitzung und am Sitzungstag (eingeladene, nicht abgesagte Teilnahme)
     $r['meetings'] = $q("SELECT COUNT(*) FROM svmeetings m
             INNER JOIN svmeeting_participants mp ON mp.meeting_id = m.meeting_id AND mp.member_id = ?
-            WHERE m.status IN ('planned','ongoing') AND mp.participation_status <> 'declined'
+            WHERE m.status IN ('preparation','active')
               AND DATE(m.meeting_date) BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 1 DAY)", [$mid]);
 
     $r['todos'] = $q("SELECT COUNT(*) FROM svtodos WHERE assigned_to_member_id = ? AND status IN ('open', 'in progress')", [$mid]);

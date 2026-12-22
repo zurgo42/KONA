@@ -1326,6 +1326,26 @@ body.dark-mode .init-danger-list {
         </div>
     </div>
 
+    <!-- ÜBERSICHT: Vorgabe der Linkliste -->
+    <div class="admin-section">
+        <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
+            🏠 Übersicht: Vorgabe der Linkliste
+        </h3>
+        <div class="admin-section-content collapsed">
+            <?php require_once __DIR__ . '/uebersicht_helper.php'; ?>
+            <p style="color:#555;font-size:13px;margin-bottom:14px;">
+                Diese Links bekommt jeder User beim ersten Öffnen der Übersicht in seine eigene Linkliste kopiert. Danach kann er sie selbst ändern, löschen und ergänzen;
+                spätere Änderungen hier betreffen nur User, die die Übersicht noch nie geöffnet haben. Eine Zeile je Link: <code>Titel | Adresse</code>
+                (Adresse: https://… oder eine interne Seite wie <code>?tab=dokumente</code>).
+            </p>
+            <form method="POST" action="?tab=admin_init" style="display:flex;flex-direction:column;gap:12px;max-width:700px;">
+                <input type="hidden" name="save_link_vorgaben" value="1">
+                <textarea name="link_vorgaben" rows="8" style="width:100%;padding:6px;font-family:monospace;"><?= htmlspecialchars(uebersicht_vorgaben_text($pdo)) ?></textarea>
+                <div><button type="submit" class="btn-primary">Speichern</button></div>
+            </form>
+        </div>
+    </div>
+
     <!-- MAILS: Standardfilter (Ein-/Ausschalten oben bei den Modulen) -->
     <div class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
