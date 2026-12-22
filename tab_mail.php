@@ -17,8 +17,9 @@ $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
 $ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : 'mdialog, mchat, failure';
 $ml_ausblenden = (($_GET['fm'] ?? 'aus') !== 'nur');
+$ml_ungelesen = !empty($_GET['u']);
 $ml_woerter = array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
-$ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . ($ml_ausblenden ? 'aus' : 'nur');   // Filter in Links mitführen
+$ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . ($ml_ausblenden ? 'aus' : 'nur') . ($ml_ungelesen ? '&u=1' : '');   // Filter in Links mitführen
 $ml_liste = null; $ml_mail = null;
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
@@ -29,7 +30,7 @@ if ($ml_pw !== null) {
             $roh = $c->roh($ml_uid);
             if ($roh !== null) $ml_mail = mail_lesen($roh); else $ml_fehler = 'Mail nicht gefunden.';
         } else {
-            $ml_liste = $c->letzte($n, $ml_x, $ml_woerter, $ml_ausblenden);
+            $ml_liste = $c->letzte($n, $ml_x, $ml_woerter, $ml_ausblenden, $ml_ungelesen);
         }
         $c->schliessen();
     } else {
@@ -73,8 +74,9 @@ if ($ml_pw !== null) {
         &nbsp; Absender/Betreff enthält
         <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="26" style="padding:4px;">
         <select name="fm"><option value="aus"<?= $ml_ausblenden ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_ausblenden ? '' : ' selected' ?>>→ nur diese zeigen</option></select>
+        <label style="font-weight:normal;margin-left:8px;"><input type="checkbox" name="u" value="1"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
         <button type="submit" class="btn" style="padding:4px 12px;">Filtern</button>
-        <a href="?tab=mail&amp;x=<?= $ml_x ?>&amp;f=" style="margin-left:8px;font-size:13px;">Filter leeren</a>
+        <a href="?tab=mail&amp;x=<?= $ml_x ?>&amp;f=<?= $ml_ungelesen ? '&amp;u=1' : '' ?>" style="margin-left:8px;font-size:13px;">Filter leeren</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>" style="margin-left:12px;">🔄 aktualisieren</a>
     </form>
     <table style="width:100%;border-collapse:collapse;background:white;">

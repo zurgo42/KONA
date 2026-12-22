@@ -101,19 +101,23 @@ class MailImap {
 
     /**
      * Die letzten $x Mails (neueste zuerst): [['uid','gelesen','from','subject','date'], …]
-     * $absender: Suchbegriffe für Absender und Betreff (Teilstring, ODER-verknüpft); $ausblenden: true = diese Mails weglassen, false = nur diese zeigen
+     * $nur_ungelesen: nur Mails ohne Gelesen-Markierung. $absender: Suchbegriffe für Absender und Betreff (Teilstring, ODER-verknüpft); $ausblenden: true = diese Mails weglassen, false = nur diese zeigen
      */
-    public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true): array {
+    public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true, bool $nur_ungelesen = false): array {
         if ($gesamt < 1) return [];
         $teile = [];
         foreach ($absender as $w) { $w = trim($w); if ($w !== '') $teile[] = self::q($w); }
-        if ($teile) {
-            // Treffer = Begriff im Absender ODER im Betreff
-            if ($ausblenden) { $kriterium = implode(' ', array_map(fn($t) => "NOT FROM $t NOT SUBJECT $t", $teile)); }
-            else {
-                $paare = array_map(fn($t) => "OR FROM $t SUBJECT $t", $teile);
-                $kriterium = str_repeat('OR ', count($paare) - 1) . implode(' ', $paare);
+        if ($teile || $nur_ungelesen) {
+            $kriterium = $nur_ungelesen ? 'UNSEEN' : '';
+            if ($teile) {
+                // Treffer = Begriff im Absender ODER im Betreff
+                if ($ausblenden) { $kriterium .= ' ' . implode(' ', array_map(fn($t) => "NOT FROM $t NOT SUBJECT $t", $teile)); }
+                else {
+                    $paare = array_map(fn($t) => "OR FROM $t SUBJECT $t", $teile);
+                    $kriterium .= ' ' . str_repeat('OR ', count($paare) - 1) . implode(' ', $paare);
+                }
             }
+            $kriterium = trim($kriterium);
             [$ok, $z] = $this->cmd("SEARCH $kriterium");
             $nummern = [];
             foreach ($z as $e) if (preg_match('/^\* SEARCH ?(.*)$/', $e['zeile'], $m)) $nummern = array_map('intval', preg_split('/\s+/', trim($m[1]), -1, PREG_SPLIT_NO_EMPTY));
