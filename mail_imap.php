@@ -290,3 +290,70 @@ function mail_standardfilter($pdo): string {
     } catch (Throwable $e) {}
     return MAIL_STANDARDFILTER;
 }
+
+// ---------- Demo-Postfach (Beispielmails ohne Serverzugriff) ----------
+
+/** Demo-Postfach eingeschaltet? (Admin → Mails oder Demo-Import setzt svconfig mail_demo = 1) */
+function mail_demo_aktiv($pdo): bool {
+    try {
+        $s = $pdo->prepare("SELECT config_value FROM svconfig WHERE config_key = 'mail_demo'");
+        $s->execute();
+        return (string)$s->fetchColumn() === '1';
+    } catch (Throwable $e) { return false; }
+}
+
+/** Liefert den Mail-Client: Demo-Postfach oder echtes IMAP – beide haben dieselben Methoden */
+function mail_client($pdo) { return mail_demo_aktiv($pdo) ? new MailDemo() : new MailImap(); }
+
+class MailDemo {
+    public string $fehler = '';
+    public function verbinden(string $h = '', int $p = 0): bool { return true; }
+    public function anmelden(string $u = '', string $pw = ''): bool { return true; }
+    public function schliessen(): void {}
+
+    /** Beispielmails; Zeitangaben relativ zu jetzt, damit sie immer aktuell wirken */
+    private static function mails(): array {
+        $m = [
+            [1, 'Dr. Eva Marquardt <eva.marquardt@example.com>', 'Unterlagen für die Vorstandssitzung', 3, 0, "Hallo,\n\nanbei die Unterlagen für die Sitzung morgen. Bitte vorab den Haushaltsentwurf durchsehen.\n\nViele Grüße\nEva"],
+            [2, 'Kurt Kassen <kasse@example.com>', 'Rückfrage zur Reisekostenabrechnung', 7, 0, "Hallo,\n\nzur Abrechnung vom November fehlt noch ein Beleg. Kannst du ihn bitte nachreichen?\n\nDanke, Kurt"],
+            [3, 'MDialog <mdialog@example.com>', '[MDialog] Wohnungssanierung – wer hat Erfahrung?', 9, 0, "Liebe Mitglieder,\n\nwer hat Erfahrung mit der energetischen Sanierung einer Eigentumswohnung?\n\n(Mail über die Mailingliste MDialog)"],
+            [4, 'Hans Lehmann <hans.lehmann@example.com>', 'Entwurf Einladung Mitgliederversammlung', 22, 1, "Hallo,\n\nim Anhang der Entwurf der Einladung zur Mitgliederversammlung. Bitte um Rückmeldung bis Freitag.\n\nHans"],
+            [5, 'Infomail Redaktion <infomail@example.com>', 'Infomail 12/2026', 30, 1, "Die aktuelle Infomail ist erschienen. Themen: Jahresrückblick, Termine, neue Regionalgruppen."],
+            [6, 'MChat <mchat@example.com>', '[MChat] Neue Nachricht im Kanal Allgemein', 34, 0, "Es gibt neue Nachrichten im Kanal Allgemein."],
+            [7, 'Julia Sommer <julia.sommer@example.com>', 'Abwesenheitsnotiz: Julia Sommer', 47, 1, "Automatische Antwort: Ich bin bis zum 2. Januar nicht erreichbar."],
+            [8, 'Confluence <confluence@example.com>', '[Confluence] Seite „Protokoll Vorstandssitzung“ wurde aktualisiert', 52, 0, "Die Seite wurde von Thomas Server aktualisiert."],
+            [9, 'Sitzungstool <sitzungstool@example.com>', 'Sitzungstool: Neue Tagesordnung veröffentlicht', 55, 0, "Für die nächste Sitzung wurde eine Tagesordnung veröffentlicht."],
+            [10, 'Petra Prüfer <petra.pruefer@example.com>', 'Prüfbericht 2026 – Termin', 75, 1, "Hallo,\n\nhast du am 15. Januar Zeit für die Besprechung des Prüfberichts?\n\nGrüße, Petra"],
+            [11, 'MAILER-DAEMON@example.com', 'failure notice', 80, 1, "Die Nachricht konnte nicht zugestellt werden."],
+            [12, 'Rolf Ehemals <rolf.ehemals@example.com>', 'Kleine Frage zur Wiederaufnahme', 100, 1, "Hallo,\n\nwie ist der Stand meiner Wiederaufnahme?\n\nViele Grüße, Rolf"],
+        ];
+        $out = [];
+        foreach ($m as [$uid, $from, $subj, $h, $gel, $text]) {
+            $out[] = ['uid' => $uid, 'gelesen' => (bool)$gel, 'from' => $from, 'subject' => $subj, 'ts' => time() - $h * 3600, 'text' => $text];
+        }
+        return $out;
+    }
+
+    public function inbox_oeffnen(): int { return count(self::mails()); }
+
+    public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true, bool $nur_ungelesen = false): array {
+        $liste = [];
+        foreach (self::mails() as $m) {
+            if ($nur_ungelesen && $m['gelesen']) continue;
+            if ($absender) {
+                $treffer = false;
+                foreach ($absender as $w) if ($w !== '' && (stripos($m['from'], $w) !== false || stripos($m['subject'], $w) !== false)) { $treffer = true; break; }
+                if ($ausblenden ? $treffer : !$treffer) continue;
+            }
+            $liste[] = ['uid' => $m['uid'], 'gelesen' => $m['gelesen'], 'from' => $m['from'], 'subject' => $m['subject'], 'date' => date('r', $m['ts'])];
+        }
+        usort($liste, fn($a, $b) => strtotime($b['date']) <=> strtotime($a['date']));
+        return array_slice($liste, 0, $x);
+    }
+
+    public function roh(int $uid): ?string {
+        foreach (self::mails() as $m) if ($m['uid'] === $uid)
+            return "From: {$m['from']}\r\nTo: Demo-User\r\nSubject: {$m['subject']}\r\nDate: " . date('r', $m['ts']) . "\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n" . $m['text'] . "\r\n\r\n[Demo-Postfach: Beispielmail, kein echter Mailserver]\r\n";
+        return null;
+    }
+}

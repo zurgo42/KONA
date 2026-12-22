@@ -1335,7 +1335,7 @@ body.dark-mode .init-danger-list {
             <?php require_once __DIR__ . '/uebersicht_helper.php'; ?>
             <p style="color:#555;font-size:13px;margin-bottom:14px;">
                 Diese Links bekommt jeder User beim ersten Öffnen der Übersicht in seine eigene Linkliste kopiert. Danach kann er sie selbst ändern, löschen und ergänzen;
-                spätere Änderungen hier betreffen nur User, die die Übersicht noch nie geöffnet haben. Eine Zeile je Link: <code>Titel | Adresse</code>
+                spätere Änderungen hier betreffen nur User, die die Übersicht noch nie geöffnet haben. Eine Zeile je Link: <code>Titel | Adresse</code>; eine Zeile <code># Gruppenname</code> beginnt eine Gruppe (z. B. Dokumente, Webseiten)
                 (Adresse: https://… oder eine interne Seite wie <code>?tab=dokumente</code>).
             </p>
             <form method="POST" action="?tab=admin_init" style="display:flex;flex-direction:column;gap:12px;max-width:700px;">
@@ -1361,6 +1361,10 @@ body.dark-mode .init-danger-list {
                 <input type="hidden" name="save_mail_config" value="1">
                 <label>Standardfilter (Begriffe mit Komma trennen; leer = kein Filter)<br>
                     <input type="text" name="mail_standardfilter" value="<?= htmlspecialchars(mail_standardfilter($pdo)) ?>" style="width:100%;padding:6px;">
+                </label>
+                <label style="display:flex;gap:8px;align-items:flex-start;">
+                    <input type="checkbox" name="mail_demo" value="1"<?= mail_demo_aktiv($pdo) ? ' checked' : '' ?>>
+                    <span>Demo-Postfach: zeigt Beispielmails statt eines echten Postfachs (für Vorführungen ohne Mailserver; kein Passwort nötig)</span>
                 </label>
                 <div><button type="submit" class="btn-primary">Speichern</button></div>
             </form>

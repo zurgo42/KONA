@@ -11,7 +11,8 @@ $ml_csrf = mail_csrf();
 $ml_fehler = $mail_post_fehler ?? '';   // aus index.php (Formulare werden vor der Ausgabe verarbeitet)
 $ml_ok = $ml_mnr !== '' && darf($current_user, 'mail.lesen');
 
-$ml_pw = $ml_ok ? mail_pw_holen() : null;
+$ml_demo = mail_demo_aktiv($pdo);
+$ml_pw = $ml_ok ? ($ml_demo ? 'demo' : mail_pw_holen()) : null;
 $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
@@ -25,7 +26,7 @@ $ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '
 $ml_liste = null; $ml_mail = null;
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
-    $c = new MailImap();
+    $c = mail_client($pdo);
     if ($c->verbinden($h, $p) && $c->anmelden($ml_mnr, $ml_pw)) {
         $n = $c->inbox_oeffnen();
         if ($ml_uid > 0) {
@@ -66,6 +67,7 @@ if ($ml_pw !== null) {
         <div style="white-space:pre-wrap;word-wrap:break-word;border-top:1px solid #eee;padding-top:12px;"><?= htmlspecialchars($ml_mail['text'] !== '' ? $ml_mail['text'] : '(kein Textinhalt)') ?></div>
     </div>
 <?php elseif ($ml_liste !== null): ?>
+    <?php if ($ml_demo): ?><p style="background:#e3f2fd;border-left:4px solid #1976d2;padding:6px 12px;font-size:13px;">Demo-Postfach: Beispielmails, kein echter Mailserver.</p><?php endif; ?>
     <p style="background:#fff8e1;border-left:4px solid #f9c01e;padding:8px 12px;font-size:13px;color:#555;">
         Hinweis: Mails werden hier nur als reiner Text angezeigt. HTML-Mails werden vereinfacht (Skripte, Bilder und Formatierungen entfallen, Links sind nicht klickbar),
         Anhänge werden nur genannt und lassen sich hier nicht öffnen – dafür bitte das Mailprogramm nutzen.
@@ -94,7 +96,7 @@ if ($ml_pw !== null) {
     </table>
 <?php endif; ?>
 
-<?php if ($ml_pw !== null): ?>
+<?php if ($ml_pw !== null && !$ml_demo): ?>
     <form method="post" action="?tab=mail" style="margin-top:16px;">
         <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
         <input type="hidden" name="aktion" value="sperren">

@@ -905,7 +905,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <?php require_once 'offen_helper.php'; $sv_offen = sv_offen_zaehlen($pdo, $current_user); ?>
 
         <!-- Übersicht (Startseite; Modul 'uebersicht') -->
-        <?php if (sv_module_enabled($pdo, 'uebersicht')): ?>
+        <?php if (sv_module_enabled($pdo, 'uebersicht') && sv_tab_erlaubt($pdo, $current_user, 'uebersicht')): ?>
         <a href="?tab=uebersicht" class="<?php echo $active_tab === 'uebersicht' ? 'active' : ''; ?>">
             🏠 Übersicht
         </a>

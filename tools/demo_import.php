@@ -399,7 +399,7 @@ if ($demo_profil !== 'aktuell') {
                 }
             }
             // Aktions-Protokoll, Feedback und alle ausgeschlossenen Tabellen (Datenschutz) leeren
-            foreach (array_merge(['protokoll', 'feedback', 'freigabe'], array_keys(DEMO_EXCLUDED_TABLES)) as $extra) {
+            foreach (array_merge(['protokoll', 'feedback', 'freigabe', 'svlinks', 'svlinks_init'], array_keys(DEMO_EXCLUDED_TABLES)) as $extra) {
                 if ($table_exists($extra) && !in_array($extra, $tables_to_clear, true)) $tables_to_clear[] = $extra;
             }
             $tables_to_clear = array_values(array_unique($tables_to_clear));
