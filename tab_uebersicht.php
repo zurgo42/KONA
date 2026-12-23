@@ -63,12 +63,12 @@ if ($ue_mail_an):
     <?php elseif (!$ue_mliste): ?>
         <p style="margin:0;color:#777;">Keine Mails (mit dem aktuellen Filter).</p>
     <?php else: ?>
-        <table style="width:100%;border-collapse:collapse;">
+        <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;overflow-wrap:anywhere;word-break:break-word;"><colgroup><col style="width:30%"><col><col style="width:22%"></colgroup>
         <?php foreach ($ue_mliste as $m): ?>
             <tr style="border-top:1px solid #eee;<?= $m['gelesen'] ? '' : 'font-weight:bold;' ?>">
-                <td style="padding:5px;width:30%;"><?= htmlspecialchars($m['from']) ?></td>
+                <td title="<?= htmlspecialchars($m['from']) ?>" style="padding:5px;"><?= htmlspecialchars(trim(preg_replace('/\s*<[^>]*>/', '', $m['from'])) ?: $m['from']) ?></td>
                 <td style="padding:5px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a></td>
-                <td style="padding:5px;white-space:nowrap;"><?= htmlspecialchars($m['date'] ? date('d.m. H:i', strtotime($m['date']) ?: 0) : '') ?></td>
+                <td style="padding:5px;font-size:12px;"><?= htmlspecialchars($m['date'] ? date('d.m. H:i', strtotime($m['date']) ?: 0) : '') ?></td>
             </tr>
         <?php endforeach; ?>
         </table>
