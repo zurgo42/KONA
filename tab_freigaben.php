@@ -5,6 +5,7 @@
  * Ansichten (?ansicht=): meine (Vorgabe) | liste | import | offene | edit&belegnr=...  (die letzten vier nur Kasse)
  */
 require_once __DIR__ . '/freigaben_helper.php';
+require_once __DIR__ . '/module_notifications.php';
 freigaben_tabellen_sicherstellen($pdo);
 
 $fg_user = $current_user;
@@ -146,6 +147,7 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
              ['import', '⬇️ Importierte Daten', freigaben_darf_import($fg_user) && $fg_import], ['offene', '💶 Offene Vorgänge', $fg_kasse], ['edit', '➕ Neue Freigabe', $fg_kasse]];
 ?>
 <h2>💶 Zahlungsfreigaben</h2>
+<?php render_user_notifications($pdo, $current_user['member_id'], ['nur_kompakt' => true, 'abw_label' => 'Abwesend (Freigebende)', 'abw_nur_freigebende' => true, 'abw_ohne_vertretung' => true, 'abw_tage' => 28]); ?>
 <?php if ($fg_ehemalig) echo sv_ehemalig_hinweis_html(); ?>
 
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">

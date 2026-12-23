@@ -32,6 +32,7 @@ function render_user_notifications($pdo, $member_id, $options = []) {
         $kompakt = $m0 && sv_tab_erlaubt($pdo, $m0, 'uebersicht');
         if ($kompakt && empty($options['abw_label'])) return;
     }
+    if (!empty($options['nur_kompakt']) && !$kompakt) return;   // Seiten, die ohne Übersichtsseite bisher keinen Kasten hatten
     // Mitglied-Rolle ermitteln - über Adapter!
     $member = get_member_by_id($pdo, $member_id);
     $member_role = $member['role'] ?? '';
@@ -338,6 +339,13 @@ function render_user_notifications($pdo, $member_id, $options = []) {
             $all_absences = array_values(array_filter($all_absences, function ($a) use ($pdo) {
                 $mm = get_member_by_id($pdo, $a['member_id']);
                 return $mm && darf($mm, 'antrag.entscheiden');
+            }));
+        }
+        if ($kompakt && !empty($options['abw_nur_freigebende'])) {
+            require_once __DIR__ . '/freigaben_helper.php';
+            $all_absences = array_values(array_filter($all_absences, function ($a) use ($pdo) {
+                $mm = get_member_by_id($pdo, $a['member_id']);
+                return $mm && freigaben_darf_freigeben($mm);
             }));
         }
         // is_current Flag hinzufügen
