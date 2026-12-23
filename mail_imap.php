@@ -13,6 +13,13 @@ function mail_imap_ziel(): array {
 
 // ---------- Passwort nur für die Sitzung ----------
 
+/** Laufzeit des Schlüssel-Cookies: wie die Anmeldesitzung (Vorgabe 15 Tage); über MAIL_COOKIE_TAGE in config.php änderbar. */
+function mail_pw_cookie_dauer(): int {
+    if (defined('MAIL_COOKIE_TAGE') && (int)MAIL_COOKIE_TAGE > 0) return (int)MAIL_COOKIE_TAGE * 86400;
+    $c = (int)ini_get('session.cookie_lifetime');
+    return $c > 0 ? $c : 15 * 86400;
+}
+
 function mail_pw_setzen(string $pw): bool {
     if (!function_exists('openssl_encrypt')) return false;
     $key = random_bytes(32);
@@ -21,7 +28,7 @@ function mail_pw_setzen(string $pw): bool {
     $c = openssl_encrypt($pw, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
     if ($c === false) return false;
     $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-    setcookie('kona_mk', base64_encode($key), ['expires' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
+    setcookie('kona_mk', base64_encode($key), ['expires' => time() + mail_pw_cookie_dauer(), 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
     $_COOKIE['kona_mk'] = base64_encode($key);
     $_SESSION['mail_pw_enc'] = base64_encode($iv . $tag . $c);
     return true;
