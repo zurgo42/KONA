@@ -74,10 +74,10 @@ function freigaben_iq_html($pdo, $ereignr) {
     $h = '<strong>' . fg_h(freigaben_iq_empfaenger($kopf)) . '</strong><br>' . fg_h($kopf['funktion']) . '<br>' . fg_h($kopf['formtitel']) . '<br>' . fg_h($kopf['zahlung3']);
     $h .= '<table class="fg-pos" style="margin-top:6px;border-collapse:collapse;font-size:12px;"><tr><th>Pos</th><th>Menge</th><th>Einzel</th><th>Gesamt</th><th>Bezeichnung</th><th>Beleg</th><th>KSt</th></tr>';
     foreach ($a['zeilen'] as $z) {
-        $h .= '<tr><td>' . fg_h($z['pos']) . '</td><td>' . fg_h($z['menge']) . '</td><td style="text-align:right;">' . fg_euro($z['einzel']) . '</td><td style="text-align:right;">'
-            . fg_euro($z['betrag']) . '</td><td>' . fg_h($z['name']) . '</td><td>' . ($z['beleg'] ? fg_h($z['beleg']) : '') . '</td><td>' . fg_h($z['kst']) . '</td></tr>';
+        $h .= '<tr><td data-label="Pos">' . fg_h($z['pos']) . '</td><td data-label="Menge">' . fg_h($z['menge']) . '</td><td data-label="Einzel" style="text-align:right;">' . fg_euro($z['einzel']) . '</td><td data-label="Gesamt" style="text-align:right;">'
+            . fg_euro($z['betrag']) . '</td><td data-label="Bezeichnung">' . fg_h($z['name']) . '</td><td data-label="Beleg">' . ($z['beleg'] ? fg_h($z['beleg']) : '') . '</td><td data-label="KSt">' . fg_h($z['kst']) . '</td></tr>';
     }
-    $h .= '<tr><td colspan="3"><strong>Gesamt</strong></td><td style="text-align:right;"><strong>' . fg_euro($kopf['gesamt']) . '</strong></td><td colspan="3"></td></tr></table>';
+    $h .= '<tr class="fg-pos-sum"><td colspan="3"><strong>Gesamt</strong></td><td style="text-align:right;"><strong>' . fg_euro($kopf['gesamt']) . '</strong></td><td colspan="3"></td></tr></table>';
     return $h;
 }
 

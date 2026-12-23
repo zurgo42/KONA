@@ -66,9 +66,9 @@ if (!function_exists('fg_beleg_links')) {
             $h .= '<script>function fgDoc(id,url,el){var f=document.getElementById(id);if(f){f.src=url;}var l=document.querySelectorAll("#"+id+"-leiste .fgtile");for(var i=0;i<l.length;i++){l[i].style.outline="";}el.style.outline="3px solid #1976d2";}</script>';
         }
         $url = function ($d, $ext) { $u = fg_scan_link($d); return $ext === 'pdf' ? $u . '#view=FitH&navpanes=0' : $u; };
-        $h .= '<div style="display:flex;gap:10px;align-items:flex-start;">';
+        $h .= '<div class="fgdocwrap" style="display:flex;gap:10px;align-items:flex-start;">';
         // schmale Vorschauleiste
-        $h .= '<div id="' . $id . '-leiste" style="flex:0 0 96px;display:flex;flex-direction:column;gap:6px;">'
+        $h .= '<div id="' . $id . '-leiste" class="fgleiste" style="flex:0 0 96px;display:flex;flex-direction:column;gap:6px;">'
             . '<div style="font-size:11px;color:#666;">' . count($docs) . ' ' . (count($docs) === 1 ? 'Dokument' : 'Dokumente') . '</div>';
         foreach ($docs as $n => $dd) {
             $u = fg_h($url($dd[0], $dd[1]));
@@ -180,6 +180,16 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
   .fg-page td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: #777; font-size: 12px; }
   .fg-page td[data-label=""]::before { content: none; }
   .fg-page .fgtile { max-width: 100%; }
+  .fg-page .fgdocwrap { flex-direction: column !important; }
+  .fg-page .fgleiste { flex: none !important; flex-direction: row !important; flex-wrap: wrap; gap: 6px; width: 100%; }
+  .fg-page .fgleiste > div:first-child { width: 100%; }
+  .fg-page .fgleiste .fgtile { width: 84px; flex: 0 0 84px; }
+  .fg-page .fgdocwrap iframe { height: 70vh !important; min-height: 380px !important; }
+  /* Positionstabelle eines Importvorgangs: Beschriftung vor dem Wert, keine Kopfzeile, Werte nebeneinander */
+  .fg-page table.fg-pos tr:first-child { display: none; }
+  .fg-page table.fg-pos tr { padding: 4px 6px; margin: 0 0 6px; background: #fafafa; }
+  .fg-page table.fg-pos td { display: inline-block !important; width: auto !important; margin-right: 12px; padding: 1px 0 !important; }
+  .fg-page table.fg-pos tr.fg-pos-sum td { display: inline-block !important; }
 }
 </style>
 <script>
