@@ -50,7 +50,7 @@ if ($ml_pw !== null) {
 
 <?php if ($ml_pw === null): ?>
     <div style="background:white;padding:20px;border-radius:8px;max-width:520px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-        <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends dauerhaft gespeichert und endet mit der Sitzung.<?= $ml_demo ? ' <strong>Demo:</strong> Das Passwort ist vorbelegt – ein Klick auf „Postfach öffnen“ genügt.' : '' ?></p>
+        <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends im Klartext gespeichert: verschlüsselt in deiner Anmeldesitzung, der Schlüssel nur in deinem Browser (bis zu <?= (int)round(mail_pw_cookie_dauer() / 86400) ?> Tage; „Postfach sperren“ löscht beides sofort).<?= $ml_demo ? ' <strong>Demo:</strong> Das Passwort ist vorbelegt – ein Klick auf „Postfach öffnen“ genügt.' : '' ?></p>
         <form method="post" action="?tab=mail" autocomplete="off">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
             <input type="hidden" name="aktion" value="anmelden">
