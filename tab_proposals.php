@@ -344,7 +344,8 @@ render_user_notifications($pdo, $current_user['member_id'], ['abw_label' => 'Abw
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
     <h2 style="margin: 0;" class="proposals-main-heading">📋 Anträge/Beschlüsse verwalten</h2>
     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <a href="abstimmungen.php" style="padding: 6px 12px; background: #0066cc; color: white; text-decoration: none; border-radius: 4px; font-size: 13px; display: inline-block; white-space: nowrap;">🗳️ Abstimmungen</a>
+        <?php require_once __DIR__ . '/offen_helper.php'; $pr_offen = (int)(sv_offen_zaehlen($pdo, $current_user)['proposals'] ?? 0); ?>
+        <a href="abstimmungen.php"<?= $pr_offen > 0 ? ' title="' . $pr_offen . ' Abstimmung(en) warten auf dein Votum"' : '' ?> style="padding: 6px 12px; background: <?= $pr_offen > 0 ? '#f9c01e' : '#0066cc' ?>; color: <?= $pr_offen > 0 ? '#000' : 'white' ?>; text-decoration: none; border-radius: 4px; font-size: 13px; display: inline-block; white-space: nowrap;">🗳️ Abstimmungen</a>
         <a href="beschlussbuch.php" style="padding: 6px 12px; background: #0066cc; color: white; text-decoration: none; border-radius: 4px; font-size: 13px; display: inline-block; white-space: nowrap;">📚 Beschlussbuch</a>
         <?php if (darf(array_merge($current_user, ['aktiv' => $user_aktiv]), 'antrag.stellen')): ?>
         <a href="antrag_neu.php" style="padding: 6px 12px; background: #28a745; color: white; text-decoration: none; border-radius: 4px; font-size: 13px; display: inline-block; white-space: nowrap;">+ Neuer Antrag</a>
@@ -564,17 +565,17 @@ foreach (['V', 'R', 'B'] as $typ) {
         <!-- Aktionen -->
         <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
             <?php
-            $darf_abstimmen = false;
+            $darf_abstimmen = false; $muss_abstimmen = false;
             if ($prefix_a === 'B') {
                 for ($vi = 1; $vi <= 6; $vi++) {
-                    if ((int)($a["VName$vi"] ?? 0) === (int)$current_user['member_id']) { $darf_abstimmen = true; break; }
+                    if ((int)($a["VName$vi"] ?? 0) === (int)$current_user['member_id']) { $darf_abstimmen = true; $muss_abstimmen = in_array((int)($a["Votum$vi"] ?? 0), [0, 5], true); break; }
                 }
             }
             ?>
             <?php if ($darf_abstimmen): ?>
             <a href="abstimmungen.php?antrnr=<?= urlencode($a['antrnr']) ?>"
-               class="btn btn-secondary"
-               style="padding: 8px 16px; font-size: 13px; text-decoration: none; display: inline-block; flex: 1; min-width: 120px; text-align: center;">
+               class="btn btn-secondary"<?= $muss_abstimmen ? ' title="Du hast noch nicht abgestimmt"' : '' ?>
+               style="padding: 8px 16px; font-size: 13px; text-decoration: none; display: inline-block; flex: 1; min-width: 120px; text-align: center;<?= $muss_abstimmen ? ' background:#f9c01e;color:#000;border-color:#f9c01e;' : '' ?>">
                 👁️ Ansehen und Abstimmen
             </a>
             <?php else: ?>
