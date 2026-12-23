@@ -170,7 +170,31 @@ $fg_menue = [['meine', '✅ Meine Freigaben', freigaben_darf_freigeben($fg_user)
     <div class="<?= $fg_flash[0] === 'ok' ? 'message' : 'error-message' ?>" style="white-space:pre-line;"><?= $fg_flash[0] === 'ok' ? '✅ ' : '⚠️ ' ?><?= fg_h($fg_flash[1]) ?></div>
 <?php endif; ?>
 
-<div style="background:white;padding:20px;border-radius:8px;margin-bottom:30px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+<style>
+@media (max-width: 760px) {
+  .fg-page { padding: 10px !important; }
+  .fg-page table, .fg-page tbody, .fg-page tr, .fg-page td { display: block; width: 100% !important; max-width: none !important; box-sizing: border-box; }
+  .fg-page thead { display: none; }
+  .fg-page tr { border: 1px solid #ddd; border-radius: 6px; margin: 0 0 10px; padding: 4px 8px; background: #fff; }
+  .fg-page td { border: 0 !important; padding: 3px 0 !important; text-align: left !important; font-size: 13px; white-space: normal !important; overflow-wrap: anywhere; }
+  .fg-page td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: #777; font-size: 12px; }
+  .fg-page td[data-label=""]::before { content: none; }
+  .fg-page .fgtile { max-width: 100%; }
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.fg-page table').forEach(function (t) {
+    var th = t.querySelectorAll('thead th'); if (!th.length) return;
+    var labels = []; th.forEach(function (h) { if (!h.hasAttribute('colspan')) labels.push(h.textContent.trim()); });
+    t.querySelectorAll('tbody tr').forEach(function (tr) {
+      var tds = tr.children; if (tds.length !== labels.length) return;
+      for (var i = 0; i < tds.length; i++) if (tds[i].tagName === 'TD' && !tds[i].hasAttribute('colspan')) tds[i].setAttribute('data-label', labels[i]);
+    });
+  });
+});
+</script>
+<div class="fg-page" style="background:white;padding:20px;border-radius:8px;margin-bottom:30px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
 <?php
 // =====================================================================================================
 if ($fg_ansicht === 'meine'):
