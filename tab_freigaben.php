@@ -63,7 +63,7 @@ if (!function_exists('fg_beleg_links')) {
         $h = '';
         if (!$js) {
             $js = true;
-            $h .= '<script>function fgDoc(id,url,el){var f=document.getElementById(id);if(f){f.src=url;}var l=document.querySelectorAll("#"+id+"-leiste .fgtile");for(var i=0;i<l.length;i++){l[i].style.outline="";}el.style.outline="3px solid #1976d2";}</script>';
+            $h .= '<script>function fgBild(u){return "<!DOCTYPE html><body style=margin:0;background:#e3e3e3;height:100vh;display:flex;align-items:center;justify-content:center><img src="+u+" style=max-width:100%;max-height:100vh;object-fit:contain;display:block>";}function fgDoc(id,url,el,bild){var f=document.getElementById(id);if(f){if(bild){f.removeAttribute("src");f.srcdoc=fgBild(url);}else{f.removeAttribute("srcdoc");f.src=url;}}var l=document.querySelectorAll("#"+id+"-leiste .fgtile");for(var i=0;i<l.length;i++){l[i].style.outline="";}el.style.outline="3px solid #1976d2";}</script>';
         }
         $url = function ($d, $ext) { $u = fg_scan_link($d); return $ext === 'pdf' ? $u . '#view=FitH&navpanes=0' : $u; };
         $h .= '<div class="fgdocwrap" style="display:flex;gap:10px;align-items:flex-start;">';
@@ -75,13 +75,15 @@ if (!function_exists('fg_beleg_links')) {
             $inh = in_array($dd[1], ['jpg', 'jpeg', 'png', 'gif'], true)
                 ? '<img src="' . fg_h(fg_scan_link($dd[0])) . '" alt="" style="width:100%;height:64px;object-fit:cover;display:block;">'
                 : '<div style="height:64px;display:flex;align-items:center;justify-content:center;font-size:28px;background:#fff;">📄</div>';
-            $h .= '<div class="fgtile" role="button" tabindex="0" onclick="fgDoc(\'' . $id . '\',\'' . $u . '\',this)" title="' . fg_h($dd[0]) . '" style="cursor:pointer;border:1px solid #bbb;border-radius:4px;overflow:hidden;background:#fff;' . ($n === 0 ? 'outline:3px solid #1976d2;' : '') . '">'
+            $h .= '<div class="fgtile" role="button" tabindex="0" onclick="fgDoc(\'' . $id . '\',\'' . $u . '\',this,' . (in_array($dd[1], ['jpg', 'jpeg', 'png', 'gif'], true) ? 'true' : 'false') . ')" title="' . fg_h($dd[0]) . '" style="cursor:pointer;border:1px solid #bbb;border-radius:4px;overflow:hidden;background:#fff;' . ($n === 0 ? 'outline:3px solid #1976d2;' : '') . '">'
                 . $inh . '<div style="font-size:10px;padding:2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#333;">' . fg_h($dd[0]) . '</div></div>';
         }
         $h .= '</div>';
         // große Anzeige rechts
         $h .= '<div style="flex:1;min-width:0;background:#e3e3e3;padding:6px;border-radius:4px;">'
-            . '<iframe id="' . $id . '" src="' . fg_h($url($docs[0][0], $docs[0][1])) . '" title="Beleg" style="width:100%;height:85vh;min-height:560px;border:1px solid #bbb;background:#e3e3e3;display:block;"></iframe>'
+            . '<iframe id="' . $id . '" ' . (in_array($docs[0][1], ['jpg', 'jpeg', 'png', 'gif'], true)
+                ? 'srcdoc="' . fg_h('<!DOCTYPE html><body style="margin:0;background:#e3e3e3;height:100vh;display:flex;align-items:center;justify-content:center"><img src="' . fg_scan_link($docs[0][0]) . '" style="max-width:100%;max-height:100vh;object-fit:contain;display:block">') . '"'
+                : 'src="' . fg_h($url($docs[0][0], $docs[0][1])) . '"') . ' title="Beleg" style="width:100%;height:85vh;min-height:560px;border:1px solid #bbb;background:#e3e3e3;display:block;"></iframe>'
             . '<div style="font-size:11px;margin-top:4px;"><a href="' . fg_h(fg_scan_link($docs[0][0])) . '" target="_blank" rel="noopener">in neuem Fenster öffnen</a></div></div>';
         $h .= '</div>' . $andere;
         return $h;
