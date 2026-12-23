@@ -54,7 +54,18 @@ function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
         <p style="margin-top:16px;color:#555;">Keine Treffer.<?= $ms_modus === 'genau' ? ' Mit „enthält (Teilstring)“ wird breiter gesucht.' : '' ?><?= $ms_wer === 'mitglieder' ? ' Mit „alle Einträge“ werden auch Nicht-Mitglieder durchsucht.' : '' ?></p>
     <?php else: ?>
         <p style="margin-top:16px;color:#555;"><?= count($ms_erg['treffer']) ?> Treffer<?= $ms_erg['mehr'] ? ' (es gibt weitere – bitte die Suche eingrenzen)' : '' ?>:</p>
-        <table style="width:100%;border-collapse:collapse;">
+        <style>
+        @media (max-width: 760px) {
+            .ms-tab, .ms-tab tbody, .ms-tab tr, .ms-tab td { display: block; width: 100% !important; box-sizing: border-box; }
+            .ms-tab thead { display: none; }
+            .ms-tab tr { border: 1px solid #ddd; border-radius: 6px; margin: 0 0 10px; padding: 4px 8px; background: #fff; }
+            .ms-tab td { border: 0 !important; padding: 3px 0 !important; font-size: 13px; overflow-wrap: anywhere; }
+            .ms-tab td::before { content: attr(data-label) ": "; font-weight: 600; color: #777; font-size: 12px; }
+            .ms-tab td:first-child { font-weight: 600; font-size: 14px; }
+            .ms-tab td:first-child::before { content: none; }
+        }
+        </style>
+        <table class="ms-tab" style="width:100%;border-collapse:collapse;">
             <thead><tr>
                 <th style="padding:6px;text-align:left;border-bottom:2px solid #ddd;font-size:13px;">Name</th>
                 <th style="padding:6px;text-align:left;border-bottom:2px solid #ddd;font-size:13px;">MNr</th>
@@ -64,10 +75,10 @@ function ms_url_ok($u) { return (bool)preg_match('~^https?://~i', (string)$u); }
             <tbody>
             <?php foreach ($ms_erg['treffer'] as $t): $nm = trim($t['vorname'] . ' ' . $t['name']); ?>
                 <tr>
-                    <td style="padding:6px;border-bottom:1px solid #eee;"><?= htmlspecialchars($nm, ENT_QUOTES, 'UTF-8') ?></td>
-                    <td style="padding:6px;border-bottom:1px solid #eee;"><?= htmlspecialchars($t['mnr'], ENT_QUOTES, 'UTF-8') ?></td>
-                    <td style="padding:6px;border-bottom:1px solid #eee;"><?= htmlspecialchars($t['email'], ENT_QUOTES, 'UTF-8') ?></td>
-                    <td style="padding:6px;border-bottom:1px solid #eee;">
+                    <td data-label="Name" style="padding:6px;border-bottom:1px solid #eee;"><?= htmlspecialchars($nm, ENT_QUOTES, 'UTF-8') ?></td>
+                    <td data-label="MNr" style="padding:6px;border-bottom:1px solid #eee;"><?= htmlspecialchars($t['mnr'], ENT_QUOTES, 'UTF-8') ?></td>
+                    <td data-label="E-Mail" style="padding:6px;border-bottom:1px solid #eee;"><?= htmlspecialchars($t['email'], ENT_QUOTES, 'UTF-8') ?></td>
+                    <td data-label="Mitgliederverwaltung" style="padding:6px;border-bottom:1px solid #eee;">
                         <?php if (ms_url_ok($t['url'])): ?>
                             <a href="<?= htmlspecialchars($t['url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">↗ <?= htmlspecialchars($nm !== '' ? $nm : $t['mnr'], ENT_QUOTES, 'UTF-8') ?> öffnen</a>
                         <?php else: ?><span style="color:#999;">kein Link hinterlegt</span><?php endif; ?>
