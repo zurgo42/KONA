@@ -84,13 +84,13 @@ if ($ml_pw !== null) {
         <a href="?tab=mail&amp;x=<?= $ml_x ?><?= $ml_ungelesen ? '&amp;u=1' : '' ?>" style="margin-left:8px;font-size:13px;">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>" style="margin-left:12px;">🔄 aktualisieren</a>
     </form>
-    <table style="width:100%;border-collapse:collapse;background:white;">
+    <table style="width:100%;border-collapse:collapse;background:white;table-layout:fixed;font-size:13px;overflow-wrap:anywhere;word-break:break-word;"><colgroup><col style="width:30%"><col><col style="width:22%"></colgroup>
         <tr style="text-align:left;background:#f4f4f4;"><th style="padding:6px;">Von</th><th style="padding:6px;">Betreff</th><th style="padding:6px;">Datum</th></tr>
         <?php foreach ($ml_liste as $m): ?>
         <tr style="border-top:1px solid #eee;<?= $m['gelesen'] ? '' : 'font-weight:bold;' ?>">
-            <td style="padding:6px;"><?= htmlspecialchars($m['from']) ?></td>
+            <td title="<?= htmlspecialchars($m['from']) ?>" style="padding:6px;"><?= htmlspecialchars(trim(preg_replace('/\s*<[^>]*>/', '', $m['from'])) ?: $m['from']) ?></td>
             <td style="padding:6px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a></td>
-            <td style="padding:6px;white-space:nowrap;"><?= htmlspecialchars($m['date'] ? date('d.m.Y H:i', strtotime($m['date']) ?: 0) : '') ?></td>
+            <td style="padding:6px;font-size:12px;"><?= htmlspecialchars($m['date'] ? date('d.m.Y H:i', strtotime($m['date']) ?: 0) : '') ?></td>
         </tr>
         <?php endforeach; ?>
     </table>
