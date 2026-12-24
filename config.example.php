@@ -143,7 +143,8 @@ define('MAIL_BACKEND', 'mail');
 // Leer = aus (in der Demo gibt es eine regelbasierte Beispiel-Zusammenfassung ohne externen Dienst).
 // Mit Schluessel gehen Mailtexte auf Klick an die Claude API: vorher Auftragsverarbeitungsvertrag und Datenschutzhinweis klaeren!
 define('MAIL_KI_API_KEY', '');
-// Erprobung: nur diese E-Mail-Adressen sehen den Knopf (mehrere mit Komma). Leer = niemand.
+// Wer den Ueberblick nutzen darf, steht im Rechtekatalog (Recht mail.ki, Vorgabe: Stufe ueber 14, im Admin einstellbar).
+// Optional zusaetzliche Einschraenkung zur Erprobung: nur diese E-Mail-Adressen (mehrere mit Komma). Leer = keine Einschraenkung.
 define('MAIL_KI_NUTZER', '');
 // define('MAIL_KI_MODEL', 'claude-haiku-5-5');
 

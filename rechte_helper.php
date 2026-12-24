@@ -129,6 +129,7 @@ function sv_rechte_katalog() {
         'freigabe.liste'                => ['Freigaben: Liste und Menüpunkt sehen', '8-99,kasse,pruefung', true],
         'mitglied.suchen'               => ['Mitgliedersuche „M suchen“ (LDAP) benutzen', '14-99,assistenz', true],
         'mail.lesen'                    => ['„Mails“: eigenes Mensa-Postfach in KONA anzeigen', '1-99', true],
+        'mail.ki'                       => ['„Mails“: KI-Überblick der offenen Mails (ungelesen oder unbeantwortet); zusätzlich muss MAIL_KI_API_KEY in der config.php stehen', '15-99', true],
         'mitglied.suchen_ohne_anb'      => ['„M suchen“: auch Mitglieder ohne ANB-Zustimmung sehen', 'assistenz', true],
         'mitglied.ehemalig'             => ['Ehemalige: sehen keinen Bereich mehr, nur ihre früheren eigenen Freigaben (gilt vor allen anderen Rechten, auch für Admins)', 'fn:Vx,fn:Rx,fn:Xx', false],
     ];

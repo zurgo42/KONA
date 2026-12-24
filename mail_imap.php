@@ -109,10 +109,15 @@ class MailImap {
         return $ok;
     }
 
+    public int $uidvalidity = 0;   // gehört zur UID: zusammen ergeben sie einen dauerhaften Schlüssel je Mail
+
     public function inbox_oeffnen(): int {
         [$ok, $z] = $this->cmd('EXAMINE INBOX');
         $n = 0;
-        foreach ($z as $e) if (preg_match('/^\* (\d+) EXISTS/', $e['zeile'], $m)) $n = (int)$m[1];
+        foreach ($z as $e) {
+            if (preg_match('/^\* (\d+) EXISTS/', $e['zeile'], $m)) $n = (int)$m[1];
+            if (preg_match('/UIDVALIDITY (\d+)/', $e['zeile'], $m)) $this->uidvalidity = (int)$m[1];
+        }
         return $ok ? $n : 0;
     }
 
@@ -355,6 +360,7 @@ class MailDemo {
         return $out;
     }
 
+    public int $uidvalidity = 1;
     public function inbox_oeffnen(): int { return count(self::mails()); }
 
     public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true, bool $nur_ungelesen = false, bool $nur_unbeantwortet = false, bool $offen = false): array {
