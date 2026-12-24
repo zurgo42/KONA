@@ -17,3 +17,6 @@ pseudo_cron.lock
 *backup*.sql
 *.log
 logs/
+
+# Lokal ausgefüllte Kopien des Mail-KI-Tests (enthalten Passwort und API-Schlüssel)
+tools/*.lokal.php
