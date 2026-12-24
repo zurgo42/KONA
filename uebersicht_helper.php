@@ -149,7 +149,8 @@ function uebersicht_aufgaben($pdo, array $user): array {
 function uebersicht_satz(array $aufgaben, string $vorname, ?callable $linkfn = null, bool $html = true): string {
     $anrede = trim($vorname) !== '' ? 'Hallo ' . trim($vorname) . ',' : 'Hallo,';
     $esc = function ($t) use ($html) { return $html ? htmlspecialchars($t) : $t; };
-    if (!$aufgaben) return $esc($anrede . ' aktuell gibt es für dich in diesem Tool nichts zu erledigen.');
+    $anr = $html ? '<strong>' . htmlspecialchars($anrede) . '</strong>' : $anrede;   // Anrede fett
+    if (!$aufgaben) return $anr . $esc(' aktuell gibt es für dich in diesem Tool nichts zu erledigen.');
     $teile = [];
     foreach (array_values($aufgaben) as $i => $z) {
         if ($i > 0 && strpos($z['text'], 'Bei ') === 0) $z['text'] = 'bei ' . substr($z['text'], 4);   // mitten im Satz klein
@@ -160,7 +161,7 @@ function uebersicht_satz(array $aufgaben, string $vorname, ?callable $linkfn = n
     }
     $letzte = array_pop($teile);
     $liste = $teile ? implode(', ', $teile) . ' und ' . $letzte : $letzte;
-    return $esc($anrede . ' ein paar Themen warten auf deine Aufmerksamkeit:') . ($html ? ' ' : "\n") . $liste . '.';
+    return $anr . $esc(' ein paar Themen warten auf deine Aufmerksamkeit:') . ($html ? ' ' : "\n") . $liste . '.';
 }
 
 /** Anstehende Termine: nächste Sitzungen und feststehende Termine (max. $max) */

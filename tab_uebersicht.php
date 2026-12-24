@@ -22,7 +22,7 @@ function ue_ziel($u) { return preg_match('~^https?://~i', $u) ? ' target="kona_l
 
 <div style="<?= $ue_box ?>">
     <?php $ue_mail_an = sv_module_enabled($pdo, 'mail') && sv_tab_erlaubt($pdo, $current_user, 'mail') && darf($current_user, 'mail.lesen') && !empty($current_user['membership_number']); ?>
-    <p style="margin:0;font-size:15px;line-height:1.6;"><?= uebersicht_satz($ue_aufgaben, (string)($current_user['first_name'] ?? '')) ?></p>
+    <p style="margin:0;line-height:1.6;"><?= uebersicht_satz($ue_aufgaben, (string)($current_user['first_name'] ?? '')) ?></p>
     <?php if ($ue_mail_an): ?><p style="margin:10px 0 0;color:#555;">Schau gern noch kurz unten in deinen Posteingang, ob da noch etwas für dich wichtig sein könnte.</p><?php endif; ?>
 </div>
 
