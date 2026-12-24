@@ -40,7 +40,7 @@ if ($ue_mail_an):
         $mc = mail_client($pdo);
         if ($mc->verbinden($mh, $mp) && $mc->anmelden((string)$current_user['membership_number'], $ue_mpw)) {
             $mw = $ue_mf['fm'] === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', (string)$ue_mf['f'])), 'strlen'));
-            $ue_mliste = $mc->letzte($mc->inbox_oeffnen(), $ue_mx, $mw, $ue_mf['fm'] !== 'nur', !empty($ue_mf['u']));
+            $ue_mliste = $mc->letzte($mc->inbox_oeffnen(), $ue_mx, $mw, $ue_mf['fm'] !== 'nur', !empty($ue_mf['u']), !empty($ue_mf['b']));
             $mc->schliessen();
         } else { $ue_mfehler = $mc->fehler ?: 'Postfach nicht erreichbar.'; }
     }
