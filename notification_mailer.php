@@ -526,7 +526,7 @@ function nm_process_digest($pdo) {
         $email  = $member['email'] ?? '';
 
         $items_stmt = $pdo->prepare("
-            SELECT subject, body_text FROM svmail_notifications
+            SELECT subject, body_text, event_type FROM svmail_notifications
             WHERE member_id = ? AND is_digest = 1 AND sent_at IS NULL
             ORDER BY created_at ASC
         ");
@@ -541,16 +541,50 @@ function nm_process_digest($pdo) {
         $vorname = $member['first_name'] ?? '';
         $subj    = $site_name . ' – Zusammenfassung ' . $today;
 
-        // Text-Version
-        $txt = "Guten Abend {$vorname},\n\nIhre Zusammenfassung für den {$today}:\n\n";
+        // Oben die gleiche freundliche Übersicht wie im Tool (ohne den Hinweis auf das Postfach)
+        $satz_txt = ''; $satz_html = '';
+        try {
+            foreach (['module_config.php', 'rechte_helper.php', 'tabrechte_helper.php', 'uebersicht_helper.php'] as $h) { if (is_file(__DIR__ . '/' . $h)) require_once __DIR__ . '/' . $h; }
+            $u = function_exists('get_member_by_id') ? get_member_by_id($pdo, $mid) : null;
+            if ($u) {
+                $auf = uebersicht_aufgaben($pdo, $u);
+                $lf = function ($l) use ($pdo) { return nm_deep_url($pdo, $l); };
+                $satz_txt = uebersicht_satz($auf, $vorname, $lf, false);
+                $satz_html = uebersicht_satz($auf, $vorname, $lf, true);
+            }
+        } catch (\Throwable $e) {
+            error_log('nm_process_digest Übersicht member=' . $mid . ': ' . $e->getMessage());
+        }
+        if ($satz_txt === '') {
+            $satz_txt = 'Hallo ' . $vorname . ', hier deine Meldungen für den ' . $today . '.';
+            $satz_html = htmlspecialchars($satz_txt);
+        }
+
+        // Details: zuerst, was zu tun ist, dann, was sonst noch offen steht (jeweils in zeitlicher Reihenfolge)
+        $aktion = ['todo_zugewiesen', 'antrag_abstimmung'];
+        $zutun = []; $info = [];
         foreach ($items as $item) {
-            $txt .= "▶ " . $item['subject'] . "\n" . $item['body_text'] . "\n\n" . str_repeat('-', 50) . "\n\n";
+            if (in_array($item['event_type'] ?? '', $aktion, true)) $zutun[] = $item; else $info[] = $item;
+        }
+        $gruppen = [];
+        if ($zutun) $gruppen['Das ist für dich zu tun'] = $zutun;
+        if ($info)  $gruppen[$zutun ? 'Außerdem zur Information' : 'Zur Information'] = $info;
+
+        // Text-Version
+        $txt = $satz_txt . "\n\nDie Einzelheiten:\n\n";
+        foreach ($gruppen as $titel => $liste) {
+            $txt .= mb_strtoupper($titel) . "\n\n";
+            foreach ($liste as $item) {
+                $txt .= "▶ " . $item['subject'] . "\n" . $item['body_text'] . "\n\n" . str_repeat('-', 50) . "\n\n";
+            }
         }
         $txt .= "Benachrichtigungseinstellungen: {$prefs_url}";
 
         // HTML-Version
         $items_html = '';
-        foreach ($items as $item) {
+        foreach ($gruppen as $titel => $liste) {
+        $items_html .= '<h3 style="margin:22px 0 10px;font-size:14px;color:#1a1a1a;">' . htmlspecialchars($titel) . '</h3>';
+        foreach ($liste as $item) {
             $items_html .= '<div style="margin-bottom:16px;padding:14px 16px;background:#f4f7fb;'
                 . 'border-left:4px solid #0055aa;border-radius:0 6px 6px 0;">'
                 . '<p style="margin:0 0 6px;font-size:12px;font-weight:700;color:#0055aa;text-transform:uppercase;">'
@@ -558,10 +592,10 @@ function nm_process_digest($pdo) {
                 . '<p style="margin:0;font-size:13px;color:#333;white-space:pre-wrap;">'
                 . htmlspecialchars($item['body_text']) . '</p></div>';
         }
+        }
 
-        $content = '<h2 style="margin:0 0 6px;color:#1a1a1a;font-size:18px;">Zusammenfassung</h2>'
-            . '<p style="margin:0 0 18px;font-size:14px;color:#555;">Guten Abend '
-            . htmlspecialchars($vorname) . ', hier Ihre Meldungen für den ' . $today . ':</p>'
+        $content = '<p style="margin:0 0 6px;font-size:15px;line-height:1.6;color:#222;">' . $satz_html . '</p>'
+            . '<p style="margin:18px 0 0;font-size:12px;color:#888;">Die Einzelheiten – falls du sie nachlesen möchtest:</p>'
             . $items_html;
 
         $name_h  = htmlspecialchars($site_name);

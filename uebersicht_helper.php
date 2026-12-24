@@ -121,9 +121,9 @@ function uebersicht_aufgaben($pdo, array $user): array {
     if ($mod('proposals') && $darf('proposals')) {
         $zeile($o['proposals'], '<strong>Abstimmung</strong> wartet auf dein Votum', '<strong>Abstimmungen</strong> warten auf dein Votum', 'Abstimmen', '?tab=proposals&view=voting');
         try {
-            // b_date enthält nur das Datum: "letzte 24 Stunden" = gestern und heute
-            $n = (int)$pdo->query("SELECT COUNT(*) FROM " . TABLE_ANTRAEGE . " WHERE b_date >= DATE_SUB(CURDATE(), INTERVAL 1 DAY)")->fetchColumn();
-            $zeile($n, 'neuer <strong>Antrag</strong> an den letzten beiden Tagen', 'neue <strong>Anträge</strong> an den letzten beiden Tagen', 'Anschauen/Editieren', '?tab=proposals&view=list');
+            // b_date enthält nur das Datum: die letzten fünf Tage
+            $n = (int)$pdo->query("SELECT COUNT(*) FROM " . TABLE_ANTRAEGE . " WHERE b_date >= DATE_SUB(CURDATE(), INTERVAL 5 DAY)")->fetchColumn();
+            $zeile($n, 'neuer <strong>Antrag</strong> in den letzten fünf Tagen', 'neue <strong>Anträge</strong> in den letzten fünf Tagen', 'Anschauen/Editieren', '?tab=proposals&view=list');
         } catch (Throwable $e) {}
     }
     if ($darf('meetings')) $zeile($o['meetings'], '<strong>Sitzung</strong> steht heute oder morgen an', '<strong>Sitzungen</strong> stehen heute oder morgen an', 'Sitzungen aufrufen', '?tab=meetings');
@@ -140,6 +140,27 @@ function uebersicht_aufgaben($pdo, array $user): array {
     }
     $zeile($o['notifications'], 'ungelesene <strong>Nachricht</strong>', 'ungelesene <strong>Nachrichten</strong>', 'Nachrichten', 'meine_benachrichtigungen.php');
     return $r;
+}
+
+/**
+ * Freundliche Zusammenfassung als fortlaufender Satz (Tool und Infomail): Anrede, Themen, Stichwörter als Links.
+ * $linkfn macht aus der internen Adresse die Zieladresse (Mail: absolute Adresse mit Login); $html=false liefert Klartext ("Stichwort (Adresse)").
+ */
+function uebersicht_satz(array $aufgaben, string $vorname, ?callable $linkfn = null, bool $html = true): string {
+    $anrede = trim($vorname) !== '' ? 'Hallo ' . trim($vorname) . ',' : 'Hallo,';
+    $esc = function ($t) use ($html) { return $html ? htmlspecialchars($t) : $t; };
+    if (!$aufgaben) return $esc($anrede . ' aktuell gibt es für dich in diesem Tool nichts zu erledigen.');
+    $teile = [];
+    foreach (array_values($aufgaben) as $i => $z) {
+        if ($i > 0 && strpos($z['text'], 'Bei ') === 0) $z['text'] = 'bei ' . substr($z['text'], 4);   // mitten im Satz klein
+        $url = $linkfn ? $linkfn($z['link']) : $z['link'];
+        $teile[] = preg_replace_callback('#<strong>(.*?)</strong>#', function ($m) use ($url, $html) {
+            return $html ? '<a href="' . htmlspecialchars($url) . '" style="font-weight:600;">' . $m[1] . '</a>' : $m[1] . ' (' . $url . ')';
+        }, $z['text']);
+    }
+    $letzte = array_pop($teile);
+    $liste = $teile ? implode(', ', $teile) . ' und ' . $letzte : $letzte;
+    return $esc($anrede . ' ein paar Themen warten auf deine Aufmerksamkeit:') . ($html ? ' ' : "\n") . $liste . '.';
 }
 
 /** Anstehende Termine: nächste Sitzungen und feststehende Termine (max. $max) */

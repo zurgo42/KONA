@@ -18,21 +18,12 @@ $ue_box = 'background:white;padding:16px 20px;border-radius:8px;box-shadow:0 2px
 function ue_ziel($u) { return preg_match('~^https?://~i', $u) ? ' target="kona_link" rel="noopener noreferrer"' : ' target="kona_link"'; }
 ?>
 <h2>🏠 Übersicht</h2>
-<?php if (trim((string)($current_user['first_name'] ?? '')) !== ''): ?><p style="font-size:16px;font-weight:600;color:#333;margin:0 0 14px;">Hallo <?= htmlspecialchars($current_user['first_name']) ?>!</p><?php endif; ?>
 <?php if ($ue_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ue_fehler) ?></p><?php endif; ?>
 
 <div style="<?= $ue_box ?>">
-    <h3 style="margin-top:0;">Für dich zu tun</h3>
-    <?php if (!$ue_aufgaben): ?>
-        <p style="color:#2e7d32;margin:0;">✔ Im Moment ist nichts offen.</p>
-    <?php else: ?>
-        <?php foreach ($ue_aufgaben as $z): ?>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0 7px 12px;border-left:3px solid #f1d98a;border-bottom:1px solid #f3f3f3;">
-                <span><?= $z['text'] ?></span>
-                <a href="<?= htmlspecialchars($z['link']) ?>" style="white-space:nowrap;background:#fff;border:1px solid #cdbd85;color:#5f5018;padding:3px 12px;border-radius:4px;font-size:13px;text-decoration:none;"><?= htmlspecialchars($z['knopf']) ?> →</a>
-            </div>
-        <?php endforeach; ?>
-    <?php endif; ?>
+    <?php $ue_mail_an = sv_module_enabled($pdo, 'mail') && sv_tab_erlaubt($pdo, $current_user, 'mail') && darf($current_user, 'mail.lesen') && !empty($current_user['membership_number']); ?>
+    <p style="margin:0;font-size:15px;line-height:1.6;"><?= uebersicht_satz($ue_aufgaben, (string)($current_user['first_name'] ?? '')) ?></p>
+    <?php if ($ue_mail_an): ?><p style="margin:10px 0 0;color:#555;">Schau gern noch kurz unten in deinen Posteingang, ob da noch etwas für dich wichtig sein könnte.</p><?php endif; ?>
 </div>
 
 <?php
