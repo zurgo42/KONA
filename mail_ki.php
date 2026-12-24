@@ -89,9 +89,11 @@ function mail_ki_live(array $mails): array {
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
     $j = is_string($antwort) ? json_decode($antwort, true) : null;
-    if ($code !== 200 || empty($j['content'][0]['text'])) {
+    $ki_text = '';
+    foreach (($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $ki_text .= ($blk['text'] ?? '');
+    if ($code !== 200 || trim($ki_text) === '') {
         error_log('mail_ki: HTTP ' . $code . ' ' . (is_string($antwort) ? substr($antwort, 0, 300) : 'keine Antwort'));
         return ['', 'Die Zusammenfassung ist gerade nicht möglich. Bitte später noch einmal versuchen.'];
     }
-    return [trim((string)$j['content'][0]['text']), ''];
+    return [trim($ki_text), ''];
 }
