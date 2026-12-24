@@ -257,8 +257,14 @@ $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $cerr = curl_error($ch);
 curl_close($ch);
 $j = is_string($antwort) ? json_decode($antwort, true) : null;
-if ($code !== 200 || empty($j['content'][0]['text'])) {
-    exit("FEHLER von der API (HTTP $code) " . ($cerr ?: ($j['error']['message'] ?? '')) . "\n");
+// Antwort kann aus mehreren Blöcken bestehen: alle Textblöcke zusammensetzen
+$ki_text = '';
+foreach (($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $ki_text .= ($blk['text'] ?? '');
+if ($code !== 200 || trim($ki_text) === '') {
+    ausgabe("FEHLER: keine Textantwort von der API (HTTP $code). " . ($cerr ?: ($j['error']['message'] ?? '')));
+    ausgabe('Stop-Grund: ' . ($j['stop_reason'] ?? '(keiner)') . ' | Blöcke: ' . implode(',', array_map(fn($b) => $b['type'] ?? '?', $j['content'] ?? [])));
+    ausgabe("Rohantwort (gekürzt):\n" . (is_string($antwort) ? mb_substr($antwort, 0, 1500) : '(keine)'));
+    exit(1);
 }
-ausgabe("\n=== Überblick ===\n\n" . trim($j['content'][0]['text']));
+ausgabe("\n=== Überblick ===\n\n" . trim($ki_text));
 if (isset($j['usage'])) ausgabe("\n(Verbrauch: " . (int)$j['usage']['input_tokens'] . " Tokens Eingabe, " . (int)$j['usage']['output_tokens'] . " Tokens Ausgabe)");
