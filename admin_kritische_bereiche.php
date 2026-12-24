@@ -6,7 +6,7 @@
  * Externe Zugriffs-Logs, System- & Demo-Funktionen, Produktions-System-Verwaltung, Datenbank-Wartung, Datenbank-Protokoll.
  * Voraussetzungen: $pdo, $external_access_logs, $external_access_stats (process_admin.php).
  */
-if (!isset($pdo) || empty($current_user['is_admin']) || !function_exists('sv_init_passwort_ok') || !sv_init_passwort_ok('system')) {
+if (!isset($pdo) || empty($current_user['is_admin']) || !function_exists('sv_init_passwort_ok')) {
     return;
 }
 ?>

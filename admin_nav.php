@@ -193,7 +193,20 @@ document.addEventListener("DOMContentLoaded", function () {
     return $css;
 }
 
-/** Passwortfenster für einen geschützten Bereich */
+/** Schmale Leiste über einem gesperrten Bereich: Ansicht ist möglich, Ändern erst nach Passworteingabe */
+function sv_admin_sperrleiste_html($schutz, $bereich, $fehler = '') {
+    $h = '<div style="background:#fff3cd;border:1px solid #ffc107;border-left:4px solid #ffc107;border-radius:6px;padding:10px 14px;margin:0 0 14px;">';
+    $h .= '<strong>🔒 Nur Ansicht.</strong> Zum Ändern in „' . htmlspecialchars(sv_admin_schutz_titel($schutz)) . '“ bitte das System-Admin-Passwort eingeben (danach 30 Minuten ohne erneute Eingabe).';
+    if ($fehler !== '') $h .= '<div class="error-message" style="margin:8px 0 0;">❌ ' . htmlspecialchars($fehler) . '</div>';
+    if (!empty($_SESSION['error'])) { $h .= '<div class="error-message" style="margin:8px 0 0;">❌ ' . htmlspecialchars($_SESSION['error']) . '</div>'; unset($_SESSION['error']); }
+    $h .= '<form method="POST" action="?tab=admin_init&amp;bereich=' . urlencode($bereich) . '" autocomplete="off" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">'
+        . '<input type="hidden" name="schutz" value="' . htmlspecialchars($schutz) . '"><input type="hidden" name="bereich" value="' . htmlspecialchars($bereich) . '">'
+        . '<input type="password" name="init_system_password" placeholder="System-Admin-Passwort" required style="flex:1;min-width:200px;padding:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">'
+        . '<button type="submit" class="btn-danger" style="padding:8px 18px;">🔓 Freischalten</button></form></div>';
+    return $h;
+}
+
+/** Passwortfenster für einen geschützten Bereich (nicht mehr verwendet: gesperrte Bereiche sind einsehbar) */
 function sv_admin_passwort_html($schutz, $bereich, $fehler = '') {
     $h = '<div class="init-confirm-box" style="max-width:520px;margin:30px auto;background:#fff;border:2px solid #dc3545;border-radius:8px;padding:26px;">';
     $h .= '<h2 style="margin-top:0;color:#dc3545;">🔒 System-Admin-Passwort erforderlich</h2>';

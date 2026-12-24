@@ -16,14 +16,17 @@ $adm_s = sv_admin_seite($adm_key);   // [Gruppe, Titel, Quelle, id, Schutz]
 <div class="adm-wrap">
     <?= sv_admin_nav_html($adm_key) ?>
     <div class="adm-inhalt">
-    <?php if (!sv_admin_schutz_ok($adm_s[4])): ?>
-        <?= sv_admin_passwort_html($adm_s[4], $adm_key, $init_pw_fehler ?? '') ?>
-    <?php else: ?>
-        <?php if ($adm_s[4]): ?>
-            <p style="font-size:12px;color:#888;margin:0 0 10px;">🔓 „<?= htmlspecialchars(sv_admin_schutz_titel($adm_s[4])) ?>“ ist freigeschaltet (30 Minuten).
-                <a href="?tab=admin&amp;reset_init=1">Jetzt sperren</a></p>
-        <?php endif; ?>
-        <?php include __DIR__ . ($adm_s[2] === 'init' ? '/tab_admin_init.php' : '/tab_admin.php'); ?>
+    <?php $adm_gesperrt = !sv_admin_schutz_ok($adm_s[4]); ?>
+    <?php if ($adm_gesperrt): ?>
+        <?= sv_admin_sperrleiste_html($adm_s[4], $adm_key, $init_pw_fehler ?? '') ?>
+    <?php elseif ($adm_s[4]): ?>
+        <p style="font-size:12px;color:#888;margin:0 0 10px;">🔓 „<?= htmlspecialchars(sv_admin_schutz_titel($adm_s[4])) ?>“ ist zum Ändern freigeschaltet (30 Minuten).
+            <a href="?tab=admin&amp;reset_init=1">Jetzt sperren</a></p>
     <?php endif; ?>
+    <?php /* Gesperrt: Seite wird gezeigt, alle Eingabefelder und Schaltflächen sind abgeschaltet (fieldset disabled). Änderungen verlangt zusätzlich process_admin.php serverseitig. System-Seiten haben keine Formulare (nur Links zu tools/*.php mit eigenem Passwort). */
+    $adm_fs = $adm_gesperrt && $adm_s[4] !== 'system'; ?>
+    <?php if ($adm_fs): ?><fieldset disabled style="border:0;padding:0;margin:0;min-width:0;"><?php endif; ?>
+        <?php include __DIR__ . ($adm_s[2] === 'init' ? '/tab_admin_init.php' : '/tab_admin.php'); ?>
+    <?php if ($adm_fs): ?></fieldset><?php endif; ?>
     </div>
 </div>
