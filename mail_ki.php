@@ -4,7 +4,7 @@
  *
  * Betriebsarten (mail_ki_modus):
  *   'demo' = Demo-Postfach: regelbasierte Beispiel-Zusammenfassung, es wird NICHTS an einen externen Dienst gesendet.
- *   'live' = nur wenn in config.php MAIL_KI_API_KEY gesetzt ist: Mailtexte gehen an die Claude API (Anthropic).
+ *   'live' = nur wenn in config.php MAIL_KI_API_KEY gesetzt ist und die E-Mail-Adresse des Users in MAIL_KI_NUTZER steht: Mailtexte gehen an die Claude API (Anthropic).
  *   ''     = aus (kein Schlüssel): der Knopf erscheint nicht.
  *
  * Datenschutz (live): Absender, Betreff und die ersten Zeilen der ungelesenen Mails werden an einen externen Dienst übermittelt.
@@ -15,9 +15,12 @@
 const MAIL_KI_MAX_MAILS = 15;      // höchstens so viele ungelesene Mails je Aufruf
 const MAIL_KI_MAX_ZEICHEN = 1200;  // je Mail nur der Anfang des Textes
 
-function mail_ki_modus($pdo): string {
+function mail_ki_modus($pdo, array $user = []): string {
     if (mail_demo_aktiv($pdo)) return 'demo';
-    return (defined('MAIL_KI_API_KEY') && MAIL_KI_API_KEY !== '') ? 'live' : '';
+    if (!defined('MAIL_KI_API_KEY') || MAIL_KI_API_KEY === '') return '';
+    // Erprobung: live nur für die in MAIL_KI_NUTZER (config.php) genannten E-Mail-Adressen, mehrere mit Komma. Leer = niemand.
+    $erlaubt = array_filter(array_map('strtolower', array_map('trim', explode(',', defined('MAIL_KI_NUTZER') ? (string)MAIL_KI_NUTZER : ''))));
+    return in_array(strtolower(trim((string)($user['email'] ?? ''))), $erlaubt, true) ? 'live' : '';
 }
 
 /** Mails ($c = Postfach-Client) zu einer einfachen Liste [from, subject, date, text, neu, beantwortet] verdichten */

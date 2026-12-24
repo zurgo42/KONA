@@ -26,7 +26,7 @@ $ml_woerter = $ml_fm === 'off' ? [] : array_values(array_filter(array_map('trim'
 $_SESSION['mail_filter'] = ['f' => $ml_filter, 'fm' => $ml_fm, 'u' => $ml_ungelesen, 'b' => $ml_unbeantwortet];   // Filter der Mails auf der Übersichtsseite übernehmen
 $ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '') . ($ml_unbeantwortet ? '&b=1' : '');   // Filter in Links mitführen
 $ml_liste = null; $ml_mail = null; $ml_ki = null; $ml_ki_fehler = '';
-$ml_ki_modus = mail_ki_modus($pdo);
+$ml_ki_modus = mail_ki_modus($pdo, $current_user);
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
     $c = mail_client($pdo);
