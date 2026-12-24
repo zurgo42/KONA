@@ -6,7 +6,7 @@
  * Externe Zugriffs-Logs, System- & Demo-Funktionen, Produktions-System-Verwaltung, Datenbank-Wartung, Datenbank-Protokoll.
  * Voraussetzungen: $pdo, $external_access_logs, $external_access_stats (process_admin.php).
  */
-if (!isset($pdo) || empty($current_user['is_admin']) || !function_exists('sv_init_passwort_ok') || !sv_init_passwort_ok()) {
+if (!isset($pdo) || empty($current_user['is_admin']) || !function_exists('sv_init_passwort_ok') || !sv_init_passwort_ok('system')) {
     return;
 }
 ?>
@@ -119,7 +119,6 @@ function showExternalLogDetails(logId) {
     </div>
 </div>
 
-<h3 style="margin: 30px 0 10px; color:#dc3545;">🔒 Kritische Systembereiche</h3>
 <div id="sv-kritische-bereiche">
 <!-- Externe Zugriffs-Logs -->
 <div id="external-access-log" class="admin-section">

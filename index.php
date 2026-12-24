@@ -572,6 +572,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $active_tab === 'todos') {
 // Wird für Admin-Tab und Admin-Init-Tab geladen
 // WICHTIG: Muss VOR HTML-Output geladen werden wegen header() Redirects
 if ($active_tab === 'admin' || $active_tab === 'admin_init') {
+    require_once 'admin_nav.php';
+    sv_admin_post_merken();
     require_once 'process_admin.php';
 }
 
@@ -1242,8 +1244,8 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
                 // Admin-Panel anzeigen (nur für berechtigte Benutzer)
                 if ($current_user['is_admin']) {
                     // process_admin.php wurde bereits VOR HTML-Output geladen
-                    // tab_admin.php zeigt das Admin-Panel an
-                    include 'tab_admin.php';
+                    // admin_shell.php: Navigation + gewählte Seite (tab_admin.php bzw. tab_admin_init.php)
+                    include 'admin_shell.php';
                 } else {
                     // Dezente Fehlermeldung bei unberechtigtem Zugriff
                     echo '<div style="max-width: 600px; margin: 40px auto; padding: 30px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">';
@@ -1256,7 +1258,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
             case 'admin_init':
                 // Grundkonfiguration / Initialisierung (nur für Admins mit Bestätigung)
                 if ($current_user['is_admin']) {
-                    include 'tab_admin_init.php';
+                    include 'admin_shell.php';
                 } else {
                     echo '<div style="max-width: 600px; margin: 40px auto; padding: 30px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">';
                     echo '<h3 style="color: #856404; margin: 0 0 12px 0; font-size: 18px;">🔒 Zugriff nicht möglich</h3>';

@@ -96,75 +96,6 @@ body.dark-mode .init-danger-list {
 }
 </style>
 
-<h2>⚠️ Grundkonfiguration / Initialisierung</h2>
-
-<?php if (!sv_init_passwort_ok()): ?>
-    <!-- System-Admin-Passwort -->
-    <div class="init-confirm-box">
-        <h2>🔒 System-Admin-Passwort erforderlich</h2>
-        <p style="color:#666;">Die Grundkonfiguration und die kritischen Systembereiche (Zugriffs-Logs, Datenbank-Wartung, Datenbank-Protokoll, Produktions-System- und Demo-Funktionen) sind zusätzlich durch das System-Admin-Passwort geschützt. Die Freigabe gilt 30 Minuten.</p>
-        <?php if (!empty($init_pw_fehler)): ?>
-            <div class="error-message" style="margin-bottom:12px;">❌ <?php echo htmlspecialchars($init_pw_fehler); ?></div>
-        <?php endif; ?>
-        <?php if (!empty($_SESSION['error'])): ?>
-            <div class="error-message" style="margin-bottom:12px;">❌ <?php echo htmlspecialchars($_SESSION['error']); unset($_SESSION['error']); ?></div>
-        <?php endif; ?>
-        <form method="POST" action="?tab=admin_init" autocomplete="off">
-            <input type="password" name="init_system_password" placeholder="System-Admin-Passwort" required autofocus
-                   style="width:100%;padding:10px;border:1px solid #ccc;border-radius:4px;font-size:15px;box-sizing:border-box;">
-            <div style="display:flex;gap:15px;justify-content:center;margin-top:20px;">
-                <button type="submit" class="btn-danger" style="padding:12px 30px;font-size:16px;">🔓 Freischalten</button>
-                <a href="?tab=admin" class="btn-secondary" style="padding:12px 30px;font-size:16px;display:inline-block;text-decoration:none;">← Zurück</a>
-            </div>
-        </form>
-    </div>
-
-<?php elseif (!$init_confirmed): ?>
-    <!-- Bestätigungs-Dialog -->
-    <div class="init-confirm-box">
-        <h2>⚠️ Sicherheitsbestätigung erforderlich</h2>
-
-        <div class="init-danger-list">
-            <strong>🚨 ACHTUNG:</strong> Dieser Bereich enthält kritische Grundeinstellungen!
-            <ul>
-                <li>Änderungen hier wirken sich auf das gesamte System aus</li>
-                <li>Falsche Einstellungen können das System funktionsunfähig machen</li>
-                <li>Löschen von Ressorts kann Anträge unbenutzbar machen</li>
-                <li>Diese Einstellungen sollten nur bei Ersteinrichtung geändert werden</li>
-            </ul>
-        </div>
-
-        <p style="margin: 20px 0; font-weight: 600; color: #666;">
-            Bitte bestätige, dass du die kritischen Grundeinstellungen bearbeiten möchtest.
-            Der Zugriff ist für 30 Minuten gültig.
-        </p>
-
-        <form method="POST" action="?tab=admin_init">
-            <input type="hidden" name="confirm_init_access" value="1">
-            <div style="display: flex; gap: 15px; justify-content: center; margin-top: 30px;">
-                <button type="submit" class="btn-danger" style="padding: 12px 30px; font-size: 16px;">
-                    ✓ Ich verstehe, Zugriff erlauben
-                </button>
-                <a href="?tab=admin" class="btn-secondary" style="padding: 12px 30px; font-size: 16px; display: inline-block; text-decoration: none;">
-                    ← Zurück zum Admin-Bereich
-                </a>
-            </div>
-        </form>
-    </div>
-
-<?php else: ?>
-    <!-- Initialisierungs-Bereich -->
-    <div class="init-warning-box">
-        <h3>⚠️ Grundkonfigurations-Modus aktiv</h3>
-        <p style="margin: 10px 0 0 0;">
-            Du kannst jetzt kritische Systemeinstellungen bearbeiten.
-            Der Zugriff läuft automatisch nach 30 Minuten ab.
-            <a href="?tab=admin_init&reset_init=1" style="color: #dc3545; font-weight: 600; margin-left: 20px;">
-                Zugriff jetzt beenden →
-            </a>
-        </p>
-    </div>
-
     <?php if (isset($_GET['msg'])): ?>
         <?php if ($_GET['msg'] === 'ressort_added'): ?>
             <div class="message">✅ Ressort erfolgreich hinzugefügt!</div>
@@ -184,7 +115,7 @@ body.dark-mode .init-danger-list {
     <?php endif; ?>
 
     <!-- 1. RESSORT-KONFIGURATION -->
-    <div class="admin-section">
+    <div id="adm-ressorts" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             📁 Ressorts / Bereiche
         </h3>
@@ -260,8 +191,7 @@ body.dark-mode .init-danger-list {
                                 Noch keine Ressorts konfiguriert
                             </td>
                         </tr>
-                    <?php else: ?>
-                        <?php foreach ($all_ressorts as $ressort): ?>
+                                            <?php foreach ($all_ressorts as $ressort): ?>
                             <tr>
                                 <td><?php echo htmlspecialchars($ressort['ID']); ?></td>
                                 <td><?php echo htmlspecialchars($ressort['Reihenfolge']); ?></td>
@@ -364,7 +294,7 @@ body.dark-mode .init-danger-list {
     </script>
 
     <!-- 2. TERMINOLOGIE-KONFIGURATION -->
-    <div class="admin-section">
+    <div id="adm-terminologie" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             📝 Terminologie / Begriffe
         </h3>
@@ -440,7 +370,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- 3. BERECHTIGUNGSSTUFEN / AKTIV-LEVEL -->
-    <div class="admin-section">
+    <div id="adm-stufen" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             🔐 Berechtigungsstufen (aktiv-Level)
         </h3>
@@ -521,7 +451,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- 4. SPEZIALFUNKTIONEN -->
-    <div class="admin-section">
+    <div id="adm-funktionen" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             👥 Spezialfunktionen
         </h3>
@@ -573,7 +503,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- 5. ANTRAGSTYPEN / BESCHLUSSARTEN -->
-    <div class="admin-section">
+    <div id="adm-antragstypen" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             📋 Antragstypen / Beschlussarten
         </h3>
@@ -787,7 +717,7 @@ body.dark-mode .init-danger-list {
 
     <!-- 6. ABSTIMMUNGSREGELN -->
     <?php if (TABLE_ANTRAEGE_HAS_ABSTIMMREGEL): ?>
-    <div class="admin-section">
+    <div id="adm-abstimmungsregeln" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             🗳️ Abstimmungsregeln
         </h3>
@@ -904,7 +834,7 @@ body.dark-mode .init-danger-list {
     <?php endif; ?>
 
     <!-- E-MAIL BENACHRICHTIGUNGEN -->
-    <div class="admin-section">
+    <div id="adm-benachrichtigungen" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             📧 E-Mail Benachrichtigungen
         </h3>
@@ -1015,7 +945,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- BENACHRICHTIGUNGS-DIAGNOSE -->
-    <div class="admin-section">
+    <div id="adm-queue" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             🔍 Diagnose: Benachrichtigungs-Queue
         </h3>
@@ -1162,7 +1092,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- MODULSCHALTER -->
-    <div class="admin-section">
+    <div id="adm-module" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             🧩 Module (Bereiche ein-/ausschalten)
         </h3>
@@ -1195,7 +1125,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- BEITRITTE SPEZIELLER MITGLIEDER: Einstellungen (Ein-/Ausschalten oben bei den Modulen) -->
-    <div class="admin-section">
+    <div id="adm-beitritte" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             🤝 Beitritte spezieller Mitglieder (Einstellungen)
         </h3>
@@ -1225,7 +1155,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- TAB-RECHTE: wer sieht welchen Tab (nach aktiv) -->
-    <div class="admin-section">
+    <div id="adm-tabrechte" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             🔒 Tab-Rechte nach „aktiv“
         </h3>
@@ -1257,7 +1187,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- RECHTE: Rechtekatalog und persönliche Flags -->
-    <div class="admin-section">
+    <div id="adm-rechte" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             🔑 Rechte (Katalog und persönliche Flags)
         </h3>
@@ -1327,7 +1257,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- ÜBERSICHT: Vorgabe der Linkliste -->
-    <div class="admin-section">
+    <div id="adm-uebersicht" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             🏠 Übersicht: Vorgabe der Linkliste
         </h3>
@@ -1347,7 +1277,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- MAILS: Standardfilter (Ein-/Ausschalten oben bei den Modulen) -->
-    <div class="admin-section">
+    <div id="adm-mail" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             ✉️ Mails (Einstellungen)
         </h3>
@@ -1372,7 +1302,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- ZAHLUNGSFREIGABEN: Einstellungen (Ein-/Ausschalten oben bei den Modulen) -->
-    <div class="admin-section">
+    <div id="adm-freigaben" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             💶 Zahlungsfreigaben (Einstellungen)
         </h3>
@@ -1404,7 +1334,7 @@ body.dark-mode .init-danger-list {
     </div>
 
     <!-- DOKUMENTEN-TAB-KONFIGURATION -->
-    <div class="admin-section">
+    <div id="adm-dokumente" class="admin-section">
         <h3 class="admin-section-header init-section-header" onclick="toggleSection(this)">
             📁 Dokumenten-Tab
         </h3>
@@ -1474,4 +1404,4 @@ body.dark-mode .init-danger-list {
          - etc.
     -->
 
-<?php endif; ?>
+

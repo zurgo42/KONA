@@ -47,7 +47,7 @@ if ($init_confirmed && (time() - ($_SESSION['init_confirmed_at'] ?? 0)) > 1800) 
 if (isset($_GET['reset_init'])) {
     unset($_SESSION['init_confirmed']);
     unset($_SESSION['init_confirmed_at']);
-    unset($_SESSION['init_pw_ok_at']);
+    unset($_SESSION['init_pw_ok_at'], $_SESSION['admin_schutz']);
     header('Location: ?tab=admin');
     exit;
 }
@@ -56,8 +56,9 @@ if (isset($_GET['reset_init'])) {
 // SYSTEM-ADMIN-PASSWORT für Grundkonfiguration/Initialisierung und kritische Systembereiche
 // (dasselbe Passwort wie bei den tools/*.php-Skripten: SYSTEM_ADMIN_PASSWORD in config.php; 30 Minuten gültig)
 // ============================================
-function sv_init_passwort_ok() {
-    return !empty($_SESSION['init_pw_ok_at']) && (time() - (int)$_SESSION['init_pw_ok_at']) <= 1800;
+function sv_init_passwort_ok($schutz = 'system') {
+    require_once __DIR__ . '/admin_nav.php';
+    return sv_admin_schutz_ok($schutz);
 }
 
 $init_pw_fehler = '';
@@ -66,8 +67,13 @@ if (isset($_POST['init_system_password'])) {
     if ($soll === '') {
         $init_pw_fehler = 'In der config.php ist kein SYSTEM_ADMIN_PASSWORD gesetzt.';
     } elseif (hash_equals($soll, (string)$_POST['init_system_password'])) {
-        $_SESSION['init_pw_ok_at'] = time();
-        header('Location: ?tab=admin_init');
+        // Freischaltung je Gruppe (30 Minuten): rechte, aufbau, module, system
+        require_once __DIR__ . '/admin_nav.php';
+        $__schutz = (string)($_POST['schutz'] ?? 'system');
+        if (!in_array($__schutz, ['rechte', 'aufbau', 'module', 'system'], true)) $__schutz = 'system';
+        $_SESSION['admin_schutz'][$__schutz] = time();
+        $__bereich = (string)($_POST['bereich'] ?? '');
+        header('Location: ?tab=admin_init' . ($__bereich !== '' && sv_admin_seite($__bereich) ? '&bereich=' . urlencode($__bereich) : ''));
         exit;
     } else {
         sleep(1);   // bremst Durchprobieren
@@ -77,15 +83,18 @@ if (isset($_POST['init_system_password'])) {
 }
 
 // Alle Aktionen der Grundkonfiguration nur mit gültigem System-Admin-Passwort
-foreach (['add_ressort', 'edit_ressort', 'delete_ressort', 'save_terminology', 'save_aktiv_levels', 'save_antragstypen',
-          'save_voting_rules', 'send_test_mail_form', 'save_modules', 'save_documents_config', 'save_notifications', 'save_beitritte_config', 'save_freigaben_config'] as $__init_aktion) {
-    if (isset($_POST[$__init_aktion]) && !sv_init_passwort_ok()) {
+$__init_schutz = ['add_ressort' => 'aufbau', 'edit_ressort' => 'aufbau', 'delete_ressort' => 'aufbau', 'save_terminology' => 'aufbau', 'save_antragstypen' => 'aufbau', 'save_voting_rules' => 'aufbau',
+    'save_aktiv_levels' => 'rechte', 'save_tabrechte' => 'rechte', 'save_rechte' => 'rechte', 'save_flags' => 'rechte',
+    'send_test_mail_form' => 'module', 'save_modules' => 'module', 'save_documents_config' => 'module', 'save_notifications' => 'module', 'save_beitritte_config' => 'module',
+    'save_freigaben_config' => 'module', 'save_link_vorgaben' => 'module', 'save_mail_config' => 'module'];
+foreach ($__init_schutz as $__init_aktion => $__schutz_noetig) {
+    if (isset($_POST[$__init_aktion]) && !sv_init_passwort_ok($__schutz_noetig)) {
         $_SESSION['error'] = 'Zugriff verweigert: Für die Grundkonfiguration ist das System-Admin-Passwort erforderlich.';
         header('Location: ?tab=admin_init');
         exit;
     }
 }
-unset($__init_aktion);
+unset($__init_aktion, $__schutz_noetig, $__init_schutz);
 
 // ============================================
 // HILFSFUNKTIONEN
