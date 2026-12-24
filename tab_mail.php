@@ -21,9 +21,10 @@ $ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : mail_standardfilter(
 $ml_fm = (string)($_GET['fm'] ?? 'aus'); if (!in_array($ml_fm, ['aus', 'nur', 'off'], true)) $ml_fm = 'aus';   // aus = ausblenden (Vorgabe), nur = nur diese zeigen, off = Filter aus
 $ml_ausblenden = ($ml_fm !== 'nur');
 $ml_ungelesen = !empty($_GET['u']);
+$ml_unbeantwortet = !empty($_GET['b']);
 $ml_woerter = $ml_fm === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
-$_SESSION['mail_filter'] = ['f' => $ml_filter, 'fm' => $ml_fm, 'u' => $ml_ungelesen];   // Filter der Mails auf der Übersichtsseite übernehmen
-$ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '');   // Filter in Links mitführen
+$_SESSION['mail_filter'] = ['f' => $ml_filter, 'fm' => $ml_fm, 'u' => $ml_ungelesen, 'b' => $ml_unbeantwortet];   // Filter der Mails auf der Übersichtsseite übernehmen
+$ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '') . ($ml_unbeantwortet ? '&b=1' : '');   // Filter in Links mitführen
 $ml_liste = null; $ml_mail = null; $ml_ki = null; $ml_ki_fehler = '';
 $ml_ki_modus = mail_ki_modus($pdo);
 if ($ml_pw !== null) {
@@ -35,10 +36,10 @@ if ($ml_pw !== null) {
             $roh = $c->roh($ml_uid);
             if ($roh !== null) $ml_mail = mail_lesen($roh); else $ml_fehler = 'Mail nicht gefunden.';
         } else {
-            $ml_liste = $c->letzte($n, $ml_x, $ml_woerter, $ml_ausblenden, $ml_ungelesen);
+            $ml_liste = $c->letzte($n, $ml_x, $ml_woerter, $ml_ausblenden, $ml_ungelesen, $ml_unbeantwortet);
             // Zusammenfassung der ungelesenen Mails (nur auf Klick, POST mit CSRF-Token; gleicher Filter, aber nur Ungelesene)
             if ($ml_ki_modus !== '' && ($_POST['aktion'] ?? '') === 'ki_zusammenfassen' && hash_equals($ml_csrf, (string)($_POST['csrf'] ?? ''))) {
-                $ml_ungel = $c->letzte($n, MAIL_KI_MAX_MAILS, $ml_woerter, $ml_ausblenden, true);
+                $ml_ungel = $c->letzte($n, MAIL_KI_MAX_MAILS, $ml_woerter, $ml_ausblenden, false, false, true);   // ungelesen ODER unbeantwortet
                 [$ml_ki, $ml_ki_fehler] = mail_ki_zusammenfassen(mail_ki_sammeln($c, $ml_ungel), $ml_ki_modus);
             }
         }
@@ -87,21 +88,22 @@ if ($ml_pw !== null) {
         <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="26" style="padding:4px;">
         <select name="fm"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_fm === 'nur' ? ' selected' : '' ?>>→ nur diese zeigen</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
         <label style="font-weight:normal;margin-left:8px;"><input type="checkbox" name="u" value="1"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
+        <label style="font-weight:normal;margin-left:8px;"><input type="checkbox" name="b" value="1"<?= $ml_unbeantwortet ? ' checked' : '' ?>> nur unbeantwortete</label>
         <button type="submit" class="btn" style="padding:4px 12px;">Filtern</button>
-        <a href="?tab=mail&amp;x=<?= $ml_x ?><?= $ml_ungelesen ? '&amp;u=1' : '' ?>" style="margin-left:8px;font-size:13px;">Standardfilter</a>
+        <a href="?tab=mail&amp;x=<?= $ml_x ?>" style="margin-left:8px;font-size:13px;">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>" style="margin-left:12px;">🔄 aktualisieren</a>
     </form>
     <?php if ($ml_ki_modus !== ''): ?>
     <form method="post" action="?tab=mail<?= htmlspecialchars($ml_fq) ?>" style="margin-bottom:12px;"<?= $ml_ki_modus === 'live' ? ' onsubmit="return confirm(\'Absender, Betreff und der Anfang der ungelesenen Mails werden zur Zusammenfassung an einen externen KI-Dienst (Anthropic) übermittelt. Fortfahren?\')"' : '' ?>>
         <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
         <input type="hidden" name="aktion" value="ki_zusammenfassen">
-        <button type="submit" class="btn" style="padding:6px 14px;">✨ Ungelesene Mails zusammenfassen</button>
+        <button type="submit" class="btn" style="padding:6px 14px;">✨ Ungelesene und noch nicht beantwortete Mails zusammenfassen</button>
         <span style="font-size:12px;color:#666;margin-left:8px;"><?= $ml_ki_modus === 'demo' ? 'Demo: Beispiel-Zusammenfassung ohne KI-Dienst' : 'nur auf Klick; die Mailtexte gehen an einen externen KI-Dienst' ?></span>
     </form>
     <?php if ($ml_ki_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ml_ki_fehler) ?></p><?php endif; ?>
     <?php if ($ml_ki !== null && $ml_ki !== ''): ?>
         <div style="background:white;border-left:4px solid #1976d2;padding:12px 16px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:14px;">
-            <strong>✨ Zusammenfassung der ungelesenen Mails</strong>
+            <strong>✨ Überblick: ungelesen oder noch nicht beantwortet</strong>
             <div style="white-space:pre-wrap;margin-top:8px;font-size:14px;"><?= htmlspecialchars($ml_ki) ?></div>
             <p style="margin:8px 0 0;font-size:12px;color:#888;"><?= $ml_ki_modus === 'demo' ? 'Demo: regelbasiert erzeugt, nicht von einer KI.' : 'Von einer KI erstellt – bitte bei wichtigen Mails im Original nachlesen.' ?></p>
         </div>
@@ -112,7 +114,7 @@ if ($ml_pw !== null) {
         <?php foreach ($ml_liste as $m): ?>
         <tr style="border-top:1px solid #eee;<?= $m['gelesen'] ? '' : 'font-weight:bold;' ?>">
             <td title="<?= htmlspecialchars($m['from']) ?>" style="padding:6px;"><?= htmlspecialchars(trim(preg_replace('/\s*<[^>]*>/', '', $m['from'])) ?: $m['from']) ?></td>
-            <td style="padding:6px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a></td>
+            <td style="padding:6px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a><?= !empty($m['beantwortet']) ? ' <span title="beantwortet" style="color:#2e7d32;font-weight:normal;">↩</span>' : '' ?></td>
             <td style="padding:6px;font-size:12px;"><?= htmlspecialchars($m['date'] ? date('d.m.Y H:i', strtotime($m['date']) ?: 0) : '') ?></td>
         </tr>
         <?php endforeach; ?>

@@ -120,12 +120,14 @@ class MailImap {
      * Die letzten $x Mails (neueste zuerst): [['uid','gelesen','from','subject','date'], …]
      * $nur_ungelesen: nur Mails ohne Gelesen-Markierung. $absender: Suchbegriffe für Absender und Betreff (Teilstring, ODER-verknüpft); $ausblenden: true = diese Mails weglassen, false = nur diese zeigen
      */
-    public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true, bool $nur_ungelesen = false): array {
+    public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true, bool $nur_ungelesen = false, bool $nur_unbeantwortet = false, bool $offen = false): array {
         if ($gesamt < 1) return [];
         $teile = [];
         foreach ($absender as $w) { $w = trim($w); if ($w !== '') $teile[] = self::q($w); }
-        if ($teile || $nur_ungelesen) {
-            $kriterium = $nur_ungelesen ? 'UNSEEN' : '';
+        if ($teile || $nur_ungelesen || $nur_unbeantwortet || $offen) {
+            // $offen = ungelesen ODER unbeantwortet (nur die letzten MAIL_OFFEN_TAGE Tage, sonst wäre jede alte Mail "offen")
+            $kriterium = $offen ? 'OR UNSEEN UNANSWERED SINCE ' . date('j-M-Y', strtotime('-' . MAIL_OFFEN_TAGE . ' days'))
+                : trim(($nur_ungelesen ? 'UNSEEN ' : '') . ($nur_unbeantwortet ? 'UNANSWERED' : ''));
             if ($teile) {
                 // Treffer = Begriff im Absender ODER im Betreff
                 if ($ausblenden) { $kriterium .= ' ' . implode(' ', array_map(fn($t) => "NOT FROM $t NOT SUBJECT $t", $teile)); }
@@ -150,7 +152,8 @@ class MailImap {
             $h = mail_header_parsen($e['lit'][0] ?? '');
             $liste[] = [
                 'uid' => (int)$mu[1],
-                'gelesen' => (bool)preg_match('/FLAGS \([^)]*\\Seen/i', $e['erste']),
+                'gelesen' => (bool)preg_match('/FLAGS \([^)]*\\\\Seen/i', $e['erste']),
+                'beantwortet' => (bool)preg_match('/FLAGS \([^)]*\\\\Answered/i', $e['erste']),
                 'from' => mail_header_dekodieren($h['from'] ?? ''),
                 'subject' => mail_header_dekodieren($h['subject'] ?? ''),
                 'date' => $h['date'] ?? '',
@@ -292,6 +295,8 @@ function mail_post_verarbeiten(array $user, $pdo): string {
     return '';
 }
 
+const MAIL_OFFEN_TAGE = 30;   // "offen" (ungelesen oder unbeantwortet) bezieht sich auf die letzten 30 Tage
+
 /** Vorgabe des Absender-/Betreff-Filters (Admin → Mails); Vorgabe ab Werk siehe MAIL_STANDARDFILTER */
 const MAIL_STANDARDFILTER = 'MDialog, MChat, Infomail, Abwesenheitsnotiz, Confluence, Sitzungstool, failure';
 function mail_standardfilter($pdo): string {
@@ -345,23 +350,25 @@ class MailDemo {
         ];
         $out = [];
         foreach ($m as [$uid, $from, $subj, $h, $gel, $text]) {
-            $out[] = ['uid' => $uid, 'gelesen' => (bool)$gel, 'from' => $from, 'subject' => $subj, 'ts' => time() - $h * 3600, 'text' => $text];
+            $out[] = ['uid' => $uid, 'gelesen' => (bool)$gel, 'from' => $from, 'subject' => $subj, 'ts' => time() - $h * 3600, 'text' => $text, 'beantwortet' => in_array($uid, [4, 12], true)];   // Demo: zwei Mails sind schon beantwortet
         }
         return $out;
     }
 
     public function inbox_oeffnen(): int { return count(self::mails()); }
 
-    public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true, bool $nur_ungelesen = false): array {
+    public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true, bool $nur_ungelesen = false, bool $nur_unbeantwortet = false, bool $offen = false): array {
         $liste = [];
         foreach (self::mails() as $m) {
             if ($nur_ungelesen && $m['gelesen']) continue;
+            if ($nur_unbeantwortet && $m['beantwortet']) continue;
+            if ($offen && $m['gelesen'] && $m['beantwortet']) continue;
             if ($absender) {
                 $treffer = false;
                 foreach ($absender as $w) if ($w !== '' && (stripos($m['from'], $w) !== false || stripos($m['subject'], $w) !== false)) { $treffer = true; break; }
                 if ($ausblenden ? $treffer : !$treffer) continue;
             }
-            $liste[] = ['uid' => $m['uid'], 'gelesen' => $m['gelesen'], 'from' => $m['from'], 'subject' => $m['subject'], 'date' => date('r', $m['ts'])];
+            $liste[] = ['uid' => $m['uid'], 'gelesen' => $m['gelesen'], 'beantwortet' => $m['beantwortet'], 'from' => $m['from'], 'subject' => $m['subject'], 'date' => date('r', $m['ts'])];
         }
         usort($liste, fn($a, $b) => strtotime($b['date']) <=> strtotime($a['date']));
         return array_slice($liste, 0, $x);
