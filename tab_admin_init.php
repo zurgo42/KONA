@@ -1055,7 +1055,7 @@ body.dark-mode .init-danger-list {
             <?php
             // --- Test-Trigger für top_kommentar
             $nm_test_result = '';
-            if (isset($_POST['nm_test_kommentar'])) {
+            if (isset($_POST['nm_test_kommentar']) && sv_admin_schutz_ok('system')) {
                 try {
                     if (!function_exists('nm_event_top_kommentar') && file_exists(__DIR__ . '/notification_mailer.php')) {
                         require_once __DIR__ . '/notification_mailer.php';
