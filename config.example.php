@@ -139,6 +139,12 @@ define('MAIL_FROM_NAME', 'Sitzungstool');
 // - 'queue':     Speichert Mails in Datenbank, Versand via Cronjob (siehe Queue-Einstellungen)
 define('MAIL_BACKEND', 'mail');
 
+// ============= KI-ZUSAMMENFASSUNG DER UNGELESENEN MAILS (optional) =============
+// Leer = aus (in der Demo gibt es eine regelbasierte Beispiel-Zusammenfassung ohne externen Dienst).
+// Mit Schluessel gehen Mailtexte auf Klick an die Claude API: vorher Auftragsverarbeitungsvertrag und Datenschutzhinweis klaeren!
+define('MAIL_KI_API_KEY', '');
+// define('MAIL_KI_MODEL', 'claude-haiku-5-5');
+
 // ============= SMTP-EINSTELLUNGEN (nur für MAIL_BACKEND='phpmailer') =============
 // Nur relevant wenn PHPMailer installiert ist (composer require phpmailer/phpmailer)
 define('SMTP_HOST', '');           // z.B. 'smtp.example.com'

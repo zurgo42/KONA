@@ -5,6 +5,7 @@
  * abgefragt und nur verschlüsselt in der Session gehalten (nie in der Datenbank).
  */
 require_once __DIR__ . '/mail_imap.php';
+require_once __DIR__ . '/mail_ki.php';
 
 $ml_mnr = (string)($current_user['membership_number'] ?? '');
 $ml_csrf = mail_csrf();
@@ -23,7 +24,8 @@ $ml_ungelesen = !empty($_GET['u']);
 $ml_woerter = $ml_fm === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
 $_SESSION['mail_filter'] = ['f' => $ml_filter, 'fm' => $ml_fm, 'u' => $ml_ungelesen];   // Filter der Mails auf der Übersichtsseite übernehmen
 $ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '');   // Filter in Links mitführen
-$ml_liste = null; $ml_mail = null;
+$ml_liste = null; $ml_mail = null; $ml_ki = null; $ml_ki_fehler = '';
+$ml_ki_modus = mail_ki_modus($pdo);
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
     $c = mail_client($pdo);
@@ -34,6 +36,11 @@ if ($ml_pw !== null) {
             if ($roh !== null) $ml_mail = mail_lesen($roh); else $ml_fehler = 'Mail nicht gefunden.';
         } else {
             $ml_liste = $c->letzte($n, $ml_x, $ml_woerter, $ml_ausblenden, $ml_ungelesen);
+            // Zusammenfassung der ungelesenen Mails (nur auf Klick, POST mit CSRF-Token; gleicher Filter, aber nur Ungelesene)
+            if ($ml_ki_modus !== '' && ($_POST['aktion'] ?? '') === 'ki_zusammenfassen' && hash_equals($ml_csrf, (string)($_POST['csrf'] ?? ''))) {
+                $ml_ungel = $c->letzte($n, MAIL_KI_MAX_MAILS, $ml_woerter, $ml_ausblenden, true);
+                [$ml_ki, $ml_ki_fehler] = mail_ki_zusammenfassen(mail_ki_sammeln($c, $ml_ungel), $ml_ki_modus);
+            }
         }
         $c->schliessen();
     } else {
@@ -84,6 +91,22 @@ if ($ml_pw !== null) {
         <a href="?tab=mail&amp;x=<?= $ml_x ?><?= $ml_ungelesen ? '&amp;u=1' : '' ?>" style="margin-left:8px;font-size:13px;">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>" style="margin-left:12px;">🔄 aktualisieren</a>
     </form>
+    <?php if ($ml_ki_modus !== ''): ?>
+    <form method="post" action="?tab=mail<?= htmlspecialchars($ml_fq) ?>" style="margin-bottom:12px;"<?= $ml_ki_modus === 'live' ? ' onsubmit="return confirm(\'Absender, Betreff und der Anfang der ungelesenen Mails werden zur Zusammenfassung an einen externen KI-Dienst (Anthropic) übermittelt. Fortfahren?\')"' : '' ?>>
+        <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
+        <input type="hidden" name="aktion" value="ki_zusammenfassen">
+        <button type="submit" class="btn" style="padding:6px 14px;">✨ Ungelesene Mails zusammenfassen</button>
+        <span style="font-size:12px;color:#666;margin-left:8px;"><?= $ml_ki_modus === 'demo' ? 'Demo: Beispiel-Zusammenfassung ohne KI-Dienst' : 'nur auf Klick; die Mailtexte gehen an einen externen KI-Dienst' ?></span>
+    </form>
+    <?php if ($ml_ki_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ml_ki_fehler) ?></p><?php endif; ?>
+    <?php if ($ml_ki !== null && $ml_ki !== ''): ?>
+        <div style="background:white;border-left:4px solid #1976d2;padding:12px 16px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:14px;">
+            <strong>✨ Zusammenfassung der ungelesenen Mails</strong>
+            <div style="white-space:pre-wrap;margin-top:8px;font-size:14px;"><?= htmlspecialchars($ml_ki) ?></div>
+            <p style="margin:8px 0 0;font-size:12px;color:#888;"><?= $ml_ki_modus === 'demo' ? 'Demo: regelbasiert erzeugt, nicht von einer KI.' : 'Von einer KI erstellt – bitte bei wichtigen Mails im Original nachlesen.' ?></p>
+        </div>
+    <?php endif; ?>
+    <?php endif; ?>
     <table style="width:100%;border-collapse:collapse;background:white;table-layout:fixed;font-size:13px;overflow-wrap:anywhere;word-break:break-word;"><colgroup><col style="width:30%"><col><col style="width:22%"></colgroup>
         <tr style="text-align:left;background:#f4f4f4;"><th style="padding:6px;">Von</th><th style="padding:6px;">Betreff</th><th style="padding:6px;">Datum</th></tr>
         <?php foreach ($ml_liste as $m): ?>
