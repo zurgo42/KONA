@@ -39,6 +39,8 @@ $AUSBLENDEN    = ['MDialog', 'MChat', 'Infomail', 'Abwesenheitsnotiz', 'Confluen
 // --- KI ---
 $API_KEY       = '';                     // sk-ant-... (aus der Anthropic-Konsole)
 $MODELL        = 'claude-haiku-5-5';
+$MAX_TOKENS    = 4000;                   // Obergrenze der Antwort (Denkphase des Modells zählt mit)
+$DENKEN_AUS    = true;                   // true = Modell ohne Denkphase fragen (schneller, billiger); wird die Einstellung abgelehnt, wird automatisch ohne sie wiederholt
 $TROCKENLAUF   = true;                   // true = nichts an die KI senden, nur zeigen, WAS gesendet würde. Zum echten Test auf false stellen.
 $MAILS_ANZEIGEN = true;                  // die gefundenen Mails vor der Zusammenfassung auflisten
 
@@ -248,14 +250,22 @@ if ($TROCKENLAUF) {
 }
 
 ausgabe("\nFrage die KI ($MODELL) …");
-$body = json_encode(['model' => $MODELL, 'max_tokens' => 800, 'system' => $SYSTEM_PROMPT, 'messages' => [['role' => 'user', 'content' => $nutzer]]], JSON_UNESCAPED_UNICODE);
-$ch = curl_init('https://api.anthropic.com/v1/messages');
-curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60,
-    CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . $API_KEY, 'anthropic-version: 2023-06-01']]);
-$antwort = curl_exec($ch);
-$code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$cerr = curl_error($ch);
-curl_close($ch);
+function api_aufruf(array $payload, string $key): array {
+    $ch = curl_init('https://api.anthropic.com/v1/messages');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 90,
+        CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . $key, 'anthropic-version: 2023-06-01']]);
+    $antwort = curl_exec($ch);
+    $r = [$antwort, (int)curl_getinfo($ch, CURLINFO_HTTP_CODE), curl_error($ch)];
+    curl_close($ch);
+    return $r;
+}
+$payload = ['model' => $MODELL, 'max_tokens' => $MAX_TOKENS, 'system' => $SYSTEM_PROMPT, 'messages' => [['role' => 'user', 'content' => $nutzer]]];
+if ($DENKEN_AUS) $payload['thinking'] = ['type' => 'disabled'];
+[$antwort, $code, $cerr] = api_aufruf($payload, $API_KEY);
+if ($code === 400 && $DENKEN_AUS) {   // Modell kennt die Einstellung nicht: ohne sie noch einmal
+    unset($payload['thinking']);
+    [$antwort, $code, $cerr] = api_aufruf($payload, $API_KEY);
+}
 $j = is_string($antwort) ? json_decode($antwort, true) : null;
 // Antwort kann aus mehreren Blöcken bestehen: alle Textblöcke zusammensetzen
 $ki_text = '';
