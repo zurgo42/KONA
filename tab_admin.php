@@ -147,7 +147,6 @@ document.addEventListener('DOMContentLoaded', function() {
 <!-- BENACHRICHTIGUNGEN -->
 <?php render_user_notifications($pdo, $current_user['member_id']); ?>
 
-<h2>⚙️ Admin-Verwaltung</h2>
 
 
 <?php if ($success_message): ?>
@@ -162,62 +161,25 @@ document.addEventListener('DOMContentLoaded', function() {
 <?php endif; ?>
 
 
-<!-- Mobile Warnung -->
-<div class="alert alert-warning mobile-only" style="margin-bottom: 20px; padding: 15px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px;">
-    <strong>⚠️ Hinweis:</strong> Diese Seite ist für den PC optimiert, und daher für das Smartphone nur bedingt geeignet!
-</div>
-
-<!-- Statistik-Übersicht -->
-<div class="info-box" style="margin-bottom: 30px;">
-    <strong>📊 Übersicht:</strong> 
-    <?php echo $stats['total']; ?> Meetings gesamt 
-    (<?php echo $stats['preparation']; ?> in Vorbereitung, 
-    <?php echo $stats['active']; ?> aktiv, 
-    <?php echo $stats['ended']; ?> beendet, 
-    <?php echo $stats['archived']; ?> archiviert) • 
-    <?php echo count($members); ?> Mitglieder •
-    <?php echo count($open_todos); ?> offene ToDos
-</div>
-
-<!-- Hinweis auf Grundkonfiguration -->
-<div style="margin-bottom: 30px; padding: 15px 20px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
-    <div>
-        <strong style="color: #856404;">⚙️ Grundkonfiguration:</strong>
-        <span style="color: #856404;"> Ressorts, Antragstypen, Zugriffs-Logs, Datenbank-Wartung, Datenbank-Protokoll und weitere kritische Bereiche (Passwortschutz)</span>
+<!-- Startseite des Admin-Bereichs -->
+<div id="adm-start" class="admin-section">
+    <h3 class="admin-section-header" style="cursor:default;">📊 Übersicht</h3>
+    <div class="admin-section-content">
+        <div class="info-box" style="margin-bottom: 20px;">
+            <?php echo $stats['total']; ?> Meetings gesamt
+            (<?php echo $stats['preparation']; ?> in Vorbereitung,
+            <?php echo $stats['active']; ?> aktiv,
+            <?php echo $stats['ended']; ?> beendet,
+            <?php echo $stats['archived']; ?> archiviert) •
+            <?php echo count($members); ?> Mitglieder •
+            <?php echo count($open_todos); ?> offene ToDos
+        </div>
+        <p style="color:#666;">Links wählst du den Bereich. Die mit 🔒 gekennzeichneten Bereiche (Rechte, Aufbau des Vereins, Module, System) sind durch das System-Admin-Passwort geschützt, je Gruppe einzeln.</p>
+        <?php if (!empty($_SESSION['admin_schutz'])): ?>
+        <p><a href="?tab=admin&amp;reset_init=1">Alle freigeschalteten Bereiche wieder sperren</a></p>
+        <?php endif; ?>
     </div>
-    <a href="?tab=admin_init" style="padding: 8px 20px; background: #dc3545; color: white; text-decoration: none; border-radius: 4px; font-weight: 600; white-space: nowrap;">
-        Zur Initialisierung →
-    </a>
 </div>
-
-<!-- Schnellnavigation -->
-<div style="margin-bottom:18px;padding:10px 14px;background:var(--bg-secondary,#f5f5f5);border:1px solid var(--border-color,#ddd);border-radius:6px;font-size:12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;">
-    <strong style="font-size:11px;color:#888;white-space:nowrap;">Springe zu:</strong>
-    <a href="#admin-meetings"     onclick="openSection('admin-meetings')"     style="text-decoration:none;color:var(--link-color,#1565c0);">📅 Meetings</a>
-    <a href="#admin-todos"        onclick="openSection('admin-todos')"        style="text-decoration:none;color:var(--link-color,#1565c0);">✅ ToDos</a>
-    <?php if (defined('MEMBER_SOURCE') && MEMBER_SOURCE === 'berechtigte'): ?>
-    <a href="<?= htmlspecialchars(defined('MEMBER_MGMT_URL') ? MEMBER_MGMT_URL : 'berechtigte_editor.php') ?>" style="text-decoration:none;color:var(--link-color,#1565c0);">👥 Mitglieder (extern)</a>
-    <?php else: ?>
-    <a href="#admin-members"      onclick="openSection('admin-members')"      style="text-decoration:none;color:var(--link-color,#1565c0);">👥 Mitglieder</a>
-    <?php endif; ?>
-    <a href="#admin-polls"        onclick="openSection('admin-polls')"        style="text-decoration:none;color:var(--link-color,#1565c0);">📊 Umfragen</a>
-    <a href="#admin-absences"     onclick="openSection('admin-absences')"     style="text-decoration:none;color:var(--link-color,#1565c0);">🏖️ Abwesenheiten</a>
-    <a href="#admin-texts"        onclick="openSection('admin-texts')"        style="text-decoration:none;color:var(--link-color,#1565c0);">📝 Texte</a>
-    <a href="#admin-log"          onclick="openSection('admin-log')"          style="text-decoration:none;color:var(--link-color,#1565c0);">📋 Admin-Protokoll</a>
-    <a href="#antrags-protokoll"  onclick="openSection('antrags-protokoll')"  style="text-decoration:none;color:var(--link-color,#1565c0);">📜 Antrags-Protokoll</a>
-    <a href="?tab=admin_init" style="text-decoration:none;color:var(--link-color,#1565c0);">🔒 Grundkonfiguration &amp; Systembereiche</a>
-</div>
-<script>
-function openSection(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const header = el.querySelector('.admin-section-header');
-    const content = el.querySelector('.admin-section-content');
-    if (header && content && content.classList.contains('collapsed')) {
-        toggleSection(header);
-    }
-}
-</script>
 
 <!-- Meeting-Verwaltung -->
 <div id="admin-meetings" class="admin-section">
