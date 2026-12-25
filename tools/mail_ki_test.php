@@ -37,10 +37,9 @@ $MAX_ZEICHEN   = 1200;                   // je Mail nur der Anfang des Textes
 $AUSBLENDEN    = ['MDialog', 'MChat', 'Infomail', 'Abwesenheitsnotiz', 'Confluence', 'Sitzungstool', 'failure'];   // Absender/Betreff enthält ... -> weglassen ([] = nichts ausblenden)
 
 // --- KI ---
-$API_KEY       = '';                     // sk-ant-... (aus der Anthropic-Konsole)
-$MODELL        = 'claude-haiku-5-5';
-$MAX_TOKENS    = 4000;                   // Obergrenze der Antwort (Denkphase des Modells zählt mit)
-$DENKEN_AUS    = true;                   // true = Modell ohne Denkphase fragen (schneller, billiger); wird die Einstellung abgelehnt, wird automatisch ohne sie wiederholt
+// Anbieter, Schlüssel, Modell und Adresse kommen aus der config.php von KONA (MAIL_KI_API_KEY, MAIL_KI_ANBIETER, MAIL_KI_URL, MAIL_KI_MODEL ...),
+// damit genau die Konfiguration und der Programmcode des Tools mitgetestet werden. Die Datei wird nur gelesen, nicht ausgeführt.
+$CONFIG_PHP    = __DIR__ . '/../config.php';
 $TROCKENLAUF   = true;                   // true = nichts an die KI senden, nur zeigen, WAS gesendet würde. Zum echten Test auf false stellen.
 $MAILS_ANZEIGEN = true;                  // die gefundenen Mails vor der Zusammenfassung auflisten
 
@@ -60,9 +59,19 @@ if (PHP_SAPI !== 'cli') {
     header('Content-Type: text/plain; charset=utf-8');
 }
 foreach (['openssl', 'mbstring'] as $e) if (!extension_loaded($e)) exit("PHP-Erweiterung fehlt: $e\n");
+// KI-Einstellungen aus der config.php holen: nur die define('MAIL_KI_...')-Zeilen werden gelesen (keine Datenbank, kein Ausführen der config.php)
+if (!is_file($CONFIG_PHP)) exit("config.php nicht gefunden: $CONFIG_PHP (Pfad oben bei \$CONFIG_PHP anpassen)\n");
+$cfg_text = (string)file_get_contents($CONFIG_PHP);
+$cfg_text = preg_replace('~/\*.*?\*/~s', '', $cfg_text);
+$cfg_text = preg_replace('~^\s*(//|#).*$~m', '', $cfg_text);   // auskommentierte Zeilen ignorieren
+if (preg_match_all('~define\(\s*([\'"])(MAIL_KI_[A-Z_]+)\1\s*,\s*(?:\'((?:[^\'\\\\]|\\\\.)*)\'|"((?:[^"\\\\]|\\\\.)*)")\s*\)~', $cfg_text, $mm, PREG_SET_ORDER)) {
+    foreach ($mm as $m) if (!defined($m[2])) define($m[2], stripcslashes(($m[3] ?? '') !== '' ? $m[3] : ($m[4] ?? '')));
+}
+require_once __DIR__ . '/../mail_ki.php';   // derselbe Code wie im Tool (Funktionen mail_ki_api() und mail_ki_anbieter())
+if (!mail_ki_konfig_ok()) exit("In der config.php fehlen KI-Einstellungen: bei Anbieter 'anthropic' MAIL_KI_API_KEY, bei 'openai' MAIL_KI_URL und MAIL_KI_MODEL.\n");
+$anb = mail_ki_anbieter();
 if (!$TROCKENLAUF && !extension_loaded('curl')) exit("PHP-Erweiterung fehlt: curl\n");
 if (strpos($IMAP_HOST, 'example.org') !== false || $IMAP_PASSWORT === 'passwort') exit("Bitte zuerst im Abschnitt EINSTELLUNGEN die Zugangsdaten eintragen.\n");
-if (!$TROCKENLAUF && $API_KEY === '') exit("Für den echten Lauf bitte API_KEY eintragen (oder TROCKENLAUF = true lassen).\n");
 
 function ausgabe(string $s): void { echo $s . "\n"; @flush(); }
 
@@ -244,37 +253,17 @@ foreach ($mails as $i => $m) {
 $nutzer = "Gib einen Überblick über diese offenen Mails:\n\n" . $block;
 
 if ($TROCKENLAUF) {
-    ausgabe("\n=== TROCKENLAUF: Das würde an die KI gesendet (Modell $MODELL, " . mb_strlen($SYSTEM_PROMPT . $nutzer) . " Zeichen) ===\n");
+    ausgabe("\n=== TROCKENLAUF: Das würde an die KI gesendet (" . mail_ki_format() . "-Format, Modell {$anb['modell']}, " . mb_strlen($SYSTEM_PROMPT . $nutzer) . " Zeichen) ===\n");
     ausgabe("--- Auftrag ---\n$SYSTEM_PROMPT\n\n--- Mails ---\n$nutzer");
     exit("\nNichts wurde gesendet. Zum echten Test TROCKENLAUF = false setzen.\n");
 }
 
-ausgabe("\nFrage die KI ($MODELL) …");
-function api_aufruf(array $payload, string $key): array {
-    $ch = curl_init('https://api.anthropic.com/v1/messages');
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 90,
-        CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . $key, 'anthropic-version: 2023-06-01']]);
-    $antwort = curl_exec($ch);
-    $r = [$antwort, (int)curl_getinfo($ch, CURLINFO_HTTP_CODE), curl_error($ch)];
-    curl_close($ch);
-    return $r;
-}
-$payload = ['model' => $MODELL, 'max_tokens' => $MAX_TOKENS, 'system' => $SYSTEM_PROMPT, 'messages' => [['role' => 'user', 'content' => $nutzer]]];
-if ($DENKEN_AUS) $payload['thinking'] = ['type' => 'disabled'];
-[$antwort, $code, $cerr] = api_aufruf($payload, $API_KEY);
-if ($code === 400 && $DENKEN_AUS) {   // Modell kennt die Einstellung nicht: ohne sie noch einmal
-    unset($payload['thinking']);
-    [$antwort, $code, $cerr] = api_aufruf($payload, $API_KEY);
-}
-$j = is_string($antwort) ? json_decode($antwort, true) : null;
-// Antwort kann aus mehreren Blöcken bestehen: alle Textblöcke zusammensetzen
-$ki_text = '';
-foreach (($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $ki_text .= ($blk['text'] ?? '');
-if ($code !== 200 || trim($ki_text) === '') {
-    ausgabe("FEHLER: keine Textantwort von der API (HTTP $code). " . ($cerr ?: ($j['error']['message'] ?? '')));
-    ausgabe('Stop-Grund: ' . ($j['stop_reason'] ?? '(keiner)') . ' | Blöcke: ' . implode(',', array_map(fn($b) => $b['type'] ?? '?', $j['content'] ?? [])));
-    ausgabe("Rohantwort (gekürzt):\n" . (is_string($antwort) ? mb_substr($antwort, 0, 1500) : '(keine)'));
+ausgabe("\nFrage die KI: {$anb['firma']}, Modell {$anb['modell']} (" . mail_ki_format() . "-Format) …");
+[$ki_text, $ki_fehler] = mail_ki_api($SYSTEM_PROMPT, $nutzer, 4000, $diag);
+if ($ki_text === '') {
+    ausgabe("FEHLER: keine Textantwort von der KI (HTTP " . ($diag['code'] ?? '?') . "). " . ($diag['api_fehler'] ?? ''));
+    ausgabe('Adresse: ' . ($diag['url'] ?? '') . ' | Stop-Grund: ' . (($diag['stop'] ?? '') ?: '(keiner)'));
+    ausgabe("Rohantwort (gekürzt):\n" . (($diag['roh'] ?? '') ?: '(keine)'));
     exit(1);
 }
-ausgabe("\n=== Überblick ===\n\n" . trim($ki_text));
-if (isset($j['usage'])) ausgabe("\n(Verbrauch: " . (int)$j['usage']['input_tokens'] . " Tokens Eingabe, " . (int)$j['usage']['output_tokens'] . " Tokens Ausgabe)");
+ausgabe("\n=== Überblick ===\n\n" . $ki_text);
