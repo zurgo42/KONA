@@ -227,6 +227,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['dok_action'])) {
                 }
             }
 
+        } elseif ($action === 'replace_file') {
+            // Datei eines Eintrags austauschen (Titel, Kurz-URL, Zugriff usw. bleiben erhalten)
+            $id  = (int)($_POST['dok_id'] ?? 0);
+            $row = $id > 0 ? $pdo->query("SELECT verz, name FROM dokumente WHERE id=$id")->fetch() : false;
+            $up  = $_FILES['datei_neu'] ?? null;
+            if (!$row || $row['verz'] === '' || strpos($row['name'], '://') !== false) {
+                $flash_err = 'Austauschen ist nur bei Einträgen mit Datei möglich.';
+            } elseif (!$up || empty($up['name']) || ($up['error'] ?? 0) !== UPLOAD_ERR_OK) {
+                $flash_err = 'Keine Datei ausgewählt oder Hochladen fehlgeschlagen (Fehlercode ' . (int)($up['error'] ?? -1) . ').';
+            } else {
+                $loc     = sv_locate_file($row['verz'], $row['name']);
+                $old     = $loc['pfad'];
+                $up_name = basename($up['name']);
+                $up_ext  = pathinfo($up_name, PATHINFO_EXTENSION);
+                $prefix  = in_array(substr($row['name'], 0, 3), ['xxx', 'vvv'], true) ? substr($row['name'], 0, 3) : '';
+                $cur     = substr($row['name'], strlen($prefix));
+                if (($_POST['namensmodus'] ?? 'alt') === 'neu') {
+                    $clean = sv_clean_filename(pathinfo($up_name, PATHINFO_FILENAME), $up_ext);
+                } else {
+                    $cur_ext = pathinfo($cur, PATHINFO_EXTENSION);
+                    $clean   = sv_clean_filename($cur_ext !== '' ? substr($cur, 0, -strlen($cur_ext) - 1) : $cur, '');
+                }
+                $new_name = $prefix . $clean . ($up_ext !== '' ? '.' . $up_ext : '');
+                if ($old === null) {
+                    $flash_err = 'Nicht ausgetauscht: Die bisherige Datei "' . $row['name'] . '" wurde auf dem Server nicht gefunden.';
+                } elseif ($clean === '' || preg_match('/\.(php\d?|phtml|phar|pl|cgi|sh|exe|htaccess)$/i', $new_name)) {
+                    $flash_err = 'Nicht ausgetauscht: Dateiname oder Dateityp nicht zulässig.';
+                } else {
+                    $new_path = dirname($old) . '/' . $new_name;
+                    if ($new_path !== $old && file_exists($new_path)) {
+                        $flash_err = 'Nicht ausgetauscht: Eine andere Datei mit dem Namen "' . $new_name . '" existiert bereits.';
+                    } elseif (!@move_uploaded_file($up['tmp_name'], $new_path . '.neu')) {
+                        $flash_err = 'Nicht ausgetauscht: Hochladen auf den Server nicht möglich (Rechte prüfen).';
+                    } else {
+                        $tmp = $new_path . '.neu';
+                        $bak = $old . '.alt';
+                        // alte Datei sichern, neue an den Platz, erst dann Datenbank, zuletzt Sicherung löschen
+                        if (!@rename($old, $bak)) {
+                            @unlink($tmp);
+                            $flash_err = 'Nicht ausgetauscht: Die bisherige Datei lässt sich nicht ersetzen (Rechte prüfen).';
+                        } elseif (!@rename($tmp, $new_path)) {
+                            @rename($bak, $old); @unlink($tmp);
+                            $flash_err = 'Nicht ausgetauscht: Die neue Datei lässt sich nicht ablegen.';
+                        } else {
+                            try {
+                                $pdo->prepare("UPDATE dokumente SET name=?, groesse=?, datum=? WHERE id=?")
+                                    ->execute([$new_name, filesize($new_path) ?: 0, date('Y-m-d'), $id]);
+                                @unlink($bak);
+                                $flash_ok = 'Datei ausgetauscht' . ($new_name !== $row['name'] ? ' (neuer Dateiname: ' . $new_name . ')' : '') . '.';
+                            } catch (Throwable $e) {
+                                @unlink($new_path); @rename($bak, $old);
+                                $flash_err = 'Nicht ausgetauscht: Datenbankfehler, die alte Datei ist unverändert.';
+                            }
+                        }
+                    }
+                }
+            }
+
         } elseif ($action === 'hide') {
             $id = (int)($_POST['dok_id'] ?? 0);
             if ($id > 0) {
@@ -828,6 +886,19 @@ body.dark-mode .dok-config-box code {
                     <button type="submit" class="dok-act-btn dok-act-save">💾 Speichern</button>
                 </div>
             </form>
+            <?php if (!$is_link && $doc['verz'] !== ''): ?>
+            <form method="POST" enctype="multipart/form-data" style="margin-top:8px;padding:8px;border:1px dashed #bbb;border-radius:6px;font-size:13px;" onsubmit="return confirm('Die vorhandene Datei wird durch die neue ersetzt. Fortfahren?');">
+                <input type="hidden" name="dok_action" value="replace_file">
+                <input type="hidden" name="dok_id" value="<?= $doc['id'] ?>">
+                <b>Datei austauschen</b> <span style="color:#777;">(Titel, Kurz-URL, Zugriff und Beschreibung bleiben, Datum und Größe werden aktualisiert)</span><br>
+                <input type="file" name="datei_neu" required style="font-size:13px;margin-top:4px;">
+                <select name="namensmodus" style="font-size:13px;">
+                    <option value="alt">Dateiname beibehalten (Endung der neuen Datei)</option>
+                    <option value="neu">Dateiname der neuen Datei übernehmen</option>
+                </select>
+                <button type="submit" class="dok-act-btn" style="background:#667eea;color:#fff;">🔁 Austauschen</button>
+            </form>
+            <?php endif; ?>
             <!-- Separate Aktionsformulare (Statusänderungen) -->
             <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
                 <?php if (!$is_hidden): ?>
