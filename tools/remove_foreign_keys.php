@@ -34,7 +34,7 @@ $password_correct = false;
 
 // Passwort prüfen
 if (isset($_POST['admin_password'])) {
-    if ($_POST['admin_password'] === SYSTEM_ADMIN_PASSWORD) {
+    if ((string)SYSTEM_ADMIN_PASSWORD !== '' && $_POST['admin_password'] === SYSTEM_ADMIN_PASSWORD) {
         $_SESSION['system_admin_authenticated'] = true;
         $password_correct = true;
     } else {

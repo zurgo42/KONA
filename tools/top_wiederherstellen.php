@@ -17,7 +17,7 @@ session_start();
 
 function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 
-if (isset($_POST['admin_password']) && hash_equals((string)SYSTEM_ADMIN_PASSWORD, (string)$_POST['admin_password'])) {
+if (isset($_POST['admin_password']) && (string)SYSTEM_ADMIN_PASSWORD !== '' && hash_equals((string)SYSTEM_ADMIN_PASSWORD, (string)$_POST['admin_password'])) {
     $_SESSION['system_admin_authenticated'] = true;
 }
 echo '<!DOCTYPE html><meta charset="utf-8"><title>TOP wiederherstellen</title><body style="font-family:sans-serif;max-width:1000px;margin:20px auto;padding:0 12px">';
