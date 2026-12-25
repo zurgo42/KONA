@@ -405,7 +405,7 @@ function mail_ki_anbieter(): array {
     $modell = defined('MAIL_KI_MODEL') && MAIL_KI_MODEL !== '' ? (string)MAIL_KI_MODEL : 'claude-haiku-5-5';
     if (mail_ki_format() === 'openai') {
         $host = (string)parse_url((string)MAIL_KI_URL, PHP_URL_HOST);
-        $firma = defined('MAIL_KI_ANBIETER_NAME') && trim((string)MAIL_KI_ANBIETER_NAME) !== '' ? trim((string)MAIL_KI_ANBIETER_NAME) : ($host !== '' ? 'dem Anbieter unter ' . $host : 'dem konfigurierten Anbieter');
+        $firma = defined('MAIL_KI_ANBIETER_NAME') && trim((string)MAIL_KI_ANBIETER_NAME) !== '' ? trim((string)MAIL_KI_ANBIETER_NAME) : ($host !== '' ? 'den Anbieter unter ' . $host : 'den konfigurierten Anbieter');
         $ort = defined('MAIL_KI_ANBIETER_ORT') ? trim((string)MAIL_KI_ANBIETER_ORT) : '';
         return ['firma' => $firma, 'dienst' => 'KI-Schnittstelle im OpenAI-Format', 'modell' => $modell,
             'ort_satz' => $ort !== '' ? 'Standort der Verarbeitung: ' . $ort . '.' : 'Der Standort der Verarbeitung ist beim Anbieter zu erfragen.', 'kurz' => $firma];
