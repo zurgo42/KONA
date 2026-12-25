@@ -23,7 +23,7 @@ function h($s) { return htmlspecialchars((string)$s); }
 echo '<!DOCTYPE html><meta charset="utf-8"><title>Verfügungen nachziehen</title><body style="font-family:sans-serif;max-width:900px;margin:20px auto">';
 echo '<h2>Verfügungen nachträglich beschließen (einmalig)</h2>';
 
-if (isset($_POST['admin_password']) && $_POST['admin_password'] === SYSTEM_ADMIN_PASSWORD) {
+if (isset($_POST['admin_password']) && (string)SYSTEM_ADMIN_PASSWORD !== '' && $_POST['admin_password'] === SYSTEM_ADMIN_PASSWORD) {
     $_SESSION['system_admin_authenticated'] = true;
 }
 if (empty($_SESSION['system_admin_authenticated'])) {

@@ -12,7 +12,7 @@
 require_once __DIR__ . '/../config.php';
 session_start();
 
-if (isset($_POST['admin_password']) && $_POST['admin_password'] === SYSTEM_ADMIN_PASSWORD) {
+if (isset($_POST['admin_password']) && (string)SYSTEM_ADMIN_PASSWORD !== '' && $_POST['admin_password'] === SYSTEM_ADMIN_PASSWORD) {
     $_SESSION['system_admin_authenticated'] = true;
 }
 if (empty($_SESSION['system_admin_authenticated'])) {

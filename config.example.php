@@ -203,9 +203,10 @@ define('STANDALONE_PATH', '/Sitzungsverwaltung');
 define('DEMO_MODE_ENABLED', true);  // ÄNDERN SIE DIES AUF false FÜR PRODUKTIVBETRIEB!
 
 // ============= SYSTEM-ADMIN-PASSWORT =============
-// Passwort für sensible Systemfunktionen (Import/Export/Backup/Restore)
-// WICHTIG: Ändern Sie dieses Passwort für Produktivbetrieb!
-define('SYSTEM_ADMIN_PASSWORD', 'admin2024');  // ÄNDERN SIE DIESES PASSWORT!
+// Passwort für sensible Systemfunktionen (Admin-Bereiche Rechte/Aufbau/Module/System, Import/Export/Backup/Restore)
+// Leer = diese Bereiche und Werkzeuge sind gesperrt (in der Demo: Änderungen nie möglich).
+// Für den Betrieb hier in der echten config.php (nie im Repository) ein eigenes, sicheres Passwort eintragen.
+define('SYSTEM_ADMIN_PASSWORD', '');
 
 // Rollen-Definitionen
 define('ROLES_CONFIDENTIAL_ACCESS', ['vorstand', 'gf', 'assistenz']); // Rollen mit Zugriff auf vertrauliche TOPs

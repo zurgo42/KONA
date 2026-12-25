@@ -289,15 +289,15 @@ function demo_scrub_row($table, array $row, $row_index) {
  * Gibt true zurück, wenn authentifiziert; sonst wurde das Formular ausgegeben (Aufrufer: exit).
  */
 function demo_browser_auth() {
-    if (!defined('SYSTEM_ADMIN_PASSWORD')) {
+    if (!defined('SYSTEM_ADMIN_PASSWORD') || (string)SYSTEM_ADMIN_PASSWORD === '') {
         http_response_code(500);
-        echo 'SYSTEM_ADMIN_PASSWORD ist nicht definiert (config.php).';
+        echo 'SYSTEM_ADMIN_PASSWORD ist nicht gesetzt (config.php).';
         return false;
     }
     if (session_status() !== PHP_SESSION_ACTIVE) session_start();
     $error = null;
     if (isset($_POST['admin_password'])) {
-        if (hash_equals((string)SYSTEM_ADMIN_PASSWORD, (string)$_POST['admin_password'])) {
+        if ((string)SYSTEM_ADMIN_PASSWORD !== '' && hash_equals((string)SYSTEM_ADMIN_PASSWORD, (string)$_POST['admin_password'])) {
             $_SESSION['system_admin_authenticated'] = true;
         } else {
             $error = 'Falsches Passwort!';
