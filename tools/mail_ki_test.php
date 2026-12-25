@@ -34,7 +34,7 @@ $TAGE          = 30;                     // nur Mails der letzten N Tage
 $MODUS         = 'offen';                // 'offen' = ungelesen ODER unbeantwortet | 'ungelesen' | 'unbeantwortet'
 $MAX_MAILS     = 15;                     // höchstens so viele Mails an die KI
 $MAX_ZEICHEN   = 1200;                   // je Mail nur der Anfang des Textes
-$AUSBLENDEN    = ['MDialog', 'MChat', 'Infomail', 'Abwesenheitsnotiz', 'Confluence', 'Sitzungstool', 'failure'];   // Absender/Betreff enthält ... -> weglassen ([] = nichts ausblenden)
+$AUSBLENDEN    = ['M2M', 'Infomail', 'Abwesenheitsnotiz', 'Confluence', 'Sitzungstool', 'failure'];   // Absender/Betreff enthält ... -> weglassen ([] = nichts ausblenden)
 
 // --- KI ---
 // Anbieter, Schlüssel, Modell und Adresse kommen aus der config.php von KONA (MAIL_KI_API_KEY, MAIL_KI_ANBIETER, MAIL_KI_URL, MAIL_KI_MODEL ...),
