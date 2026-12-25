@@ -61,6 +61,8 @@ define('DEMO_EXCLUDED_TABLES', [
     'svvote_reminders'       => 'Versandmarker der Abstimmungs-Erinnerung (muss nach Reset leer sein, damit die Erinnerung neu auslösbar ist)',
     'svcollab_text_locks'    => 'Laufzeit-Sperren (Sitzungsdaten) der kollaborativen Texte',
     'protokoll'              => 'Aktions-Protokoll (Log): Mitgliedsnummer, Kurzname, Aktionen',
+    'svmail_ki'              => 'Mail-Überblick: Absender, Betreff und KI-Kurzfassung je Mail und Mitglied',
+    'svmail_ki_einwilligung' => 'Mail-Überblick: Einwilligungen je Mitglied (nach Reset wieder offen, damit die Abfrage neu zu sehen ist)',
 ]);
 
 /**
