@@ -27,6 +27,7 @@ $_SESSION['mail_filter'] = ['f' => $ml_filter, 'fm' => $ml_fm, 'u' => $ml_ungele
 $ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '') . ($ml_unbeantwortet ? '&b=1' : '');   // Filter in Links mitführen
 $ml_liste = null; $ml_mail = null; $ml_ki = null; $ml_ki_meldung = ''; $ml_ki_sort = false;
 $ml_ki_modus = mail_ki_modus($pdo, $current_user);
+$ml_ki_einw = false;   // true: Einwilligungsseite zeigen
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
     $c = mail_client($pdo);
@@ -39,10 +40,21 @@ if ($ml_pw !== null) {
             $ml_liste = $c->letzte($n, $ml_x, $ml_woerter, $ml_ausblenden, $ml_ungelesen, $ml_unbeantwortet);
             // KI-Überblick (nur auf Klick, POST mit CSRF-Token): Haken übernehmen und/oder Überblick (neu) erstellen
             $ml_akt = (string)($_POST['aktion'] ?? '');
-            if ($ml_ki_modus !== '' && in_array($ml_akt, ['ki_ueberblick', 'ki_uebernehmen'], true) && hash_equals($ml_csrf, (string)($_POST['csrf'] ?? ''))) {
-                if ($ml_akt === 'ki_uebernehmen') $ml_ki_meldung = mail_ki_aktion($pdo, $current_user, $_POST);
-                $ml_ki_sort = !empty($_POST['sortieren']);
-                $ml_ki = mail_ki_ueberblick($pdo, $c, $current_user, $ml_woerter, $ml_ausblenden, $ml_ki_modus, $ml_ki_sort);
+            if ($ml_ki_modus !== '' && hash_equals($ml_csrf, (string)($_POST['csrf'] ?? ''))) {
+                $ml_mid = (int)$current_user['member_id'];
+                if ($ml_akt === 'ki_zustimmen' && !empty($_POST['einwilligung'])) { mail_ki_einwilligung_geben($pdo, $ml_mid, $ml_ki_modus); $ml_akt = 'ki_ueberblick'; }
+                if ($ml_akt === 'ki_widerruf') {
+                    mail_ki_einwilligung_widerrufen($pdo, $ml_mid, !empty($_POST['loeschen']));
+                    $ml_ki_meldung = 'Die Einwilligung ist widerrufen' . (!empty($_POST['loeschen']) ? ' und die gespeicherten Kurzfassungen sind gelöscht.' : '.');
+                } elseif (in_array($ml_akt, ['ki_ueberblick', 'ki_uebernehmen', 'ki_zustimmen'], true)) {
+                    if (!mail_ki_einwilligung_ok($pdo, $ml_mid)) {
+                        $ml_ki_einw = true;
+                    } else {
+                        if ($ml_akt === 'ki_uebernehmen') $ml_ki_meldung = mail_ki_aktion($pdo, $current_user, $_POST);
+                        $ml_ki_sort = !empty($_POST['sortieren']);
+                        $ml_ki = mail_ki_ueberblick($pdo, $c, $current_user, $ml_woerter, $ml_ausblenden, $ml_ki_modus, $ml_ki_sort);
+                    }
+                }
             }
         }
         $c->schliessen();
@@ -99,13 +111,15 @@ if ($ml_pw !== null) {
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">🔄 aktualisieren</a>
     </form>
     <?php if ($ml_ki_modus !== ''): ?>
-    <form method="post" action="?tab=mail<?= htmlspecialchars($ml_fq) ?>" style="margin-bottom:12px;"<?= $ml_ki_modus === 'live' ? ' onsubmit="return confirm(\'Absender, Betreff und der Anfang neuer Mails werden zur Einordnung an einen externen KI-Dienst übermittelt. Fortfahren?\')"' : '' ?>>
+    <form method="post" action="?tab=mail<?= htmlspecialchars($ml_fq) ?>" style="margin-bottom:12px;">
         <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
         <input type="hidden" name="aktion" value="ki_ueberblick">
         <button type="submit" class="btn" style="padding:6px 14px;">✨ Überblick: ungelesene und noch nicht beantwortete Mails</button>
         <span style="font-size:12px;color:#666;margin-left:8px;"><?= $ml_ki_modus === 'demo' ? 'Demo: Einordnung simuliert, ohne KI-Dienst' : 'nur auf Klick; bereits Ausgewertetes wird nicht erneut an den KI-Dienst gesendet' ?></span>
     </form>
-    <?php if ($ml_ki !== null) echo mail_ki_html($ml_ki, $ml_csrf, $ml_ki_modus, $ml_fq, $ml_ki_sort, $ml_ki_meldung); ?>
+    <?php if ($ml_ki_einw) echo mail_ki_einwilligung_html($ml_csrf, $ml_ki_modus, $ml_fq);
+          elseif ($ml_ki !== null) echo mail_ki_html($ml_ki, $ml_csrf, $ml_ki_modus, $ml_fq, $ml_ki_sort, $ml_ki_meldung);
+          elseif ($ml_ki_meldung !== '') echo '<p style="background:#e8f5e9;border-left:4px solid #2e7d32;padding:8px 12px;font-size:13px;">' . htmlspecialchars($ml_ki_meldung) . '</p>'; ?>
     <?php endif; ?>
     <table style="width:100%;border-collapse:collapse;background:white;table-layout:fixed;font-size:13px;overflow-wrap:anywhere;word-break:break-word;"><colgroup><col style="width:30%"><col><col style="width:22%"></colgroup>
         <tr style="text-align:left;background:#f4f4f4;"><th style="padding:6px;">Von</th><th style="padding:6px;">Betreff</th><th style="padding:6px;">Datum</th></tr>
