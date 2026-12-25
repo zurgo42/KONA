@@ -350,6 +350,30 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
     return $res;
 }
 
+/**
+ * Für die Übersichtsseite: offene Mails mit erwarteter Reaktion aus dem Zwischenspeicher, OHNE die KI aufzurufen.
+ * $c = geöffneter Postfach-Client ($gesamt = Rückgabe von inbox_oeffnen()). Gibt ['gruppe1'=>[], 'neu'=>Anzahl noch nicht eingeordneter, 'info'=>Anzahl ohne erwartete Reaktion] zurück.
+ */
+function mail_ki_cache_sicht($pdo, $c, int $gesamt, array $user, array $woerter, bool $ausblenden): array {
+    mail_ki_tabelle($pdo);
+    $mid = (int)$user['member_id'];
+    $res = ['gruppe1' => [], 'neu' => 0, 'info' => 0];
+    $offen = $c->letzte($gesamt, MAIL_KI_MAX_MAILS, $woerter, $ausblenden, false, false, true);
+    $uv = (int)($c->uidvalidity ?? 0);
+    $bekannt = [];
+    $st = $pdo->prepare("SELECT * FROM svmail_ki WHERE member_id = ?");
+    $st->execute([$mid]);
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $bekannt[$r['msgkey']] = $r;
+    foreach ($offen as $m) {
+        $r = $bekannt[$uv . '-' . (int)$m['uid']] ?? null;
+        if (!$r) { $res['neu']++; continue; }
+        if (!empty($r['versteckt'])) continue;
+        if ($r['klasse'] === 'info') { $res['info']++; continue; }
+        $res['gruppe1'][] = ['uid' => (int)$m['uid'], 'absender' => $r['absender'], 'betreff' => $r['betreff'], 'mail_datum' => $r['mail_datum'], 'kurz' => $r['kurz'], 'neu' => empty($m['gelesen'])];
+    }
+    return $res;
+}
+
 // ------------------------------------------------------------------ Ausgabe
 
 function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $sortiert, string $meldung = ''): string {

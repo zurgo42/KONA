@@ -304,6 +304,43 @@ const MAIL_OFFEN_TAGE = 30;   // "offen" (ungelesen oder unbeantwortet) bezieht 
 
 /** Vorgabe des Absender-/Betreff-Filters (Admin → Mails); Vorgabe ab Werk siehe MAIL_STANDARDFILTER */
 const MAIL_STANDARDFILTER = 'MDialog, MChat, Infomail, Abwesenheitsnotiz, Confluence, Sitzungstool, failure';
+/** Persönlich gespeicherter Filter (wird beim Klick auf "Filtern" gesetzt, "Standardfilter" löscht ihn) */
+function mail_filter_tabelle($pdo): void {
+    static $ok = false;
+    if ($ok) return;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS svmail_filter (
+        member_id INT NOT NULL PRIMARY KEY,
+        f VARCHAR(500) NOT NULL DEFAULT '',
+        fm VARCHAR(4) NOT NULL DEFAULT 'aus',
+        u TINYINT(1) NOT NULL DEFAULT 0,
+        b TINYINT(1) NOT NULL DEFAULT 0,
+        x SMALLINT NOT NULL DEFAULT 20,
+        gespeichert TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) DEFAULT CHARSET=utf8mb4");
+    $ok = true;
+}
+
+function mail_filter_laden($pdo, int $mid): ?array {
+    try {
+        mail_filter_tabelle($pdo);
+        $st = $pdo->prepare("SELECT f, fm, u, b, x FROM svmail_filter WHERE member_id = ?");
+        $st->execute([$mid]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    } catch (Throwable $e) { return null; }
+}
+
+function mail_filter_speichern($pdo, int $mid, string $f, string $fm, bool $u, bool $b, int $x): void {
+    try {
+        mail_filter_tabelle($pdo);
+        $pdo->prepare("REPLACE INTO svmail_filter (member_id, f, fm, u, b, x) VALUES (?, ?, ?, ?, ?, ?)")->execute([$mid, mb_substr($f, 0, 500), $fm, (int)$u, (int)$b, $x]);
+    } catch (Throwable $e) { error_log('mail_filter_speichern: ' . $e->getMessage()); }
+}
+
+function mail_filter_loeschen($pdo, int $mid): void {
+    try { mail_filter_tabelle($pdo); $pdo->prepare("DELETE FROM svmail_filter WHERE member_id = ?")->execute([$mid]); } catch (Throwable $e) {}
+}
+
 function mail_standardfilter($pdo): string {
     try {
         $s = $pdo->prepare("SELECT config_value FROM svconfig WHERE config_key = 'mail_standardfilter'");

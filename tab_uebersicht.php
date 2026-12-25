@@ -33,14 +33,20 @@ if ($ue_mail_an):
     require_once __DIR__ . '/mail_imap.php';
     $ue_mx = max(10, min(100, (int)($_GET['mx'] ?? 10)));
     $ue_mf = $_SESSION['mail_filter'] ?? ['f' => mail_standardfilter($pdo), 'fm' => 'aus', 'u' => false];
-    $ue_mliste = null; $ue_mfehler = '';
+    $ue_mliste = null; $ue_mfehler = ''; $ue_ki = null;
+    require_once __DIR__ . '/mail_ki.php';
+    if (!isset($_SESSION['mail_filter']) && ($ue_g = mail_filter_laden($pdo, (int)$current_user['member_id']))) $ue_mf = ['f' => $ue_g['f'], 'fm' => $ue_g['fm'], 'u' => (bool)$ue_g['u'], 'b' => (bool)$ue_g['b']];   // persönlich gespeicherter Filter
+    $ue_ki_modus = mail_ki_modus($pdo, $current_user);
+    $ue_ki_ok = $ue_ki_modus !== '' && mail_ki_einwilligung_ok($pdo, (int)$current_user['member_id']);
     $ue_mpw = mail_demo_aktiv($pdo) ? (mail_demo_offen() ? 'demo' : null) : mail_pw_holen();
     if ($ue_mpw !== null) {
         [$mh, $mp] = mail_imap_ziel();
         $mc = mail_client($pdo);
         if ($mc->verbinden($mh, $mp) && $mc->anmelden((string)$current_user['membership_number'], $ue_mpw)) {
             $mw = $ue_mf['fm'] === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', (string)$ue_mf['f'])), 'strlen'));
-            $ue_mliste = $mc->letzte($mc->inbox_oeffnen(), $ue_mx, $mw, $ue_mf['fm'] !== 'nur', !empty($ue_mf['u']), !empty($ue_mf['b']));
+            $ue_gesamt = $mc->inbox_oeffnen();
+            if ($ue_ki_ok) $ue_ki = mail_ki_cache_sicht($pdo, $mc, $ue_gesamt, $current_user, $mw, $ue_mf['fm'] !== 'nur');   // nur Zwischenspeicher, kein KI-Aufruf
+            else $ue_mliste = $mc->letzte($ue_gesamt, $ue_mx, $mw, $ue_mf['fm'] !== 'nur', !empty($ue_mf['u']), !empty($ue_mf['b']));
             $mc->schliessen();
         } else { $ue_mfehler = $mc->fehler ?: 'Postfach nicht erreichbar.'; }
     }
@@ -51,6 +57,28 @@ if ($ue_mail_an):
         <p style="margin:0;color:#555;">Das Postfach ist noch nicht geöffnet. <a href="?tab=mail">Passwort eingeben</a>, dann erscheinen hier deine neuesten Mails.</p>
     <?php elseif ($ue_mfehler): ?>
         <p style="margin:0;color:#c62828;"><?= htmlspecialchars($ue_mfehler) ?> <a href="?tab=mail">Zum Mail-Tab</a></p>
+    <?php elseif ($ue_ki !== null): ?>
+        <?php if ($ue_ki['gruppe1']): ?>
+        <p style="margin:0 0 6px;color:#555;">Bei diesen Mails wartet vielleicht jemand auf eine Rückmeldung:</p>
+        <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;overflow-wrap:anywhere;word-break:break-word;"><colgroup><col style="width:28%"><col><col style="width:20%"></colgroup>
+        <?php foreach (array_slice($ue_ki['gruppe1'], 0, 10) as $m): ?>
+            <tr style="border-top:1px solid #eee;<?= $m['neu'] ? 'font-weight:bold;' : '' ?>">
+                <td style="padding:5px;"><?= htmlspecialchars($m['absender']) ?></td>
+                <td style="padding:5px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>"><?= htmlspecialchars($m['betreff'] ?: '(ohne Betreff)') ?></a><?php if ($m['kurz'] !== ''): ?><div style="font-weight:normal;color:#666;font-size:12px;"><?= htmlspecialchars($m['kurz']) ?></div><?php endif; ?></td>
+                <td style="padding:5px;font-size:12px;font-weight:normal;"><?= htmlspecialchars($m['mail_datum'] ? date('d.m. H:i', strtotime($m['mail_datum'])) : '') ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </table>
+        <?php if (count($ue_ki['gruppe1']) > 10): ?><p style="margin:6px 0 0;font-size:13px;color:#555;">und <?= count($ue_ki['gruppe1']) - 10 ?> weitere im Tab Mails.</p><?php endif; ?>
+        <?php elseif ($ue_ki['neu'] === 0): ?>
+        <p style="margin:0;color:#555;">Im Moment wartet laut Einordnung keine Mail auf eine Rückmeldung.</p>
+        <?php endif; ?>
+        <?php if ($ue_ki['neu'] > 0): ?>
+        <form method="post" action="?tab=mail" style="margin:8px 0 0;"><input type="hidden" name="csrf" value="<?= htmlspecialchars(mail_csrf()) ?>"><input type="hidden" name="aktion" value="ki_ueberblick">
+            <span style="font-size:13px;color:#555;"><?= (int)$ue_ki['neu'] ?> neue Mail<?= $ue_ki['neu'] === 1 ? '' : 's' ?> noch nicht eingeordnet.</span>
+            <button type="submit" class="btn" style="padding:3px 10px;font-size:13px;margin-left:6px;">Jetzt einordnen</button></form>
+        <?php endif; ?>
+        <p style="margin:8px 0 0;font-size:12px;color:#777;"><?php if ($ue_ki['info'] > 0): ?><?= (int)$ue_ki['info'] ?> weitere offene Mail<?= $ue_ki['info'] === 1 ? '' : 's' ?> ohne erwartete Reaktion. <?php endif; ?>Die ausführliche Liste steht im <a href="?tab=mail">Tab Mails</a>.<?= $ue_ki_modus === 'demo' ? ' (Demo: Einordnung simuliert.)' : ' Einordnung durch eine KI – bei Wichtigem bitte im Original nachlesen.' ?></p>
     <?php elseif (!$ue_mliste): ?>
         <p style="margin:0;color:#777;">Keine Mails (mit dem aktuellen Filter).</p>
     <?php else: ?>
@@ -64,7 +92,7 @@ if ($ue_mail_an):
         <?php endforeach; ?>
         </table>
         <?php if (count($ue_mliste) >= $ue_mx): ?><p style="margin:8px 0 0;"><a href="?tab=uebersicht&amp;mx=<?= $ue_mx + 10 ?>">10 weitere Mails anzeigen</a></p><?php endif; ?>
-        <p style="margin:8px 0 0;font-size:12px;color:#777;">Filter wie im Mail-Tab eingestellt (dort änderbar).</p>
+        <p style="margin:8px 0 0;font-size:12px;color:#777;">Filter wie im Mail-Tab eingestellt (dort änderbar).<?= $ue_ki_modus !== '' ? ' Im <a href="?tab=mail">Tab Mails</a> lässt sich der KI-Überblick einschalten: dann erscheinen hier nur noch die Mails, bei denen eine Reaktion erwartet wird.' : '' ?></p>
     <?php endif; ?>
 </div>
 <?php endif; ?>

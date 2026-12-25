@@ -14,6 +14,14 @@ $ml_ok = $ml_mnr !== '' && darf($current_user, 'mail.lesen');
 
 $ml_demo = mail_demo_aktiv($pdo);
 $ml_pw = $ml_ok ? ($ml_demo ? (mail_demo_offen() ? 'demo' : null) : mail_pw_holen()) : null;
+$ml_fmid = (int)($current_user['member_id'] ?? 0);
+if (!empty($_GET['fr'])) mail_filter_loeschen($pdo, $ml_fmid);   // "Standardfilter": persönlichen Filter verwerfen
+elseif (!isset($_GET['f']) && ($ml_gesp = mail_filter_laden($pdo, $ml_fmid))) {   // ohne Angabe in der Adresse: zuletzt mit "Filtern" gespeicherten Filter verwenden
+    $_GET['f'] = $ml_gesp['f']; $_GET['fm'] = $ml_gesp['fm'];
+    if ($ml_gesp['u']) $_GET['u'] = '1';
+    if ($ml_gesp['b']) $_GET['b'] = '1';
+    if (!isset($_GET['x'])) $_GET['x'] = $ml_gesp['x'];
+}
 $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
@@ -22,6 +30,7 @@ $ml_fm = (string)($_GET['fm'] ?? 'aus'); if (!in_array($ml_fm, ['aus', 'nur', 'o
 $ml_ausblenden = ($ml_fm !== 'nur');
 $ml_ungelesen = !empty($_GET['u']);
 $ml_unbeantwortet = !empty($_GET['b']);
+if (!empty($_GET['fs'])) mail_filter_speichern($pdo, $ml_fmid, $ml_filter, $ml_fm, $ml_ungelesen, $ml_unbeantwortet, $ml_x);   // Klick auf "Filtern": dauerhaft merken
 $ml_woerter = $ml_fm === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
 $_SESSION['mail_filter'] = ['f' => $ml_filter, 'fm' => $ml_fm, 'u' => $ml_ungelesen, 'b' => $ml_unbeantwortet];   // Filter der Mails auf der Übersichtsseite übernehmen
 $ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '') . ($ml_unbeantwortet ? '&b=1' : '');   // Filter in Links mitführen
@@ -100,6 +109,7 @@ if ($ml_pw !== null) {
     </details>
     <form method="get" style="margin:0 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px;">
         <input type="hidden" name="tab" value="mail">
+        <input type="hidden" name="fs" value="1">
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;flex:1 1 100%;">Absender/Betreff enthält
             <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="40" style="flex:1;min-width:0;width:auto;padding:3px 5px;margin:0;"></label>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;">Letzte <select name="x" onchange="this.form.submit()" style="width:auto;padding:3px;margin:0;"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails</label>
@@ -107,7 +117,7 @@ if ($ml_pw !== null) {
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="u" value="1" style="width:auto;margin:0;"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="b" value="1" style="width:auto;margin:0;"<?= $ml_unbeantwortet ? ' checked' : '' ?>> nur unbeantwortete</label>
         <button type="submit" class="btn" style="padding:4px 12px;width:auto;">Filtern</button>
-        <a href="?tab=mail&amp;x=<?= $ml_x ?>">Standardfilter</a>
+        <a href="?tab=mail&amp;x=<?= $ml_x ?>&amp;fr=1" title="persönlichen Filter verwerfen">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">🔄 aktualisieren</a>
     </form>
     <?php if ($ml_ki_modus === '' && !empty($current_user['is_admin'])): ?>
