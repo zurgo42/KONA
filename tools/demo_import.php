@@ -283,7 +283,7 @@ if ($demo_profil !== 'aktuell') {
             <li>svdocuments (Alle Dokumente & Download-Historie)</li>
             <li>svevents (Kalender), svnotifications, svcollab_texts, svconfig (Admin-Einstellungen), svressorts</li>
             <li>Anträge/Beschlüsse/Ressorts laut config (TABLE_ANTRAEGE usw.), Feedback und das Aktions-Protokoll</li>
-            <li><strong>Datenschutz:</strong> svmail_queue, svmail_notifications, svpush_subscriptions, svexternal_access_log, svaudit_log, svadmin_log,
+            <li><strong>Datenschutz:</strong> svmail_queue, svmail_notifications, svmail_ki, svmail_ki_einwilligung, svpush_subscriptions, svexternal_access_log, svaudit_log, svadmin_log,
                 svdocument_downloads, svvote_reminders, svcollab_text_locks und protokoll werden geleert und <em>nie</em> importiert</li>
             <li>...und alle weiteren sv*-Tabellen; die Tabelle berechtigte wird (nur Standalone) aus svmembers neu abgeleitet</li>
         </ul>
