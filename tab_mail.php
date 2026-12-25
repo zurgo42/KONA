@@ -77,23 +77,26 @@ if ($ml_pw !== null) {
         <div style="white-space:pre-wrap;word-wrap:break-word;border-top:1px solid #eee;padding-top:12px;"><?= htmlspecialchars($ml_mail['text'] !== '' ? $ml_mail['text'] : '(kein Textinhalt)') ?></div>
     </div>
 <?php elseif ($ml_liste !== null): ?>
-    <?php if ($ml_demo): ?><p style="background:#e3f2fd;border-left:4px solid #1976d2;padding:6px 12px;font-size:13px;">Demo-Postfach: Beispielmails, kein echter Mailserver.</p><?php endif; ?>
-    <p style="background:#fff8e1;border-left:4px solid #f9c01e;padding:8px 12px;font-size:13px;color:#555;">
-        Hinweis: Mails werden hier nur als reiner Text angezeigt. HTML-Mails werden vereinfacht (Skripte, Bilder und Formatierungen entfallen, Links sind nicht klickbar),
-        Anhänge werden nur genannt und lassen sich hier nicht öffnen – dafür bitte das Mailprogramm nutzen.
-        Als gelesen gilt nur, was im Mailprogramm geöffnet wurde – das Öffnen hier in KONA markiert eine Mail nicht als gelesen.
-    </p>
-    <form method="get" style="margin-bottom:12px;">
+    <?php if ($ml_demo): ?><p style="background:#e3f2fd;border-left:4px solid #1976d2;padding:4px 12px;margin:0 0 6px;font-size:13px;">Demo-Postfach: Beispielmails, kein echter Mailserver.</p><?php endif; ?>
+    <details style="margin:0 0 8px;font-size:13px;color:#555;">
+        <summary style="cursor:pointer;">Hinweis zur Anzeige (Klartext, Anhänge, „gelesen“)</summary>
+        <p style="background:#fff8e1;border-left:4px solid #f9c01e;padding:6px 12px;margin:4px 0 0;">
+            Mails werden hier nur als reiner Text angezeigt. HTML-Mails werden vereinfacht (Skripte, Bilder und Formatierungen entfallen, Links sind nicht klickbar),
+            Anhänge werden nur genannt und lassen sich hier nicht öffnen – dafür bitte das Mailprogramm nutzen.
+            Als gelesen gilt nur, was im Mailprogramm geöffnet wurde – das Öffnen hier in KONA markiert eine Mail nicht als gelesen.
+        </p>
+    </details>
+    <form method="get" style="margin:0 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px;">
         <input type="hidden" name="tab" value="mail">
-        Letzte <select name="x" onchange="this.form.submit()"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails
-        &nbsp; Absender/Betreff enthält
-        <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="26" style="padding:4px;">
-        <select name="fm"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_fm === 'nur' ? ' selected' : '' ?>>→ nur diese zeigen</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
-        <label style="font-weight:normal;margin-left:8px;"><input type="checkbox" name="u" value="1"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
-        <label style="font-weight:normal;margin-left:8px;"><input type="checkbox" name="b" value="1"<?= $ml_unbeantwortet ? ' checked' : '' ?>> nur unbeantwortete</label>
-        <button type="submit" class="btn" style="padding:4px 12px;">Filtern</button>
-        <a href="?tab=mail&amp;x=<?= $ml_x ?>" style="margin-left:8px;font-size:13px;">Standardfilter</a>
-        <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>" style="margin-left:12px;">🔄 aktualisieren</a>
+        <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;">Letzte <select name="x" onchange="this.form.submit()" style="width:auto;padding:3px;margin:0;"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails</label>
+        <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;">Absender/Betreff enthält
+            <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="22" style="width:auto;padding:3px 5px;margin:0;"></label>
+        <select name="fm" style="width:auto;padding:3px;margin:0;"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_fm === 'nur' ? ' selected' : '' ?>>→ nur diese zeigen</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
+        <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="u" value="1" style="width:auto;margin:0;"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
+        <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="b" value="1" style="width:auto;margin:0;"<?= $ml_unbeantwortet ? ' checked' : '' ?>> nur unbeantwortete</label>
+        <button type="submit" class="btn" style="padding:4px 12px;width:auto;">Filtern</button>
+        <a href="?tab=mail&amp;x=<?= $ml_x ?>">Standardfilter</a>
+        <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">🔄 aktualisieren</a>
     </form>
     <?php if ($ml_ki_modus !== ''): ?>
     <form method="post" action="?tab=mail<?= htmlspecialchars($ml_fq) ?>" style="margin-bottom:12px;"<?= $ml_ki_modus === 'live' ? ' onsubmit="return confirm(\'Absender, Betreff und der Anfang neuer Mails werden zur Einordnung an einen externen KI-Dienst übermittelt. Fortfahren?\')"' : '' ?>>
