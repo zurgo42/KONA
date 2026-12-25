@@ -292,34 +292,35 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
     $h = fn($s) => htmlspecialchars((string)$s);
     $zeile = function (array $z) use ($h) {
         $d = $z['mail_datum'] ? date('d.m.Y H:i', strtotime($z['mail_datum'])) : '';
-        return '<div style="padding:8px 0;border-top:1px solid #eee;">'
+        return '<div style="padding:5px 0;border-top:1px solid #eee;">'
             . '<div><strong>' . $h($z['absender']) . '</strong> · ' . $h($z['betreff']) . ' <span style="color:#888;font-size:12px;">(' . $h($d) . ' · ' . ($z['neu'] ? 'neu' : 'gelesen') . ')</span></div>'
-            . ($z['kurz'] !== '' ? '<div style="color:#555;font-size:13px;margin:2px 0 4px;">' . $h($z['kurz']) . '</div>' : '')
-            . '<label style="font-weight:normal;font-size:13px;margin-right:16px;"><input type="checkbox" name="todo[]" value="' . $h($z['msgkey']) . '"> Als Aufgabe für später in meine ToDo-Liste einstellen</label>'
-            . '<label style="font-weight:normal;font-size:13px;"><input type="checkbox" name="weg[]" value="' . $h($z['msgkey']) . '"> Keine Antwort erforderlich – künftig nicht mehr zeigen</label></div>';
+            . ($z['kurz'] !== '' ? '<div style="color:#555;font-size:13px;margin:1px 0 2px;">' . $h($z['kurz']) . '</div>' : '')
+            . '<div style="display:flex;flex-wrap:wrap;gap:2px 18px;">'
+            . '<label style="font-weight:normal;font-size:13px;margin:0;"><input type="checkbox" name="todo[]" value="' . $h($z['msgkey']) . '"> Als Aufgabe für später in meine ToDo-Liste einstellen</label>'
+            . '<label style="font-weight:normal;font-size:13px;margin:0;"><input type="checkbox" name="weg[]" value="' . $h($z['msgkey']) . '"> Keine Antwort erforderlich – künftig nicht mehr zeigen</label></div></div>';
     };
     $o = '<div style="background:white;border-left:4px solid #1976d2;padding:12px 16px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:14px;">';
     $o .= '<strong>✨ Überblick: ungelesen oder noch nicht beantwortet</strong>';
     if ($modus === 'demo') $o .= '<div style="font-size:12px;color:#888;">Demo: Die Einordnung wird simuliert, es kommt keine KI zum Einsatz.</div>';
     if ($meldung !== '') $o .= '<p style="color:#2e7d32;margin:8px 0 0;">' . $h($meldung) . '</p>';
     if ($u['fehler'] !== '') $o .= '<p style="color:#c62828;">' . $h($u['fehler']) . '</p>';
+    if ($u['gruppe1']) {
+        $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin:6px 0 0;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_ueberblick"><input type="hidden" name="sortieren" value="1">'
+            . '<button type="submit" class="btn" style="padding:6px 14px;">Zu beantwortende Mails nach Bedeutung sortieren und die Mail zeigen, die ich mir am ehesten anschauen sollte</button></form>';
+    }
     if (!$u['gruppe1'] && !$u['gruppe2'] && $u['fehler'] === '') $o .= '<p style="margin:8px 0 0;">Im Moment ist hier nichts offen – alle Mails sind gelesen, beantwortet oder ausgeblendet.</p>';
     $o .= '<form method="post" action="?tab=mail' . $h($fq) . '"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_uebernehmen"><input type="hidden" name="sortieren" value="' . ($sortiert ? 1 : 0) . '">';
     if ($u['gruppe1']) {
-        $o .= '<h4 style="margin:12px 0 2px;">Hier wartet vielleicht jemand auf eine Rückmeldung (' . count($u['gruppe1']) . ')</h4>';
+        $o .= '<h4 style="margin:8px 0 2px;">Hier wartet vielleicht jemand auf eine Rückmeldung (' . count($u['gruppe1']) . ')</h4>';
         if ($u['begruendung'] !== '') $o .= '<div style="font-size:13px;color:#555;margin-bottom:4px;">Reihenfolge nach Bedeutung. ' . $h($u['begruendung']) . '</div>';
         foreach ($u['gruppe1'] as $z) $o .= $zeile($z);
     }
     if ($u['gruppe2']) {
-        $o .= '<h4 style="margin:14px 0 2px;">Keine Antwort erforderlich (' . count($u['gruppe2']) . ')</h4>';
+        $o .= '<h4 style="margin:10px 0 2px;">Keine Antwort erforderlich (' . count($u['gruppe2']) . ')</h4>';
         foreach ($u['gruppe2'] as $z) $o .= $zeile($z);
     }
-    if ($u['gruppe1'] || $u['gruppe2']) $o .= '<p style="margin:12px 0 0;"><button type="submit" class="btn" style="padding:6px 14px;">Auswahl übernehmen</button></p>';
+    if ($u['gruppe1'] || $u['gruppe2']) $o .= '<p style="margin:8px 0 0;"><button type="submit" class="btn" style="padding:6px 14px;">Auswahl übernehmen</button></p>';
     $o .= '</form>';
-    if ($u['gruppe1']) {
-        $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:10px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_ueberblick"><input type="hidden" name="sortieren" value="1">'
-            . '<button type="submit" class="btn" style="padding:6px 14px;">Zu beantwortende Mails nach Bedeutung sortieren und die Mail zeigen, die ich mir am ehesten anschauen sollte</button></form>';
-    }
     if ($u['neu_ausgewertet'] > 0) $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">' . $u['neu_ausgewertet'] . ' neue Mail' . ($u['neu_ausgewertet'] === 1 ? '' : 's') . ' ausgewertet; bereits Ausgewertetes wird nicht erneut bearbeitet.</p>';
     if ($u['rest'] > 0) $o .= '<p style="margin:4px 0 0;font-size:12px;color:#888;">Weitere ' . $u['rest'] . ' neue Mails folgen beim nächsten Klick auf „Überblick“.</p>';
     if ($modus === 'live') $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">Von einer KI eingeordnet – bei Wichtigem bitte im Original nachlesen. Zur Einordnung werden Absender, Betreff und Anfang neuer Mails an einen externen KI-Dienst übermittelt.</p>';
