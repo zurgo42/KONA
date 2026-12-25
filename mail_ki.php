@@ -23,6 +23,7 @@
 const MAIL_KI_MAX_MAILS = 50;      // so viele offene Mails zeigt der Überblick höchstens
 const MAIL_KI_MAX_NEU = 15;        // so viele neue Mails werden je Klick ausgewertet (der Rest beim nächsten Klick)
 const MAIL_KI_MAX_ZEICHEN = 1200;  // je Mail nur der Anfang des Textes
+const MAIL_KI_TEXT_VERSION = 1;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
 
 function mail_ki_modus($pdo, array $user = []): string {
     if (mail_demo_aktiv($pdo)) return 'demo';
@@ -50,6 +51,15 @@ function mail_ki_tabelle($pdo): void {
         last_seen DATE NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uk_member_msg (member_id, msgkey)
+    ) DEFAULT CHARSET=utf8mb4");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS svmail_ki_einwilligung (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        member_id INT NOT NULL,
+        text_version INT NOT NULL,
+        modus VARCHAR(10) NOT NULL DEFAULT '',
+        zugestimmt_am DATETIME NOT NULL,
+        widerrufen_am DATETIME NULL,
+        INDEX idx_member (member_id)
     ) DEFAULT CHARSET=utf8mb4");
     $ok = true;
 }
@@ -324,6 +334,9 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
     if ($u['neu_ausgewertet'] > 0) $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">' . $u['neu_ausgewertet'] . ' neue Mail' . ($u['neu_ausgewertet'] === 1 ? '' : 's') . ' ausgewertet; bereits Ausgewertetes wird nicht erneut bearbeitet.</p>';
     if ($u['rest'] > 0) $o .= '<p style="margin:4px 0 0;font-size:12px;color:#888;">Weitere ' . $u['rest'] . ' neue Mails folgen beim nächsten Klick auf „Überblick“.</p>';
     if ($modus === 'live') $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">Von einer KI eingeordnet – bei Wichtigem bitte im Original nachlesen. Zur Einordnung werden Absender, Betreff und Anfang neuer Mails an einen externen KI-Dienst übermittelt.</p>';
+    $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:10px;font-size:12px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_widerruf">'
+        . '<label style="font-weight:normal;margin-right:8px;"><input type="checkbox" name="loeschen" value="1" checked> gespeicherte Kurzfassungen mit löschen</label>'
+        . '<button type="submit" class="btn secondary" style="padding:2px 10px;font-size:12px;">Einwilligung widerrufen</button></form>';
     $o .= '</div>';
     if ($u['top']) {
         $t = $u['top'];
@@ -332,5 +345,45 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
             . '<h3 style="margin:8px 0 2px;">' . $h($t['betreff']) . '</h3><div style="color:#555;font-size:13px;">Von: ' . $h($t['absender']) . ($t['datum'] ? ' · ' . $h($t['datum']) : '') . '</div>'
             . '<div style="white-space:pre-wrap;word-wrap:break-word;border-top:1px solid #eee;margin-top:8px;padding-top:8px;">' . $h($t['text'] !== '' ? $t['text'] : '(kein Textinhalt)') . '</div></div>';
     }
+    return $o;
+}
+
+// ------------------------------------------------------------- Einwilligung
+
+/** Liegt für dieses Mitglied eine gültige (nicht widerrufene, zur aktuellen Textfassung gehörende) Einwilligung vor? */
+function mail_ki_einwilligung_ok($pdo, int $mid): bool {
+    mail_ki_tabelle($pdo);
+    $st = $pdo->prepare("SELECT 1 FROM svmail_ki_einwilligung WHERE member_id = ? AND text_version = ? AND widerrufen_am IS NULL LIMIT 1");
+    $st->execute([$mid, MAIL_KI_TEXT_VERSION]);
+    return (bool)$st->fetchColumn();
+}
+
+function mail_ki_einwilligung_geben($pdo, int $mid, string $modus): void {
+    mail_ki_tabelle($pdo);
+    $pdo->prepare("UPDATE svmail_ki_einwilligung SET widerrufen_am = NOW() WHERE member_id = ? AND widerrufen_am IS NULL")->execute([$mid]);   // alte Fassung beenden
+    $pdo->prepare("INSERT INTO svmail_ki_einwilligung (member_id, text_version, modus, zugestimmt_am) VALUES (?, ?, ?, NOW())")->execute([$mid, MAIL_KI_TEXT_VERSION, $modus]);
+}
+
+function mail_ki_einwilligung_widerrufen($pdo, int $mid, bool $loeschen): void {
+    mail_ki_tabelle($pdo);
+    $pdo->prepare("UPDATE svmail_ki_einwilligung SET widerrufen_am = NOW() WHERE member_id = ? AND widerrufen_am IS NULL")->execute([$mid]);
+    if ($loeschen) $pdo->prepare("DELETE FROM svmail_ki WHERE member_id = ?")->execute([$mid]);
+}
+
+/** Einwilligungsseite (Entwurf des Textes: bitte datenschutzrechtlich prüfen lassen) */
+function mail_ki_einwilligung_html(string $csrf, string $modus, string $fq): string {
+    $h = fn($s) => htmlspecialchars((string)$s);
+    $o = '<div style="background:white;border-left:4px solid #1976d2;padding:12px 16px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:14px;max-width:760px;">';
+    $o .= '<strong>✨ Mail-Überblick mit KI: Einwilligung</strong>';
+    if ($modus === 'demo') $o .= '<div style="font-size:12px;color:#888;">Demo: So sieht die Abfrage im Echtbetrieb aus. In der Demo wird keine KI eingesetzt und nichts übermittelt.</div>';
+    $o .= '<p style="margin:8px 0 4px;">Der Überblick hilft dir, ungelesene und noch nicht beantwortete Mails zu ordnen. Dafür gilt:</p><ul style="margin:0 0 8px 18px;padding:0;font-size:14px;">'
+        . '<li>Für <strong>neue</strong> Mails werden Absender, Betreff und der Anfang des Textes an einen externen KI-Dienst (Anthropic) übermittelt und dort ausgewertet. Bereits ausgewertete Mails werden nicht erneut übermittelt.</li>'
+        . '<li>In KONA gespeichert werden je Mail nur Absender, Betreff, Datum und eine kurze KI-Beschreibung, nicht der Mailtext.</li>'
+        . '<li>Die Einordnung kann Fehler enthalten. Bei Wichtigem bitte im Original nachlesen.</li>'
+        . '<li>Die Teilnahme ist freiwillig. Du kannst die Einwilligung jederzeit im Überblick widerrufen und deine gespeicherten Kurzfassungen löschen lassen. Dein Postfach selbst wird nie verändert.</li>'
+        . '<li>Auch Absender deiner Mails sind betroffen. Bitte nutze die Funktion nur für dein eigenes Mensa-Postfach.</li></ul>';
+    $o .= '<form method="post" action="?tab=mail' . $h($fq) . '"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_zustimmen">'
+        . '<label style="font-weight:normal;"><input type="checkbox" name="einwilligung" value="1" required> Ich willige ein, dass meine neuen Mails wie beschrieben mit Hilfe einer KI ausgewertet werden.</label>'
+        . '<p style="margin:8px 0 0;"><button type="submit" class="btn" style="padding:6px 14px;">Zustimmen und Überblick erstellen</button></p></form></div>';
     return $o;
 }
