@@ -110,6 +110,9 @@ if ($ml_pw !== null) {
         <a href="?tab=mail&amp;x=<?= $ml_x ?>">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">🔄 aktualisieren</a>
     </form>
+    <?php if ($ml_ki_modus === '' && !empty($current_user['is_admin'])): ?>
+    <p style="font-size:12px;color:#888;margin:0 0 8px;">Nur für Admins sichtbar – KI-Überblick nicht verfügbar: <?= htmlspecialchars(mail_ki_grund($pdo, $current_user)) ?></p>
+    <?php endif; ?>
     <?php if ($ml_ki_modus !== ''): ?>
     <form method="post" action="?tab=mail<?= htmlspecialchars($ml_fq) ?>" style="margin-bottom:12px;">
         <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">

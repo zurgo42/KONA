@@ -47,6 +47,20 @@ function mail_ki_modus($pdo, array $user = []): string {
     return 'live';
 }
 
+/** Warum ist der KI-Überblick für diese Person nicht verfügbar? (nur als Hinweis für Admins; leer = verfügbar) */
+function mail_ki_grund($pdo, array $user): string {
+    if (mail_ki_modus($pdo, $user) !== '') return '';
+    if (!mail_ki_konfig_ok()) {
+        return mail_ki_format() === 'openai'
+            ? 'In der config.php fehlen MAIL_KI_URL und/oder MAIL_KI_MODEL (Anbieter „openai“).'
+            : 'In der config.php fehlt MAIL_KI_API_KEY (oder er ist leer) – bzw. die config.php, die dieser Server lädt, enthält die Zeile nicht.';
+    }
+    if (!function_exists('darf') || !darf($user, 'mail.ki')) return 'Dir fehlt das Recht „mail.ki“ (Vorgabe: Stufe 15–99; im Admin unter Rechte einstellbar).';
+    $erlaubt = array_filter(array_map('strtolower', array_map('trim', explode(',', defined('MAIL_KI_NUTZER') ? (string)MAIL_KI_NUTZER : ''))));
+    if ($erlaubt) return 'MAIL_KI_NUTZER ist gesetzt und enthält deine in KONA hinterlegte E-Mail-Adresse („' . ($user['email'] ?? '') . '“) nicht. Leer lassen hebt die Einschränkung auf.';
+    return 'Grund unbekannt.';
+}
+
 function mail_ki_tabelle($pdo): void {
     static $ok = false;
     if ($ok) return;
