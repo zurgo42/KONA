@@ -147,6 +147,13 @@ define('MAIL_KI_API_KEY', '');
 // Optional zusaetzliche Einschraenkung zur Erprobung: nur diese E-Mail-Adressen (mehrere mit Komma). Leer = keine Einschraenkung.
 define('MAIL_KI_NUTZER', '');
 // define('MAIL_KI_MODEL', 'claude-haiku-5-5');
+// Anderer Anbieter ueber eine Schnittstelle im OpenAI-Format (auch viele weitere Anbieter und lokale Server bieten sie an).
+// Vorgabe ist 'anthropic'. Bei 'openai' sind MAIL_KI_URL und MAIL_KI_MODEL Pflicht, der Schluessel ist optional (z. B. lokaler Server).
+// define('MAIL_KI_ANBIETER', 'openai');
+// define('MAIL_KI_URL', 'https://api.openai.com/v1');        // Basisadresse oder volle Adresse bis /chat/completions
+// define('MAIL_KI_MODEL', 'gpt-4o-mini');
+// define('MAIL_KI_ANBIETER_NAME', 'OpenAI, L.L.C. (USA)');   // erscheint im Einwilligungstext
+// define('MAIL_KI_ANBIETER_ORT', 'USA');                     // Standort der Verarbeitung, erscheint im Einwilligungstext
 
 // ============= SMTP-EINSTELLUNGEN (nur für MAIL_BACKEND='phpmailer') =============
 // Nur relevant wenn PHPMailer installiert ist (composer require phpmailer/phpmailer)

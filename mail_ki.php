@@ -25,9 +25,22 @@ const MAIL_KI_MAX_NEU = 15;        // so viele neue Mails werden je Klick ausgew
 const MAIL_KI_MAX_ZEICHEN = 1200;  // je Mail nur der Anfang des Textes
 const MAIL_KI_TEXT_VERSION = 2;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
 
+/** Schnittstelle laut config.php: 'anthropic' (Vorgabe) oder 'openai' (Format "chat/completions", auch von vielen anderen Anbietern und lokalen Servern angeboten) */
+function mail_ki_format(): string {
+    return defined('MAIL_KI_ANBIETER') && strtolower(trim((string)MAIL_KI_ANBIETER)) === 'openai' ? 'openai' : 'anthropic';
+}
+
+/** Ist die KI-Anbindung in der config.php vollständig? anthropic: Schlüssel; openai: Adresse und Modell (Schlüssel optional, z. B. bei lokalem Server) */
+function mail_ki_konfig_ok(): bool {
+    if (mail_ki_format() === 'openai') {
+        return defined('MAIL_KI_URL') && trim((string)MAIL_KI_URL) !== '' && defined('MAIL_KI_MODEL') && trim((string)MAIL_KI_MODEL) !== '';
+    }
+    return defined('MAIL_KI_API_KEY') && MAIL_KI_API_KEY !== '';
+}
+
 function mail_ki_modus($pdo, array $user = []): string {
     if (mail_demo_aktiv($pdo)) return 'demo';
-    if (!defined('MAIL_KI_API_KEY') || MAIL_KI_API_KEY === '') return '';
+    if (!mail_ki_konfig_ok()) return '';
     if (!function_exists('darf') || !darf($user, 'mail.ki')) return '';
     $erlaubt = array_filter(array_map('strtolower', array_map('trim', explode(',', defined('MAIL_KI_NUTZER') ? (string)MAIL_KI_NUTZER : ''))));
     if ($erlaubt && !in_array(strtolower(trim((string)($user['email'] ?? ''))), $erlaubt, true)) return '';
@@ -66,29 +79,46 @@ function mail_ki_tabelle($pdo): void {
 
 // ------------------------------------------------------------------ KI-Aufruf
 
-/** Ruft die Claude API auf; gibt [Text, Fehler] zurück. Denkphase aus (sonst kann sie die Antwort aufbrauchen). */
-function mail_ki_api(string $system, string $nutzer, int $max = 4000): array {
-    $payload = [
-        'model' => defined('MAIL_KI_MODEL') && MAIL_KI_MODEL !== '' ? MAIL_KI_MODEL : 'claude-haiku-5-5',
-        'max_tokens' => $max,
-        'system' => $system,
-        'messages' => [['role' => 'user', 'content' => $nutzer]],
-        'thinking' => ['type' => 'disabled'],
-    ];
+/**
+ * Ruft den KI-Dienst auf (Schnittstelle laut MAIL_KI_ANBIETER); gibt [Text, Fehler] zurück.
+ * $diag (optional) erhält Einzelheiten für Testwerkzeuge: format, code, roh (Antwort, gekürzt), stop.
+ */
+function mail_ki_api(string $system, string $nutzer, int $max = 4000, ?array &$diag = null): array {
+    $format = mail_ki_format();
+    $key = defined('MAIL_KI_API_KEY') ? (string)MAIL_KI_API_KEY : '';
+    $modell = defined('MAIL_KI_MODEL') && MAIL_KI_MODEL !== '' ? (string)MAIL_KI_MODEL : 'claude-haiku-5-5';
+    if ($format === 'openai') {
+        $url = rtrim(trim((string)MAIL_KI_URL), '/');
+        if (strpos($url, '/chat/completions') === false) $url .= '/chat/completions';
+        $payload = ['model' => $modell, 'max_tokens' => $max, 'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $nutzer]]];
+        $kopf = ['content-type: application/json'] + ($key !== '' ? [1 => 'Authorization: Bearer ' . $key] : []);
+    } else {
+        $url = 'https://api.anthropic.com/v1/messages';
+        $payload = ['model' => $modell, 'max_tokens' => $max, 'system' => $system, 'messages' => [['role' => 'user', 'content' => $nutzer]], 'thinking' => ['type' => 'disabled']];
+        $kopf = ['content-type: application/json', 'x-api-key: ' . $key, 'anthropic-version: 2023-06-01'];
+    }
     $antwort = false; $code = 0;
     for ($versuch = 0; $versuch < 2; $versuch++) {
-        $ch = curl_init('https://api.anthropic.com/v1/messages');
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60,
-            CURLOPT_HTTPHEADER => ['content-type: application/json', 'x-api-key: ' . MAIL_KI_API_KEY, 'anthropic-version: 2023-06-01']]);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE), CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 90, CURLOPT_HTTPHEADER => $kopf]);
         $antwort = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);
-        if ($code === 400 && isset($payload['thinking'])) { unset($payload['thinking']); continue; }   // Einstellung nicht unterstützt: ohne sie wiederholen
+        if ($code === 400 && $format === 'anthropic' && isset($payload['thinking'])) { unset($payload['thinking']); continue; }   // Einstellung nicht unterstützt: ohne sie wiederholen
+        if ($code === 400 && $format === 'openai' && isset($payload['max_tokens'])) { unset($payload['max_tokens']); $payload['max_completion_tokens'] = $max; continue; }   // neuere Modelle: anderer Parametername
         break;
     }
     $j = is_string($antwort) ? json_decode($antwort, true) : null;
-    $text = '';
-    foreach (($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $text .= ($blk['text'] ?? '');
+    $text = ''; $stop = '';
+    if ($format === 'openai') {
+        $c0 = $j['choices'][0] ?? [];
+        $text = is_string($c0['message']['content'] ?? null) ? $c0['message']['content'] : '';
+        $stop = (string)($c0['finish_reason'] ?? '');
+    } else {
+        foreach (($j['content'] ?? []) as $blk) if (($blk['type'] ?? '') === 'text') $text .= ($blk['text'] ?? '');
+        $stop = (string)($j['stop_reason'] ?? '');
+    }
+    $diag = ['format' => $format, 'url' => $url, 'modell' => $modell, 'code' => $code, 'stop' => $stop, 'roh' => is_string($antwort) ? substr($antwort, 0, 1500) : '', 'api_fehler' => (string)($j['error']['message'] ?? '')];
     if ($code !== 200 || trim($text) === '') {
         error_log('mail_ki: HTTP ' . $code . ' ' . (is_string($antwort) ? substr($antwort, 0, 300) : 'keine Antwort'));
         return ['', 'Die Auswertung ist gerade nicht möglich. Bitte später noch einmal versuchen.'];
@@ -370,10 +400,18 @@ function mail_ki_einwilligung_widerrufen($pdo, int $mid, bool $loeschen): void {
     if ($loeschen) $pdo->prepare("DELETE FROM svmail_ki WHERE member_id = ?")->execute([$mid]);
 }
 
-/** Konkreter Anbieter für Einwilligungstext und Hinweise: [Firma, Dienst, Modell] */
+/** Konkreter Anbieter für Einwilligungstext und Hinweise: [firma, dienst, modell, ort_satz, kurz] */
 function mail_ki_anbieter(): array {
-    $modell = defined('MAIL_KI_MODEL') && MAIL_KI_MODEL !== '' ? MAIL_KI_MODEL : 'claude-haiku-5-5';
-    return ['firma' => 'Anthropic, PBC (San Francisco, USA)', 'dienst' => 'Claude API', 'modell' => $modell, 'kurz' => 'Anthropic'];
+    $modell = defined('MAIL_KI_MODEL') && MAIL_KI_MODEL !== '' ? (string)MAIL_KI_MODEL : 'claude-haiku-5-5';
+    if (mail_ki_format() === 'openai') {
+        $host = (string)parse_url((string)MAIL_KI_URL, PHP_URL_HOST);
+        $firma = defined('MAIL_KI_ANBIETER_NAME') && trim((string)MAIL_KI_ANBIETER_NAME) !== '' ? trim((string)MAIL_KI_ANBIETER_NAME) : ($host !== '' ? 'den Anbieter unter ' . $host : 'den konfigurierten Anbieter');
+        $ort = defined('MAIL_KI_ANBIETER_ORT') ? trim((string)MAIL_KI_ANBIETER_ORT) : '';
+        return ['firma' => $firma, 'dienst' => 'KI-Schnittstelle im OpenAI-Format', 'modell' => $modell,
+            'ort_satz' => $ort !== '' ? 'Standort der Verarbeitung: ' . $ort . '.' : 'Der Standort der Verarbeitung ist beim Anbieter zu erfragen.', 'kurz' => $firma];
+    }
+    return ['firma' => 'Anthropic, PBC (San Francisco, USA)', 'dienst' => 'Claude API', 'modell' => $modell,
+        'ort_satz' => 'Die Übermittlung erfolgt in die USA, also in ein Land außerhalb der EU.', 'kurz' => 'Anthropic'];
 }
 
 /** Einwilligungsseite (Entwurf des Textes: bitte datenschutzrechtlich prüfen lassen) */
@@ -384,7 +422,7 @@ function mail_ki_einwilligung_html(string $csrf, string $modus, string $fq): str
     $o .= '<strong>✨ Mail-Überblick mit KI: Einwilligung</strong>';
     if ($modus === 'demo') $o .= '<div style="font-size:12px;color:#888;">Demo: So sieht die Abfrage im Echtbetrieb aus. In der Demo wird keine KI eingesetzt und nichts übermittelt.</div>';
     $o .= '<p style="margin:8px 0 4px;">Der Überblick hilft dir, ungelesene und noch nicht beantwortete Mails zu ordnen. Dafür gilt:</p><ul style="margin:0 0 8px 18px;padding:0;font-size:14px;">'
-        . '<li>Für <strong>neue</strong> Mails werden Absender, Betreff und der Anfang des Textes an <strong>' . $h($an['firma']) . '</strong> übermittelt und dort mit dem Dienst „' . $h($an['dienst']) . '“ (Modell ' . $h($an['modell']) . ') ausgewertet. Die Übermittlung erfolgt in die USA, also in ein Land außerhalb der EU. Bereits ausgewertete Mails werden nicht erneut übermittelt.</li>'
+        . '<li>Für <strong>neue</strong> Mails werden Absender, Betreff und der Anfang des Textes an <strong>' . $h($an['firma']) . '</strong> übermittelt und dort mit dem Dienst „' . $h($an['dienst']) . '“ (Modell ' . $h($an['modell']) . ') ausgewertet. ' . $h($an['ort_satz']) . ' Bereits ausgewertete Mails werden nicht erneut übermittelt.</li>'
         . '<li>In KONA gespeichert werden je Mail nur Absender, Betreff, Datum und eine kurze KI-Beschreibung, nicht der Mailtext.</li>'
         . '<li>Die Einordnung kann Fehler enthalten. Bei Wichtigem bitte im Original nachlesen.</li>'
         . '<li>Die Teilnahme ist freiwillig. Du kannst die Einwilligung jederzeit im Überblick widerrufen und deine gespeicherten Kurzfassungen löschen lassen. Dein Postfach selbst wird nie verändert.</li>'
