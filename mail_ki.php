@@ -23,7 +23,7 @@
 const MAIL_KI_MAX_MAILS = 50;      // so viele offene Mails zeigt der Überblick höchstens
 const MAIL_KI_MAX_NEU = 15;        // so viele neue Mails werden je Klick ausgewertet (der Rest beim nächsten Klick)
 const MAIL_KI_MAX_ZEICHEN = 1200;  // je Mail nur der Anfang des Textes
-const MAIL_KI_TEXT_VERSION = 1;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
+const MAIL_KI_TEXT_VERSION = 2;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
 
 function mail_ki_modus($pdo, array $user = []): string {
     if (mail_demo_aktiv($pdo)) return 'demo';
@@ -333,7 +333,7 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
     $o .= '</form>';
     if ($u['neu_ausgewertet'] > 0) $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">' . $u['neu_ausgewertet'] . ' neue Mail' . ($u['neu_ausgewertet'] === 1 ? '' : 's') . ' ausgewertet; bereits Ausgewertetes wird nicht erneut bearbeitet.</p>';
     if ($u['rest'] > 0) $o .= '<p style="margin:4px 0 0;font-size:12px;color:#888;">Weitere ' . $u['rest'] . ' neue Mails folgen beim nächsten Klick auf „Überblick“.</p>';
-    if ($modus === 'live') $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">Von einer KI eingeordnet – bei Wichtigem bitte im Original nachlesen. Zur Einordnung werden Absender, Betreff und Anfang neuer Mails an einen externen KI-Dienst übermittelt.</p>';
+    if ($modus === 'live') $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">Von einer KI eingeordnet – bei Wichtigem bitte im Original nachlesen. Zur Einordnung werden Absender, Betreff und Anfang neuer Mails an ' . $h(mail_ki_anbieter()['firma']) . ' übermittelt.</p>';
     $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:10px;font-size:12px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_widerruf">'
         . '<label style="font-weight:normal;margin-right:8px;"><input type="checkbox" name="loeschen" value="1" checked> gespeicherte Kurzfassungen mit löschen</label>'
         . '<button type="submit" class="btn secondary" style="padding:2px 10px;font-size:12px;">Einwilligung widerrufen</button></form>';
@@ -370,14 +370,21 @@ function mail_ki_einwilligung_widerrufen($pdo, int $mid, bool $loeschen): void {
     if ($loeschen) $pdo->prepare("DELETE FROM svmail_ki WHERE member_id = ?")->execute([$mid]);
 }
 
+/** Konkreter Anbieter für Einwilligungstext und Hinweise: [Firma, Dienst, Modell] */
+function mail_ki_anbieter(): array {
+    $modell = defined('MAIL_KI_MODEL') && MAIL_KI_MODEL !== '' ? MAIL_KI_MODEL : 'claude-haiku-5-5';
+    return ['firma' => 'Anthropic, PBC (San Francisco, USA)', 'dienst' => 'Claude API', 'modell' => $modell, 'kurz' => 'Anthropic'];
+}
+
 /** Einwilligungsseite (Entwurf des Textes: bitte datenschutzrechtlich prüfen lassen) */
 function mail_ki_einwilligung_html(string $csrf, string $modus, string $fq): string {
     $h = fn($s) => htmlspecialchars((string)$s);
+    $an = mail_ki_anbieter();
     $o = '<div style="background:white;border-left:4px solid #1976d2;padding:12px 16px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:14px;max-width:760px;">';
     $o .= '<strong>✨ Mail-Überblick mit KI: Einwilligung</strong>';
     if ($modus === 'demo') $o .= '<div style="font-size:12px;color:#888;">Demo: So sieht die Abfrage im Echtbetrieb aus. In der Demo wird keine KI eingesetzt und nichts übermittelt.</div>';
     $o .= '<p style="margin:8px 0 4px;">Der Überblick hilft dir, ungelesene und noch nicht beantwortete Mails zu ordnen. Dafür gilt:</p><ul style="margin:0 0 8px 18px;padding:0;font-size:14px;">'
-        . '<li>Für <strong>neue</strong> Mails werden Absender, Betreff und der Anfang des Textes an einen externen KI-Dienst (Anthropic) übermittelt und dort ausgewertet. Bereits ausgewertete Mails werden nicht erneut übermittelt.</li>'
+        . '<li>Für <strong>neue</strong> Mails werden Absender, Betreff und der Anfang des Textes an <strong>' . $h($an['firma']) . '</strong> übermittelt und dort mit dem Dienst „' . $h($an['dienst']) . '“ (Modell ' . $h($an['modell']) . ') ausgewertet. Die Übermittlung erfolgt in die USA, also in ein Land außerhalb der EU. Bereits ausgewertete Mails werden nicht erneut übermittelt.</li>'
         . '<li>In KONA gespeichert werden je Mail nur Absender, Betreff, Datum und eine kurze KI-Beschreibung, nicht der Mailtext.</li>'
         . '<li>Die Einordnung kann Fehler enthalten. Bei Wichtigem bitte im Original nachlesen.</li>'
         . '<li>Die Teilnahme ist freiwillig. Du kannst die Einwilligung jederzeit im Überblick widerrufen und deine gespeicherten Kurzfassungen löschen lassen. Dein Postfach selbst wird nie verändert.</li>'
