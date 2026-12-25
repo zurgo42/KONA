@@ -23,6 +23,7 @@
 const MAIL_KI_MAX_MAILS = 50;      // so viele offene Mails zeigt der Überblick höchstens
 const MAIL_KI_MAX_NEU = 15;        // so viele neue Mails werden je Klick ausgewertet (der Rest beim nächsten Klick)
 const MAIL_KI_MAX_ZEICHEN = 1200;  // je Mail nur der Anfang des Textes
+const MAIL_KI_KL_VERSION = 2;      // Fassung der Einordnung: bei Änderung werden noch nicht bearbeitete Einträge neu eingeordnet
 const MAIL_KI_TEXT_VERSION = 2;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
 
 /** Schnittstelle laut config.php: 'anthropic' (Vorgabe) oder 'openai' (Format "chat/completions", auch von vielen anderen Anbietern und lokalen Servern angeboten) */
@@ -79,6 +80,7 @@ function mail_ki_tabelle($pdo): void {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uk_member_msg (member_id, msgkey)
     ) DEFAULT CHARSET=utf8mb4");
+    try { $pdo->exec("ALTER TABLE svmail_ki ADD COLUMN kl_ver TINYINT NOT NULL DEFAULT 1"); } catch (Throwable $e) { /* Spalte vorhanden */ }
     $pdo->exec("CREATE TABLE IF NOT EXISTS svmail_ki_einwilligung (
         id INT AUTO_INCREMENT PRIMARY KEY,
         member_id INT NOT NULL,
@@ -159,11 +161,12 @@ function mail_ki_klassifizieren(array $mails, string $modus): array {
     $block = '';
     foreach ($mails as $i => $m) {
         $block .= '<mail nr="' . ($i + 1) . '"><von>' . htmlspecialchars($m['von'], ENT_NOQUOTES) . '</von><betreff>' . htmlspecialchars($m['betreff'], ENT_NOQUOTES)
-            . '</betreff><text>' . htmlspecialchars($m['text'], ENT_NOQUOTES) . "</text></mail>\n";
+            . '</betreff><an>' . htmlspecialchars((string)($m['an'] ?? ''), ENT_NOQUOTES) . '</an><text>' . htmlspecialchars($m['text'], ENT_NOQUOTES) . "</text></mail>\n";
     }
     $system = 'Du ordnest E-Mails eines Vereinsmitglieds ein. ' . MAIL_KI_TON
-        . 'Für jede Mail: "klasse" = "antwort", wenn erkennbar eine Rückmeldung erwartet wird (Frage, Bitte, Terminanfrage, Abstimmung, Rückfrage); '
-        . '"klasse" = "info" bei Newslettern, Mitteilungen, Ankündigungen, automatischen Nachrichten, Dank und Ähnlichem. Im Zweifel "antwort". '
+        . 'Für jede Mail: "klasse" = "antwort" NUR dann, wenn vom Empfänger persönlich eine Reaktion erwartet wird: direkte Frage an ihn, Bitte um Rückmeldung, Zu- oder Absage, Terminabstimmung, Aufgabe oder Beleg, den er liefern soll. '
+        . '"klasse" = "info" bei allem anderen, besonders bei: Mitteilungen über Ergebnisse, Beschlüsse oder Entscheidungen, Protokollen, Newslettern, Ankündigungen, Rundmails und Beiträgen an viele Empfänger, Dank, Bestätigungen, automatischen Nachrichten. '
+        . 'Richtet sich eine Mail an viele Personen und enthält keine ausdrückliche Bitte an genau diesen Empfänger, ist sie "info". Eine reine Mitteilung ohne Bitte ist immer "info". '
         . '"kurz" = beschreibende Kurzfassung in höchstens 15 Wörtern, ohne Aufforderung. '
         . 'Antworte ausschließlich mit einem JSON-Array: [{"nr":1,"klasse":"antwort","kurz":"..."}, ...].' . MAIL_KI_DATEN;
     [$text, $fehler] = mail_ki_api($system, "Ordne diese Mails ein:\n\n" . $block);
@@ -232,6 +235,11 @@ function mail_ki_aktion($pdo, array $user, array $post): string {
     $todo = array_map('strval', (array)($post['todo'] ?? []));
     $weg = array_map('strval', (array)($post['weg'] ?? []));
     $n_todo = 0; $n_weg = 0;
+    if (!empty($post['alle_info'])) {   // eine Schaltfläche für alle als "keine Reaktion erforderlich" eingeordneten Mails
+        $st = $pdo->prepare("UPDATE svmail_ki SET versteckt = 1 WHERE member_id = ? AND klasse = 'info' AND versteckt = 0");
+        $st->execute([$mid]);
+        $n_weg += $st->rowCount();
+    }
     $get = $pdo->prepare("SELECT * FROM svmail_ki WHERE member_id = ? AND msgkey = ?");
     foreach (array_unique(array_merge($todo, $weg)) as $key) {
         $get->execute([$mid, $key]);
@@ -263,6 +271,7 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
     mail_ki_tabelle($pdo);
     $mid = (int)$user['member_id'];
     $res = ['gruppe1' => [], 'gruppe2' => [], 'begruendung' => '', 'top' => null, 'neu_ausgewertet' => 0, 'rest' => 0, 'fehler' => ''];
+    $pdo->prepare("DELETE FROM svmail_ki WHERE member_id = ? AND kl_ver < ? AND versteckt = 0 AND todo_id IS NULL")->execute([$mid, MAIL_KI_KL_VERSION]);   // ältere Einordnung: neu bewerten
     $pdo->prepare("DELETE FROM svmail_ki WHERE member_id = ? AND last_seen < DATE_SUB(CURDATE(), INTERVAL 45 DAY)")->execute([$mid]);
 
     $gesamt = $c->inbox_oeffnen();
@@ -285,16 +294,17 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
         $liste = []; $keys = [];
         foreach ($neu as $key => $m) {
             $roh = $c->roh((int)$m['uid']);
-            $t = $roh !== null ? (string)(mail_lesen($roh)['text'] ?? '') : '';
+            $ml = $roh !== null ? mail_lesen($roh) : [];
+            $t = (string)($ml['text'] ?? '');
             $liste[] = ['von' => trim(preg_replace('/\s*<[^>]*>/', '', $m['from'])) ?: $m['from'], 'betreff' => $m['subject'] ?: '(ohne Betreff)',
-                'datum' => $m['date'] ?? '', 'text' => mb_substr(trim(preg_replace("/\n{3,}/", "\n\n", $t)), 0, MAIL_KI_MAX_ZEICHEN), 'neu' => empty($m['gelesen'])];
+                'datum' => $m['date'] ?? '', 'an' => mb_substr((string)($ml['to'] ?? ''), 0, 150), 'text' => mb_substr(trim(preg_replace("/\n{3,}/", "\n\n", $t)), 0, MAIL_KI_MAX_ZEICHEN), 'neu' => empty($m['gelesen'])];
             $keys[] = $key;
         }
         [$ein, $fehler] = mail_ki_klassifizieren($liste, $modus);
         if ($fehler !== '') {
             $res['fehler'] = $fehler;
         } else {
-            $ins = $pdo->prepare("INSERT IGNORE INTO svmail_ki (member_id, msgkey, absender, betreff, mail_datum, klasse, kurz, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, CURDATE())");
+            $ins = $pdo->prepare("INSERT IGNORE INTO svmail_ki (member_id, msgkey, absender, betreff, mail_datum, klasse, kurz, kl_ver, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, " . (int)MAIL_KI_KL_VERSION . ", CURDATE())");
             foreach ($keys as $i => $key) {
                 $ts = strtotime($liste[$i]['datum']);
                 $dt = $ts ? date('Y-m-d H:i:s', $ts) : null;
@@ -362,16 +372,18 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
         $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin:6px 0 0;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_ueberblick"><input type="hidden" name="sortieren" value="1">'
             . '<button type="submit" class="btn" style="padding:6px 14px;">Zu beantwortende Mails nach Bedeutung sortieren und die Mail zeigen, die ich mir am ehesten anschauen sollte</button></form>';
     }
-    if (!$u['gruppe1'] && !$u['gruppe2'] && $u['fehler'] === '') $o .= '<p style="margin:8px 0 0;">Im Moment ist hier nichts offen – alle Mails sind gelesen, beantwortet oder ausgeblendet.</p>';
+    if (!$u['gruppe1'] && $u['fehler'] === '') $o .= '<p style="margin:8px 0 0;">' . ($u['gruppe2'] ? 'Im Moment wartet laut Einordnung keine Mail auf eine Rückmeldung.' : 'Im Moment ist hier nichts offen – alle Mails sind gelesen, beantwortet oder ausgeblendet.') . '</p>';
     $o .= '<form method="post" action="?tab=mail' . $h($fq) . '"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_uebernehmen"><input type="hidden" name="sortieren" value="' . ($sortiert ? 1 : 0) . '">';
     if ($u['gruppe1']) {
         $o .= '<h4 style="margin:8px 0 2px;">Hier wartet vielleicht jemand auf eine Rückmeldung (' . count($u['gruppe1']) . ')</h4>';
         if ($u['begruendung'] !== '') $o .= '<div style="font-size:13px;color:#555;margin-bottom:4px;">Reihenfolge nach Bedeutung. ' . $h($u['begruendung']) . '</div>';
         foreach ($u['gruppe1'] as $z) $o .= $zeile($z);
     }
-    if ($u['gruppe2']) {
-        $o .= '<h4 style="margin:10px 0 2px;">Keine Antwort erforderlich (' . count($u['gruppe2']) . ')</h4>';
+    if ($u['gruppe2']) {   // eingeklappt: soll die Liste der Mails mit erwarteter Reaktion nicht verlängern
+        $o .= '<details style="margin-top:10px;"><summary style="cursor:pointer;font-size:13px;color:#555;">Weitere ' . count($u['gruppe2']) . ' Mail' . (count($u['gruppe2']) === 1 ? '' : 's') . ' ohne erwartete Reaktion (Mitteilungen, Rundmails u. Ä.) anzeigen</summary>';
+        $o .= '<p style="margin:6px 0 2px;"><button type="submit" name="alle_info" value="1" class="btn secondary" style="padding:3px 10px;font-size:12px;">Alle diese Mails künftig nicht mehr zeigen</button></p>';
         foreach ($u['gruppe2'] as $z) $o .= $zeile($z);
+        $o .= '</details>';
     }
     if ($u['gruppe1'] || $u['gruppe2']) $o .= '<p style="margin:8px 0 0;"><button type="submit" class="btn" style="padding:6px 14px;">Auswahl übernehmen</button></p>';
     $o .= '</form>';
