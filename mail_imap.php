@@ -303,7 +303,7 @@ function mail_post_verarbeiten(array $user, $pdo): string {
 const MAIL_OFFEN_TAGE = 30;   // "offen" (ungelesen oder unbeantwortet) bezieht sich auf die letzten 30 Tage
 
 /** Vorgabe des Absender-/Betreff-Filters (Admin → Mails); Vorgabe ab Werk siehe MAIL_STANDARDFILTER */
-const MAIL_STANDARDFILTER = 'MDialog, MChat, Infomail, Abwesenheitsnotiz, Confluence, Sitzungstool, failure';
+const MAIL_STANDARDFILTER = 'M2M, Infomail, Abwesenheitsnotiz, Confluence, Sitzungstool, failure';
 /** Persönlich gespeicherter Filter (wird beim Klick auf "Filtern" gesetzt, "Standardfilter" löscht ihn) */
 function mail_filter_tabelle($pdo): void {
     static $ok = false;
@@ -379,10 +379,10 @@ class MailDemo {
         $m = [
             [1, 'Dr. Eva Marquardt <eva.marquardt@example.com>', 'Unterlagen für die Vorstandssitzung', 3, 0, "Hallo,\n\nanbei die Unterlagen für die Sitzung morgen. Bitte vorab den Haushaltsentwurf durchsehen.\n\nViele Grüße\nEva"],
             [2, 'Kurt Kassen <kasse@example.com>', 'Rückfrage zur Reisekostenabrechnung', 7, 0, "Hallo,\n\nzur Abrechnung vom November fehlt noch ein Beleg. Kannst du ihn bitte nachreichen?\n\nDanke, Kurt"],
-            [3, 'MDialog <mdialog@example.com>', '[MDialog] Wohnungssanierung – wer hat Erfahrung?', 9, 0, "Liebe Mitglieder,\n\nwer hat Erfahrung mit der energetischen Sanierung einer Eigentumswohnung?\n\n(Mail über die Mailingliste MDialog)"],
+            [3, 'M2M <m2m@example.com>', '[M2M] Wohnungssanierung – wer hat Erfahrung?', 9, 0, "Liebe Mitglieder,\n\nwer hat Erfahrung mit der energetischen Sanierung einer Eigentumswohnung?\n\n(Mail über die Mailingliste M2M)"],
             [4, 'Hans Lehmann <hans.lehmann@example.com>', 'Entwurf Einladung Mitgliederversammlung', 22, 1, "Hallo,\n\nim Anhang der Entwurf der Einladung zur Mitgliederversammlung. Bitte um Rückmeldung bis Freitag.\n\nHans"],
             [5, 'Infomail Redaktion <infomail@example.com>', 'Infomail 12/2026', 30, 1, "Die aktuelle Infomail ist erschienen. Themen: Jahresrückblick, Termine, neue Regionalgruppen."],
-            [6, 'MChat <mchat@example.com>', '[MChat] Neue Nachricht im Kanal Allgemein', 34, 0, "Es gibt neue Nachrichten im Kanal Allgemein."],
+            [6, 'M2M <m2m@example.com>', '[M2M] Neue Nachricht im Kanal Allgemein', 34, 0, "Es gibt neue Nachrichten im Kanal Allgemein."],
             [7, 'Julia Sommer <julia.sommer@example.com>', 'Abwesenheitsnotiz: Julia Sommer', 47, 1, "Automatische Antwort: Ich bin bis zum 2. Januar nicht erreichbar."],
             [8, 'Confluence <confluence@example.com>', '[Confluence] Seite „Protokoll Vorstandssitzung“ wurde aktualisiert', 52, 0, "Die Seite wurde von Thomas Server aktualisiert."],
             [9, 'Sitzungstool <sitzungstool@example.com>', 'Sitzungstool: Neue Tagesordnung veröffentlicht', 55, 0, "Für die nächste Sitzung wurde eine Tagesordnung veröffentlicht."],
