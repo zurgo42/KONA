@@ -250,6 +250,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['dok_action'])) {
                     $clean   = sv_clean_filename($cur_ext !== '' ? substr($cur, 0, -strlen($cur_ext) - 1) : $cur, '');
                 }
                 $new_name = $prefix . $clean . ($up_ext !== '' ? '.' . $up_ext : '');
+                // Gleicher Name wie bisher (bzw. gleiche Endung bei beibehaltenem Namen): den gespeicherten Namen unverändert lassen
+                if ($up_name === $cur || (($_POST['namensmodus'] ?? 'alt') !== 'neu' && strcasecmp($up_ext, pathinfo($cur, PATHINFO_EXTENSION)) === 0)) {
+                    $new_name = $row['name'];
+                }
                 if ($old === null) {
                     $flash_err = 'Nicht ausgetauscht: Die bisherige Datei "' . $row['name'] . '" wurde auf dem Server nicht gefunden.';
                 } elseif ($clean === '' || preg_match('/\.(php\d?|phtml|phar|pl|cgi|sh|exe|htaccess)$/i', $new_name)) {
