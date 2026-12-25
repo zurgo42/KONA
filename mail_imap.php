@@ -20,32 +20,70 @@ function mail_pw_cookie_dauer(): int {
     return $c > 0 ? $c : 15 * 86400;
 }
 
+/** Verschlüsselte Ablage serverseitig: die Sitzung (PHP-Session) wird nach kurzer Inaktivität serverseitig aufgeräumt, das Cookie bleibt. Die Datenbank enthält nur den verschlüsselten Wert, der Schlüssel liegt nur im Cookie. */
+function mail_pw_tabelle(): ?PDO {
+    $pdo = $GLOBALS['pdo'] ?? null;
+    if (!($pdo instanceof PDO)) return null;
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS svmail_pw (id_hash CHAR(64) NOT NULL PRIMARY KEY, enc TEXT NOT NULL, gueltig_bis INT NOT NULL) DEFAULT CHARSET=utf8mb4");
+    } catch (Throwable $e) { return null; }
+    return $pdo;
+}
+
 function mail_pw_setzen(string $pw): bool {
     if (!function_exists('openssl_encrypt')) return false;
     $key = random_bytes(32);
+    $id = random_bytes(16);
     $iv = random_bytes(12);
     $tag = '';
     $c = openssl_encrypt($pw, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
     if ($c === false) return false;
+    $enc = base64_encode($iv . $tag . $c);
+    $bis = time() + mail_pw_cookie_dauer();
+    $cv = base64_encode($id . $key);
     $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-    setcookie('kona_mk', base64_encode($key), ['expires' => time() + mail_pw_cookie_dauer(), 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
-    $_COOKIE['kona_mk'] = base64_encode($key);
-    $_SESSION['mail_pw_enc'] = base64_encode($iv . $tag . $c);
+    setcookie('kona_mk', $cv, ['expires' => $bis, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
+    $_COOKIE['kona_mk'] = $cv;
+    $_SESSION['mail_pw_enc'] = $enc;
+    if ($pdo = mail_pw_tabelle()) {
+        try {
+            $pdo->prepare("DELETE FROM svmail_pw WHERE gueltig_bis < ?")->execute([time()]);
+            $pdo->prepare("REPLACE INTO svmail_pw (id_hash, enc, gueltig_bis) VALUES (?, ?, ?)")->execute([hash('sha256', $id), $enc, $bis]);
+        } catch (Throwable $e) { error_log('mail_pw_setzen: ' . $e->getMessage()); }
+    }
     return true;
 }
 
 function mail_pw_holen(): ?string {
-    if (empty($_SESSION['mail_pw_enc']) || empty($_COOKIE['kona_mk'])) return null;
-    $key = base64_decode((string)$_COOKIE['kona_mk'], true);
-    $raw = base64_decode((string)$_SESSION['mail_pw_enc'], true);
-    if ($key === false || $raw === false || strlen($key) !== 32 || strlen($raw) < 29) return null;
+    if (empty($_COOKIE['kona_mk'])) return null;
+    $ck = base64_decode((string)$_COOKIE['kona_mk'], true);
+    if ($ck === false || (strlen($ck) !== 48 && strlen($ck) !== 32)) return null;
+    $key = substr($ck, -32);
+    $enc = $_SESSION['mail_pw_enc'] ?? '';
+    if ($enc === '' && strlen($ck) === 48 && ($pdo = mail_pw_tabelle())) {   // Sitzung abgelaufen, Cookie noch da: aus der Datenbank wiederherstellen
+        try {
+            $st = $pdo->prepare("SELECT enc FROM svmail_pw WHERE id_hash = ? AND gueltig_bis >= ?");
+            $st->execute([hash('sha256', substr($ck, 0, 16)), time()]);
+            $enc = (string)$st->fetchColumn();
+            if ($enc !== '') $_SESSION['mail_pw_enc'] = $enc;
+        } catch (Throwable $e) {}
+    }
+    if ($enc === '') return null;
+    $raw = base64_decode((string)$enc, true);
+    if ($raw === false || strlen($raw) < 29) return null;
     $pw = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
     return $pw === false ? null : $pw;
 }
 
 function mail_pw_vergessen(): void {
     unset($_SESSION['mail_pw_enc'], $_SESSION['mail_demo_offen']);
-    if (isset($_COOKIE['kona_mk'])) { setcookie('kona_mk', '', ['expires' => 1, 'path' => '/']); unset($_COOKIE['kona_mk']); }
+    if (isset($_COOKIE['kona_mk'])) {
+        $ck = base64_decode((string)$_COOKIE['kona_mk'], true);
+        if ($ck !== false && strlen($ck) === 48 && ($pdo = mail_pw_tabelle())) {
+            try { $pdo->prepare("DELETE FROM svmail_pw WHERE id_hash = ?")->execute([hash('sha256', substr($ck, 0, 16))]); } catch (Throwable $e) {}
+        }
+        setcookie('kona_mk', '', ['expires' => 1, 'path' => '/']); unset($_COOKIE['kona_mk']);
+    }
 }
 
 // ---------- IMAP ----------
