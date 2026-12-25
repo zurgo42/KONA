@@ -2,9 +2,17 @@
 /**
  * config.php - Nutzerspezifische Konfiguration
  * Hier stehen alle individuellen Einstellungen
+ *
+ * WICHTIG - nur für NEUE Installationen: diese Datei als config.php kopieren und ausfüllen.
+ * Eine bestehende config.php (insbesondere auf dem Produktivserver mit eigener Datenbank-Konfiguration,
+ * z. B. MYSQL_*-Konstanten der alten VTool-Konfiguration) NICHT durch diese Datei ersetzen und keine
+ * Blöcke 1:1 übernehmen. Stattdessen nur neu hinzugekommene Einstellungen (z. B. MAIL_KI_*,
+ * SYSTEM_ADMIN_PASSWORD) in die vorhandene Datei übertragen. Die config.php gehört nicht ins Repository.
  */
 
-// Guard: verhindert Doppel-Ausführung wenn aus zwei verschiedenen Pfaden geladen
+// Guard: verhindert Doppel-Ausführung wenn aus zwei verschiedenen Pfaden geladen.
+// Nur übernehmen, wenn die Datei tatsächlich von mehreren Stellen nachgeladen wird: bei einem zweiten Laden
+// wird alles darunter übersprungen (auch Konstanten, die eine bestehende Konfiguration an dieser Stelle definiert).
 if (defined('SV_CONFIG_LOADED')) return;
 define('SV_CONFIG_LOADED', true);
 
