@@ -2,7 +2,7 @@
 /**
  * tab_mail.php - "Mails": die letzten Mails des persönlichen Mensa-Postfachs (Modul 'mail')
  * Eingebunden von index.php (?tab=mail). IMAP über mail_imap.php. Das Postfach-Passwort wird einmal pro Sitzung
- * abgefragt und nur verschlüsselt in der Session gehalten (nie in der Datenbank).
+ * abgefragt. Das Passwort liegt nur verschlüsselt (AES-256-GCM) in Session und Datenbank; der Schlüssel steht allein im Cookie kona_mk.
  */
 require_once __DIR__ . '/mail_imap.php';
 require_once __DIR__ . '/mail_ki.php';
