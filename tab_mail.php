@@ -26,7 +26,7 @@ elseif (!isset($_GET['f']) && ($ml_gesp = mail_filter_laden($pdo, $ml_fmid))) { 
 $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
-$ml_filter = isset($_GET['f']) ? trim((string)$_GET['f']) : mail_standardfilter($pdo);
+$ml_filter = isset($_GET['f']) ? trim(preg_replace('/\s*[\r\n]+\s*/', ', ', (string)$_GET['f'])) : mail_standardfilter($pdo);
 $ml_fm = (string)($_GET['fm'] ?? 'aus'); if (!in_array($ml_fm, ['aus', 'nur', 'off'], true)) $ml_fm = 'aus';   // aus = ausblenden (Vorgabe), nur = nur diese zeigen, off = Filter aus
 $ml_ausblenden = ($ml_fm !== 'nur');
 $ml_ungelesen = !empty($_GET['u']);
@@ -159,8 +159,8 @@ if ($ml_pw !== null) {
     <form method="get" style="margin:0 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px;">
         <input type="hidden" name="tab" value="mail">
         <input type="hidden" name="fs" value="1">
-        <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;flex:1 1 100%;">Absender/Betreff enthält
-            <input type="text" name="f" value="<?= htmlspecialchars($ml_filter) ?>" placeholder="mehrere mit Komma" size="40" style="flex:1;min-width:0;width:auto;padding:3px 5px;margin:0;"></label>
+        <label style="display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0;font-weight:normal;flex:1 1 100%;min-width:0;">Absender/Betreff enthält (mehrere mit Komma)
+            <textarea name="f" rows="2" placeholder="mehrere mit Komma" style="width:100%;max-width:100%;box-sizing:border-box;padding:4px 6px;margin:0;resize:vertical;font:inherit;"><?= htmlspecialchars($ml_filter) ?></textarea></label>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;">Letzte <select name="x" onchange="this.form.submit()" style="width:auto;padding:3px;margin:0;"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails</label>
         <select name="fm" style="width:auto;padding:3px;margin:0;"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_fm === 'nur' ? ' selected' : '' ?>>→ nur diese zeigen</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="u" value="1" style="width:auto;margin:0;"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
