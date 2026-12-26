@@ -64,7 +64,7 @@ if ($ue_mail_an):
         <?php foreach (array_slice($ue_ki['gruppe1'], 0, 10) as $m): ?>
             <tr style="border-top:1px solid #eee;<?= $m['neu'] ? 'font-weight:bold;' : '' ?>">
                 <td style="padding:5px;"><?= htmlspecialchars($m['absender']) ?></td>
-                <td style="padding:5px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>"><?= htmlspecialchars($m['betreff'] ?: '(ohne Betreff)') ?></a><?php if ($m['kurz'] !== ''): ?><div style="font-weight:normal;color:#666;font-size:12px;"><?= htmlspecialchars($m['kurz']) ?></div><?php endif; ?></td>
+                <td style="padding:5px;"><?php if (!empty($m['uid'])): ?><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>"><?= htmlspecialchars($m['betreff'] ?: '(ohne Betreff)') ?></a><?php else: ?><?= htmlspecialchars($m['betreff'] ?: '(ohne Betreff)') ?><?php endif; ?><?php if (!empty($m['todo'])): ?> <span style="background:#fff3cd;border:1px solid #f9c01e;border-radius:3px;padding:0 5px;font-size:11px;font-weight:bold;">ToDo</span><?php endif; ?><?php if ($m['kurz'] !== ''): ?><div style="font-weight:normal;color:#666;font-size:12px;"><?= htmlspecialchars($m['kurz']) ?></div><?php endif; ?></td>
                 <td style="padding:5px;font-size:12px;font-weight:normal;"><?= htmlspecialchars($m['mail_datum'] ? date('d.m. H:i', strtotime($m['mail_datum'])) : '') ?></td>
             </tr>
         <?php endforeach; ?>

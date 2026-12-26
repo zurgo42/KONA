@@ -34,6 +34,13 @@ if (!empty($_GET['fs'])) mail_filter_speichern($pdo, $ml_fmid, $ml_filter, $ml_f
 $ml_woerter = $ml_fm === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', $ml_filter)), 'strlen'));
 $_SESSION['mail_filter'] = ['f' => $ml_filter, 'fm' => $ml_fm, 'u' => $ml_ungelesen, 'b' => $ml_unbeantwortet];   // Filter der Mails auf der Übersichtsseite übernehmen
 $ml_fq = '&f=' . rawurlencode($ml_filter) . '&fm=' . $ml_fm . ($ml_ungelesen ? '&u=1' : '') . ($ml_unbeantwortet ? '&b=1' : '');   // Filter in Links mitführen
+$ml_flash = $_SESSION['mail_flash'] ?? null; unset($_SESSION['mail_flash']);
+$ml_entwurf = $_SESSION['mail_entwurf'] ?? null; unset($_SESSION['mail_entwurf']);
+$ml_schreib_ok = mail_schreib_ok($pdo, $ml_fmid);
+$ml_loeschen = mail_darf_loeschen($pdo, $current_user);
+$ml_senden = mail_darf_senden($pdo, $current_user);
+$ml_antwort = !empty($_GET['antwort']) && $ml_senden;
+$ml_zurueck = '?tab=mail&x=' . $ml_x . $ml_fq;   // Rücksprung nach Aktionen (Filter bleibt)
 $ml_liste = null; $ml_mail = null; $ml_ki = null; $ml_ki_meldung = ''; $ml_ki_sort = false;
 $ml_ki_modus = mail_ki_modus($pdo, $current_user);
 $ml_ki_einw = false;   // true: Einwilligungsseite zeigen
@@ -78,6 +85,7 @@ if ($ml_pw !== null) {
     <p style="color:#c62828;">Für dich ist kein Postfachzugriff freigeschaltet.</p>
 <?php else: ?>
 <?php if ($ml_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ml_fehler) ?></p><?php endif; ?>
+<?php if ($ml_flash): ?><p style="background:<?= $ml_flash[0] ? '#e8f5e9;border-left:4px solid #2e7d32' : '#ffebee;border-left:4px solid #c62828' ?>;padding:8px 12px;font-size:13px;"><?= htmlspecialchars($ml_flash[1]) ?></p><?php endif; ?>
 
 <?php if ($ml_pw === null): ?>
     <div style="background:white;padding:20px;border-radius:8px;max-width:520px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
@@ -96,6 +104,38 @@ if ($ml_pw !== null) {
         <p style="color:#555;font-size:14px;">Von: <?= htmlspecialchars($ml_mail['from']) ?><br>An: <?= htmlspecialchars($ml_mail['to']) ?><br>Datum: <?= htmlspecialchars($ml_mail['date']) ?></p>
         <?php if ($ml_mail['anhang']): ?><p style="font-size:13px;">📎 Anhänge: <?= htmlspecialchars(implode(', ', $ml_mail['anhang'])) ?> (nicht abrufbar, bitte im Mailprogramm öffnen)</p><?php endif; ?>
         <div style="white-space:pre-wrap;word-wrap:break-word;border-top:1px solid #eee;padding-top:12px;"><?= htmlspecialchars($ml_mail['text'] !== '' ? $ml_mail['text'] : '(kein Textinhalt)') ?></div>
+        <?php if ($ml_senden || $ml_loeschen): ?>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;border-top:1px solid #eee;padding-top:10px;">
+            <?php if ($ml_senden && !$ml_antwort): ?><a class="btn" style="padding:6px 14px;text-decoration:none;" href="?tab=mail&amp;uid=<?= $ml_uid ?>&amp;antwort=1&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">↩ Antworten</a><?php endif; ?>
+            <?php if ($ml_loeschen): ?>
+            <form method="post" action="?tab=mail" style="margin:0;" onsubmit="return confirm('Diese Mail in den Papierkorb verschieben?');">
+                <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>"><input type="hidden" name="aktion" value="loeschen"><input type="hidden" name="uid" value="<?= $ml_uid ?>"><input type="hidden" name="zurueck" value="<?= htmlspecialchars($ml_zurueck) ?>">
+                <button type="submit" class="btn secondary" style="padding:6px 14px;">🗑 In den Papierkorb</button></form>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+        <?php if ($ml_antwort):
+            $ml_eigene = strtolower(mail_absender_adresse($current_user));
+            $ml_an_vor = mail_adressen($ml_mail['replyto'] !== '' ? $ml_mail['replyto'] : $ml_mail['from']);
+            $ml_cc_vor = [];
+            if (($_GET['antwort'] ?? '') === 'alle') foreach (mail_adressen($ml_mail['to'] . ', ' . $ml_mail['cc']) as $a) if (strtolower($a) !== $ml_eigene && !in_array($a, $ml_an_vor, true)) $ml_cc_vor[] = $a;
+            $ml_betr = preg_match('/^(re|aw)\s*:/i', $ml_mail['subject']) ? $ml_mail['subject'] : 'Re: ' . $ml_mail['subject'];
+            $ml_text_vor = "\n\n" . mail_zitat($ml_mail);
+            if ($ml_entwurf && (int)$ml_entwurf['uid'] === $ml_uid) { $ml_an_vor = [$ml_entwurf['an']]; $ml_cc_vor = [$ml_entwurf['cc']]; $ml_betr = $ml_entwurf['betreff']; $ml_text_vor = $ml_entwurf['text']; }
+        ?>
+        <form method="post" action="?tab=mail" style="margin-top:14px;border-top:1px solid #eee;padding-top:10px;" onsubmit="return confirm('Antwort jetzt senden?');">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>"><input type="hidden" name="aktion" value="senden"><input type="hidden" name="uid" value="<?= $ml_uid ?>"><input type="hidden" name="zurueck" value="<?= htmlspecialchars($ml_zurueck) ?>">
+            <strong>↩ Antwort schreiben</strong>
+            <p style="font-size:12px;color:#777;margin:2px 0 8px;">Absender: <?= htmlspecialchars(mail_absender_name($current_user)) ?> &lt;<?= htmlspecialchars(mail_absender_adresse($current_user)) ?>&gt; (die in KONA hinterlegte Adresse, nicht änderbar) ·
+                <a href="?tab=mail&amp;uid=<?= $ml_uid ?>&amp;antwort=alle&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">allen antworten</a></p>
+            <label style="font-weight:normal;font-size:13px;">An <input type="text" name="an" value="<?= htmlspecialchars(implode(', ', $ml_an_vor)) ?>" required style="width:100%;"></label>
+            <label style="font-weight:normal;font-size:13px;">Kopie (Cc) <input type="text" name="cc" value="<?= htmlspecialchars(implode(', ', $ml_cc_vor)) ?>" style="width:100%;"></label>
+            <label style="font-weight:normal;font-size:13px;">Betreff <input type="text" name="betreff" value="<?= htmlspecialchars($ml_betr) ?>" style="width:100%;"></label>
+            <textarea name="text" rows="14" required style="width:100%;font-family:inherit;font-size:14px;"><?= htmlspecialchars($ml_text_vor) ?></textarea>
+            <p style="margin:6px 0 0;"><button type="submit" class="btn btn-primary" style="padding:6px 16px;">Senden</button>
+                <a href="?tab=mail&amp;uid=<?= $ml_uid ?>&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>" style="margin-left:10px;">abbrechen</a></p>
+        </form>
+        <?php endif; ?>
     </div>
 <?php elseif ($ml_liste !== null): ?>
     <?php if ($ml_demo): ?><p style="background:#e3f2fd;border-left:4px solid #1976d2;padding:4px 12px;margin:0 0 6px;font-size:13px;">Demo-Postfach: Beispielmails, kein echter Mailserver.</p><?php endif; ?>
@@ -120,6 +160,7 @@ if ($ml_pw !== null) {
         <a href="?tab=mail&amp;x=<?= $ml_x ?>&amp;fr=1" title="persönlichen Filter verwerfen">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">🔄 aktualisieren</a>
     </form>
+    <?php if (!$ml_schreib_ok && mail_schreib_angebot($current_user)) echo mail_schreib_einwilligung_html($ml_csrf, $ml_zurueck, darf($current_user, 'mail.senden') && mail_absender_adresse($current_user) !== ''); ?>
     <?php if ($ml_ki_modus === '' && !empty($current_user['is_admin'])): ?>
     <p style="font-size:12px;color:#888;margin:0 0 8px;">Nur für Admins sichtbar – KI-Überblick nicht verfügbar: <?= htmlspecialchars(mail_ki_grund($pdo, $current_user)) ?></p>
     <?php endif; ?>
@@ -134,16 +175,20 @@ if ($ml_pw !== null) {
           elseif ($ml_ki !== null) echo mail_ki_html($ml_ki, $ml_csrf, $ml_ki_modus, $ml_fq, $ml_ki_sort, $ml_ki_meldung);
           elseif ($ml_ki_meldung !== '') echo '<p style="background:#e8f5e9;border-left:4px solid #2e7d32;padding:8px 12px;font-size:13px;">' . htmlspecialchars($ml_ki_meldung) . '</p>'; ?>
     <?php endif; ?>
-    <table style="width:100%;border-collapse:collapse;background:white;table-layout:fixed;font-size:13px;overflow-wrap:anywhere;word-break:break-word;"><colgroup><col style="width:30%"><col><col style="width:22%"></colgroup>
-        <tr style="text-align:left;background:#f4f4f4;"><th style="padding:6px;">Von</th><th style="padding:6px;">Betreff</th><th style="padding:6px;">Datum</th></tr>
+    <?php if ($ml_loeschen): ?><form method="post" action="?tab=mail" id="ml-loeschform" onsubmit="return confirm('Die angehakten Mails in den Papierkorb verschieben?');">
+        <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>"><input type="hidden" name="aktion" value="loeschen"><input type="hidden" name="zurueck" value="<?= htmlspecialchars($ml_zurueck) ?>"><?php endif; ?>
+    <table style="width:100%;border-collapse:collapse;background:white;table-layout:fixed;font-size:13px;overflow-wrap:anywhere;word-break:break-word;"><colgroup><?php if ($ml_loeschen): ?><col style="width:30px"><?php endif; ?><col style="width:30%"><col><col style="width:22%"></colgroup>
+        <tr style="text-align:left;background:#f4f4f4;"><?php if ($ml_loeschen): ?><th style="padding:6px;"></th><?php endif; ?><th style="padding:6px;">Von</th><th style="padding:6px;">Betreff</th><th style="padding:6px;">Datum</th></tr>
         <?php foreach ($ml_liste as $m): ?>
         <tr style="border-top:1px solid #eee;<?= $m['gelesen'] ? '' : 'font-weight:bold;' ?>">
+            <?php if ($ml_loeschen): ?><td style="padding:6px;"><input type="checkbox" name="uids[]" value="<?= (int)$m['uid'] ?>" style="width:auto;margin:0;" aria-label="Mail auswählen"></td><?php endif; ?>
             <td title="<?= htmlspecialchars($m['from']) ?>" style="padding:6px;"><?= htmlspecialchars(trim(preg_replace('/\s*<[^>]*>/', '', $m['from'])) ?: $m['from']) ?></td>
             <td style="padding:6px;"><a href="?tab=mail&amp;uid=<?= (int)$m['uid'] ?>&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>"><?= htmlspecialchars($m['subject'] ?: '(ohne Betreff)') ?></a><?= !empty($m['beantwortet']) ? ' <span title="beantwortet" style="color:#2e7d32;font-weight:normal;">↩</span>' : '' ?></td>
             <td style="padding:6px;font-size:12px;"><?= htmlspecialchars($m['date'] ? date('d.m.Y H:i', strtotime($m['date']) ?: 0) : '') ?></td>
         </tr>
         <?php endforeach; ?>
     </table>
+    <?php if ($ml_loeschen): ?><p style="margin:8px 0 0;"><button type="submit" class="btn secondary" style="padding:4px 12px;font-size:13px;">🗑 Angehakte Mails in den Papierkorb</button></p></form><?php endif; ?>
 <?php endif; ?>
 
 <?php if ($ml_pw !== null): ?>
@@ -152,5 +197,12 @@ if ($ml_pw !== null) {
         <input type="hidden" name="aktion" value="sperren">
         <button type="submit" class="btn" style="font-size:13px;">🔒 Postfach sperren (Passwort vergessen)</button>
     </form>
+    <?php if ($ml_schreib_ok): ?>
+    <form method="post" action="?tab=mail" style="margin-top:8px;font-size:12px;color:#666;">
+        <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>"><input type="hidden" name="aktion" value="schreib_widerruf">
+        Du hast zugestimmt, dass KONA Mails in deinem Namen löscht<?= $ml_senden ? ' und beantwortet' : '' ?>.
+        <button type="submit" class="btn secondary" style="padding:2px 10px;font-size:12px;">Zustimmung widerrufen</button>
+    </form>
+    <?php endif; ?>
 <?php endif; ?>
 <?php endif; ?>

@@ -11,6 +11,8 @@ function mail_imap_ziel(): array {
     return [defined('MAIL_IMAP_HOST') ? MAIL_IMAP_HOST : 'mail.mensa.de', defined('MAIL_IMAP_PORT') ? (int)MAIL_IMAP_PORT : 993];
 }
 
+require_once __DIR__ . '/mail_schreiben.php';
+
 // ---------- Passwort nur für die Sitzung ----------
 
 /** Laufzeit des Schlüssel-Cookies: wie die Anmeldesitzung (Vorgabe 15 Tage); über MAIL_COOKIE_TAGE in config.php änderbar. */
@@ -149,8 +151,9 @@ class MailImap {
 
     public int $uidvalidity = 0;   // gehört zur UID: zusammen ergeben sie einen dauerhaften Schlüssel je Mail
 
-    public function inbox_oeffnen(): int {
-        [$ok, $z] = $this->cmd('EXAMINE INBOX');
+    /** $schreibend = false: EXAMINE (nur lesen, Standard); true: SELECT (nur für Löschen/Beantworten) */
+    public function inbox_oeffnen(bool $schreibend = false): int {
+        [$ok, $z] = $this->cmd(($schreibend ? 'SELECT' : 'EXAMINE') . ' INBOX');
         $n = 0;
         foreach ($z as $e) {
             if (preg_match('/^\* (\d+) EXISTS/', $e['zeile'], $m)) $n = (int)$m[1];
@@ -217,6 +220,62 @@ class MailImap {
         return null;
     }
 
+    private ?array $caps = null;
+
+    private function faehigkeiten(): array {
+        if ($this->caps === null) {
+            $this->caps = [];
+            [$ok, $z] = $this->cmd('CAPABILITY');
+            foreach ($z as $e) if (preg_match('/^\* CAPABILITY (.*)$/i', $e['zeile'], $m)) $this->caps = array_map('strtoupper', preg_split('/\s+/', trim($m[1])));
+        }
+        return $this->caps;
+    }
+
+    /** Verschiebt Mails (UIDs) in den Papierkorb-Ordner; legt ihn bei Bedarf an. Voraussetzung: inbox_oeffnen(true) */
+    public function in_papierkorb(array $uids, string $ordner): bool {
+        $uids = array_values(array_filter(array_map('intval', $uids), fn($u) => $u > 0));
+        if (!$uids) return false;
+        $set = implode(',', $uids);
+        $o = self::q($ordner);
+        $caps = $this->faehigkeiten();
+        $verb = in_array('MOVE', $caps, true) ? 'UID MOVE' : 'UID COPY';
+        [$ok] = $this->cmd("$verb $set $o");
+        if (!$ok) {
+            $this->cmd("CREATE $o"); $this->cmd("SUBSCRIBE $o");   // Ordner fehlte vielleicht
+            [$ok] = $this->cmd("$verb $set $o");
+        }
+        if (!$ok) { $this->fehler = 'Der Mailserver hat das Verschieben abgelehnt'; return false; }
+        if ($verb === 'UID COPY') {
+            $this->cmd("UID STORE $set +FLAGS.SILENT (\\Deleted)");
+            if (in_array('UIDPLUS', $caps, true)) $this->cmd("UID EXPUNGE $set");   // nur diese Mails, nie fremd markierte
+        }
+        return true;
+    }
+
+    public function als_beantwortet(int $uid): bool {
+        if ($uid < 1) return true;
+        [$ok] = $this->cmd("UID STORE $uid +FLAGS.SILENT (\\Answered)");
+        return $ok;
+    }
+
+    /** Legt eine Nachricht (Rohtext, CRLF) in einem Ordner ab (z. B. "Sent"); legt den Ordner bei Bedarf an */
+    public function ablegen(string $ordner, string $nachricht): bool {
+        for ($versuch = 0; $versuch < 2; $versuch++) {
+            $tag = 'k' . (++$this->n);
+            fwrite($this->fp, "$tag APPEND " . self::q($ordner) . " (\\Seen) {" . strlen($nachricht) . "}\r\n");
+            $l = $this->zeile();
+            if ($l !== false && $l[0] === '+') {
+                fwrite($this->fp, $nachricht . "\r\n");
+                while (($l = $this->zeile()) !== false) if (strpos($l, "$tag ") === 0) return stripos($l, "$tag OK") === 0;
+                return false;
+            }
+            // abgelehnt (die tagged-Antwort ist schon gelesen, falls sie mit dem Tag beginnt): Ordner anlegen und noch einmal
+            if ($l !== false && strpos($l, "$tag ") !== 0) { while (($l = $this->zeile()) !== false) if (strpos($l, "$tag ") === 0) break; }
+            $this->cmd('CREATE ' . self::q($ordner)); $this->cmd('SUBSCRIBE ' . self::q($ordner));
+        }
+        return false;
+    }
+
     public function schliessen(): void { if ($this->fp) { @$this->cmd('LOGOUT'); @fclose($this->fp); $this->fp = null; } }
 }
 
@@ -232,7 +291,7 @@ function mail_header_parsen(string $kopf): array {
 }
 
 function mail_header_dekodieren(string $s): string {
-    if ($s === '') return '';
+    if ($s === '' || strpos($s, '=?') === false) return $s;   // nicht kodiert (z. B. rohes UTF-8): unverändert, sonst gehen Umlaute verloren
     $d = function_exists('iconv_mime_decode') ? @iconv_mime_decode($s, ICONV_MIME_DECODE_CONTINUE_ON_ERROR, 'UTF-8') : false;
     if ($d === false && function_exists('mb_decode_mimeheader')) $d = mb_decode_mimeheader($s);
     return $d === false ? $s : $d;
@@ -298,6 +357,8 @@ function mail_lesen(string $roh): array {
     return [
         'from' => mail_header_dekodieren($h['from'] ?? ''), 'to' => mail_header_dekodieren($h['to'] ?? ''),
         'subject' => mail_header_dekodieren($h['subject'] ?? ''), 'date' => $h['date'] ?? '',
+        'cc' => mail_header_dekodieren($h['cc'] ?? ''), 'replyto' => mail_header_dekodieren($h['reply-to'] ?? ''),
+        'messageid' => trim((string)($h['message-id'] ?? '')), 'references' => trim((string)($h['references'] ?? '')),
         'text' => $text, 'anhang' => $aus['anhang'],
     ];
 }
@@ -318,6 +379,19 @@ function mail_post_verarbeiten(array $user, $pdo): string {
     if (!hash_equals(mail_csrf(), (string)($_POST['csrf'] ?? ''))) return 'Ungültige Anfrage.';
     $aktion = $_POST['aktion'] ?? '';
     if ($aktion === 'sperren') { mail_pw_vergessen(); header('Location: index.php?tab=mail'); exit; }
+    if (in_array($aktion, ['schreib_zustimmen', 'schreib_widerruf', 'loeschen', 'senden'], true)) {   // verändernde Aktionen: erst nach Zustimmung (mail_schreiben.php), mit Weiterleitung
+        [$ok, $text] = mail_schreib_aktion($pdo, $user, $aktion, $_POST);
+        $_SESSION['mail_flash'] = [$ok, $text];
+        $zur = (string)($_POST['zurueck'] ?? '');
+        if (!preg_match('/^\?tab=mail(&[a-z]+=[^&\s]*)*$/', $zur)) $zur = '?tab=mail';
+        if ($aktion === 'senden' && !$ok) {   // Entwurf behalten und zurück zum Antwortformular
+            $_SESSION['mail_entwurf'] = ['uid' => (int)($_POST['uid'] ?? 0), 'an' => (string)($_POST['an'] ?? ''), 'cc' => (string)($_POST['cc'] ?? ''), 'betreff' => (string)($_POST['betreff'] ?? ''), 'text' => (string)($_POST['text'] ?? '')];
+            $zur = '?tab=mail&uid=' . (int)($_POST['uid'] ?? 0) . '&antwort=1';
+        }
+        session_write_close();
+        header('Location: index.php' . $zur);
+        exit;
+    }
     if ($aktion === 'anmelden' && mail_demo_aktiv($pdo)) {   // Demo-Postfach: Passwortfeld ist vorbelegt, ein Klick genügt
         $_SESSION['mail_demo_offen'] = 1;
         session_write_close();
@@ -429,14 +503,19 @@ class MailDemo {
             [12, 'Rolf Ehemals <rolf.ehemals@example.com>', 'Kleine Frage zur Wiederaufnahme', 100, 1, "Hallo,\n\nwie ist der Stand meiner Wiederaufnahme?\n\nViele Grüße, Rolf"],
         ];
         $out = [];
+        $weg = (array)($_SESSION['mail_demo_weg'] ?? []); $beantw = (array)($_SESSION['mail_demo_beantw'] ?? []);
         foreach ($m as [$uid, $from, $subj, $h, $gel, $text]) {
-            $out[] = ['uid' => $uid, 'gelesen' => (bool)$gel, 'from' => $from, 'subject' => $subj, 'ts' => time() - $h * 3600, 'text' => $text, 'beantwortet' => in_array($uid, [4, 12], true)];   // Demo: zwei Mails sind schon beantwortet
+            if (in_array($uid, $weg, true)) continue;   // in der Demo "gelöscht" (nur in dieser Sitzung)
+            $out[] = ['uid' => $uid, 'gelesen' => (bool)$gel, 'from' => $from, 'subject' => $subj, 'ts' => time() - $h * 3600, 'text' => $text, 'beantwortet' => in_array($uid, [4, 12], true) || in_array($uid, $beantw, true)];   // Demo: zwei Mails sind schon beantwortet
         }
         return $out;
     }
 
     public int $uidvalidity = 1;
-    public function inbox_oeffnen(): int { return count(self::mails()); }
+    public function inbox_oeffnen(bool $schreibend = false): int { return count(self::mails()); }
+    public function in_papierkorb(array $uids, string $ordner): bool { foreach ($uids as $u) $_SESSION['mail_demo_weg'][] = (int)$u; return true; }
+    public function als_beantwortet(int $uid): bool { if ($uid > 0) $_SESSION['mail_demo_beantw'][] = $uid; return true; }
+    public function ablegen(string $ordner, string $nachricht): bool { return true; }
 
     public function letzte(int $gesamt, int $x, array $absender = [], bool $ausblenden = true, bool $nur_ungelesen = false, bool $nur_unbeantwortet = false, bool $offen = false): array {
         $liste = [];
