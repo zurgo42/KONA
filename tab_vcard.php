@@ -5,11 +5,36 @@
  * oder an einen Dienst geschickt (QR-Code über qrcode.js, MIT-Lizenz, liegt im KONA-Verzeichnis).
  */
 $vc_org = isset($sv_org_name) && $sv_org_name !== '' ? $sv_org_name : '';
+// Telefon und Anschrift: aus der berechtigte-Tabelle (MEMBER_SOURCE) bzw. aus svmembers; Spaltennamen werden tolerant gesucht
+$vc_extra = [];
+try {
+    if (defined('MEMBER_SOURCE') && MEMBER_SOURCE === 'berechtigte') {
+        $st = $pdo->prepare("SELECT * FROM berechtigte WHERE MNr = ? LIMIT 1");
+        $st->execute([(string)($current_user['membership_number'] ?? '')]);
+    } else {
+        foreach (['phone' => 'VARCHAR(50)', 'mobile' => 'VARCHAR(50)', 'street' => 'VARCHAR(150)', 'postal_code' => 'VARCHAR(10)', 'city' => 'VARCHAR(100)'] as $c => $t) {
+            if (!$pdo->query("SHOW COLUMNS FROM svmembers LIKE '$c'")->fetch()) $pdo->exec("ALTER TABLE svmembers ADD COLUMN `$c` $t DEFAULT NULL");
+        }
+        $st = $pdo->prepare("SELECT * FROM svmembers WHERE member_id = ? LIMIT 1");
+        $st->execute([(int)($current_user['member_id'] ?? 0)]);
+    }
+    $vc_extra = $st->fetch(PDO::FETCH_ASSOC) ?: [];
+} catch (Throwable $e) { $vc_extra = []; }
+$vc_suche = function (array $namen) use ($vc_extra) {
+    $klein = array_change_key_case($vc_extra, CASE_LOWER);
+    foreach ($namen as $n) if (isset($klein[$n]) && trim((string)$klein[$n]) !== '') return trim((string)$klein[$n]);
+    return '';
+};
+$vc_strasse = $vc_suche(['strasse', 'straße', 'street', 'adresse', 'anschrift']);
+$vc_plz = $vc_suche(['plz', 'postal_code', 'zip']);
+$vc_ort = $vc_suche(['ort', 'city', 'wohnort', 'stadt']);
 $vc = [
     'first' => (string)($current_user['first_name'] ?? ''), 'last' => (string)($current_user['last_name'] ?? ''),
     'org' => $vc_org, 'title' => (string)($current_user['funktion'] ?? ''),
-    'email' => (string)($current_user['email'] ?? ''), 'tel' => (string)($current_user['phone'] ?? ($current_user['telefon'] ?? '')),
-    'mobil' => '', 'adr' => '', 'url' => '',
+    'email' => (string)($current_user['email'] ?? ''),
+    'tel' => $vc_suche(['telefon', 'tel', 'telefon1', 'phone', 'festnetz', 'telefon_privat']),
+    'mobil' => $vc_suche(['mobil', 'handy', 'mobile', 'mobiltelefon', 'telefon2']),
+    'adr' => trim($vc_strasse . ', ' . trim($vc_plz . ' ' . $vc_ort), ' ,'), 'url' => '',
 ];
 $vc_h = fn($s) => htmlspecialchars((string)$s);
 $vc_felder = [

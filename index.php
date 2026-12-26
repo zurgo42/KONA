@@ -894,7 +894,6 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
                         <a href="?tab=vcard" class="user-name-link" title="Meine Visitenkarte (vCard und QR-Code)" style="color:inherit;text-decoration:none;"><span><?php echo htmlspecialchars($current_user['first_name'] . ' ' . $current_user['last_name']); ?></span></a>
                         <span class="role-badge desktop-only role-<?php echo $current_user['role']; ?>"><?php echo ucfirst($current_user['role']); ?></span>
                     </span>
-                    <a href="?logout=1" class="logout-btn" title="Abmelden und Sitzung beenden">Abmelden</a>
                 </div>
 
                 <!-- Dark Mode Toggle -->
