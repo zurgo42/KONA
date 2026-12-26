@@ -122,7 +122,7 @@ function mail_zust_katalog($pdo, array $user): array {
         $demo = mail_ki_modus($pdo, $user) === 'demo';
         $k['ki'] = ['Ich bin damit einverstanden, dass das Tool für die Zusammenfassung eine KI einsetzt.',
             $demo ? 'Demo: Die Einordnung wird nur simuliert, es wird nichts übermittelt. Im Echtbetrieb würden Absender, Betreff und Anfang neuer Mails an den KI-Anbieter übermittelt.'
-                  : 'Für neue Mails werden Absender, Betreff und der Anfang des Textes an ' . $an['firma'] . ' übermittelt (Dienst „' . $an['dienst'] . '“, Modell ' . $an['modell'] . '). ' . $an['ort_satz'] . ' In KONA gespeichert werden je Mail nur Absender, Betreff, Datum und eine kurze Beschreibung. Die Einordnung kann Fehler enthalten.'];
+                  : 'Für neue Mails werden Absender, Betreff und der Anfang des Textes an ' . $an['firma'] . ' übermittelt (Dienst „' . $an['dienst'] . '“, Modell ' . $an['modell'] . '). ' . $an['ort_satz'] . ' Vor der Übermittlung werden Namen und Mailadressen durch Platzhalter ersetzt (Pseudonymisierung); die Zuordnung bleibt auf dem Server und wird nicht gespeichert. Das erfasst Absender, Empfänger, deine Mitglieder-Namen und Adressen, nicht aber jeden Namen im Freitext; der Inhalt der Textanfänge bleibt personenbezogen. In KONA gespeichert werden je Mail nur Absender, Betreff, Datum und eine kurze Beschreibung. Die Einordnung kann Fehler enthalten.'];
     }
     return $k;
 }
