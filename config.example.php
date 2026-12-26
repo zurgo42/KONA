@@ -160,8 +160,8 @@ define('MAIL_KI_NUTZER', '');
 // define('MAIL_PAPIERKORB', 'Trash');       // Ordner für gelöschte Mails
 // define('MAIL_GESENDET', 'Sent');          // Ordner für Kopien gesendeter Antworten
 // define('MAIL_SMTP_HOST', '');             // leer = wie IMAP-Server
-// define('MAIL_SMTP_PORT', 587);            // 587 (STARTTLS) oder 465 (SSL)
-// define('MAIL_SMTP_SICHERHEIT', 'starttls'); // 'starttls' | 'ssl' ('keine' nur für localhost)
+// define('MAIL_SMTP_PORT', 465);            // Vorgabe 465 (SSL/TLS); 587 = STARTTLS
+// define('MAIL_SMTP_SICHERHEIT', 'ssl');      // 'ssl' | 'starttls' ('keine' nur für localhost)
 // define('MAIL_SENDE_LIMIT', 50);           // höchstens so viele Mails je Person und Stunde
 // define('MAIL_KI_MODEL', 'claude-haiku-5-5');
 // Anderer Anbieter ueber eine Schnittstelle im OpenAI-Format (auch viele weitere Anbieter und lokale Server bieten sie an).

@@ -7,7 +7,7 @@
  * Absender ist immer ausschließlich die in KONA hinterlegte Mailadresse mit Vorname Name.
  *
  * config.php (alles optional): MAIL_PAPIERKORB ('Trash'), MAIL_GESENDET ('Sent'), MAIL_SMTP_HOST (Vorgabe: IMAP-Host),
- * MAIL_SMTP_PORT (587), MAIL_SMTP_SICHERHEIT ('starttls' | 'ssl' | 'keine' – 'keine' nur für localhost), MAIL_SENDE_LIMIT (50 je Stunde)
+ * MAIL_SMTP_PORT (465), MAIL_SMTP_SICHERHEIT ('starttls' | 'ssl' | 'keine' – 'keine' nur für localhost), MAIL_SENDE_LIMIT (50 je Stunde)
  */
 
 const MAIL_SCHREIB_TEXT_VERSION = 1;
@@ -157,18 +157,17 @@ function mail_zitat(array $m): string {
 
 // ------------------------------------------------------------------ SMTP
 
-/** Ohne MAIL_SMTP_PORT werden nacheinander 587 (STARTTLS), 465 (SSL) und 25 (STARTTLS) versucht */
+/** Vorgabe: SSL/TLS auf Port 465; andere Einstellung über MAIL_SMTP_PORT / MAIL_SMTP_SICHERHEIT */
 function mail_smtp_ziele(): array {
     if (defined('MAIL_SMTP_PORT')) return [mail_smtp_ziel()];
     $host = defined('MAIL_SMTP_HOST') && MAIL_SMTP_HOST !== '' ? MAIL_SMTP_HOST : mail_imap_ziel()[0];
-    $z = [[$host, 587, 'starttls'], [$host, 465, 'ssl'], [$host, 25, 'starttls']];
-    if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) $z[] = [$host, 25, 'keine'];
-    return $z;
+    $z = [[$host, 465, 'ssl']];   // Mensa-Server: SSL/TLS auf Port 465 (Anmeldung mit normalem Passwort)
+        return $z;
 }
 
 function mail_smtp_ziel(): array {
     $host = defined('MAIL_SMTP_HOST') && MAIL_SMTP_HOST !== '' ? MAIL_SMTP_HOST : mail_imap_ziel()[0];
-    $port = defined('MAIL_SMTP_PORT') ? (int)MAIL_SMTP_PORT : 587;
+    $port = defined('MAIL_SMTP_PORT') ? (int)MAIL_SMTP_PORT : 465;
     $sich = defined('MAIL_SMTP_SICHERHEIT') ? strtolower((string)MAIL_SMTP_SICHERHEIT) : ($port === 465 ? 'ssl' : 'starttls');
     if (!in_array($sich, ['ssl', 'starttls', 'keine'], true)) $sich = 'starttls';
     if ($sich === 'keine' && !in_array($host, ['localhost', '127.0.0.1', '::1'], true)) $sich = 'starttls';   // ohne Verschlüsselung nur lokal
