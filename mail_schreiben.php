@@ -157,6 +157,15 @@ function mail_zitat(array $m): string {
 
 // ------------------------------------------------------------------ SMTP
 
+/** Ohne MAIL_SMTP_PORT werden nacheinander 587 (STARTTLS), 465 (SSL) und 25 (STARTTLS) versucht */
+function mail_smtp_ziele(): array {
+    if (defined('MAIL_SMTP_PORT')) return [mail_smtp_ziel()];
+    $host = defined('MAIL_SMTP_HOST') && MAIL_SMTP_HOST !== '' ? MAIL_SMTP_HOST : mail_imap_ziel()[0];
+    $z = [[$host, 587, 'starttls'], [$host, 465, 'ssl'], [$host, 25, 'starttls']];
+    if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) $z[] = [$host, 25, 'keine'];
+    return $z;
+}
+
 function mail_smtp_ziel(): array {
     $host = defined('MAIL_SMTP_HOST') && MAIL_SMTP_HOST !== '' ? MAIL_SMTP_HOST : mail_imap_ziel()[0];
     $port = defined('MAIL_SMTP_PORT') ? (int)MAIL_SMTP_PORT : 587;
@@ -193,10 +202,10 @@ class MailSmtp {
     public function verbinden(string $host, int $port, string $sicherheit): bool {
         $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
         $this->fp = @stream_socket_client(($sicherheit === 'ssl' ? 'ssl://' : 'tcp://') . "$host:$port", $en, $es, 10, STREAM_CLIENT_CONNECT, $ctx);
-        if (!$this->fp) { $this->fehler = 'Mailserver (Versand) nicht erreichbar'; return false; }
+        if (!$this->fp) { $this->fehler = "Mailserver (Versand) $host:$port nicht erreichbar (" . trim(($es ?: 'keine Details') . ($en ? " [$en]" : '')) . ')'; return false; }
         stream_set_timeout($this->fp, 25);
-        [$code] = $this->lesen();
-        if ($code !== 220) { $this->fehler = 'Mailserver (Versand) antwortet nicht'; return false; }
+        [$code, $gruss] = $this->lesen();
+        if ($code !== 220) { $this->fehler = "Mailserver (Versand) $host:$port antwortet nicht wie erwartet" . ($gruss !== '' ? ': ' . mb_substr($gruss, 0, 120) : ''); return false; }
         $ehlo = 'EHLO ' . (preg_replace('/[^A-Za-z0-9.\-]/', '', (string)($_SERVER['SERVER_NAME'] ?? '')) ?: 'localhost');
         if (!$this->befehl($ehlo, [250])) return false;
         if ($sicherheit === 'starttls') {
@@ -325,11 +334,16 @@ function mail_schreib_aktion($pdo, array $user, string $aktion, array $post): ar
             return [true, 'Demo: Die Antwort an ' . implode(', ', $an) . ' wurde nur simuliert, es wurde nichts versendet.'];
         }
         $pw = mail_pw_holen();
-        [$sh, $sp, $ss] = mail_smtp_ziel();
-        $s = new MailSmtp();
-        $ok = $s->verbinden($sh, $sp, $ss) && $s->anmelden($mnr, (string)$pw) && $s->senden($adr, array_merge($an, $cc), $raw);
-        $fehler = $s->fehler;
-        $s->schliessen();
+        $ok = false; $fehler = ''; $versuche = [];
+        foreach (mail_smtp_ziele() as [$sh, $sp, $ss]) {
+            $s = new MailSmtp();
+            if (!$s->verbinden($sh, $sp, $ss)) { $versuche[] = $s->fehler; $s->schliessen(); continue; }   // nächste Möglichkeit
+            $ok = $s->anmelden($mnr, (string)$pw) && $s->senden($adr, array_merge($an, $cc), $raw);
+            $fehler = $s->fehler;
+            $s->schliessen();
+            break;   // verbunden: Ergebnis (auch Fehler) gilt
+        }
+        if (!$ok && $fehler === '') $fehler = implode(' | ', $versuche);
         if (!$ok) { $c->schliessen(); return [false, 'Nicht gesendet: ' . ($fehler ?: 'unbekannter Fehler')]; }
         mail_log($pdo, $mid, 'senden', 'an ' . implode(', ', array_merge($an, $cc)) . ' | ' . $betreff);
         $hinweis = '';
