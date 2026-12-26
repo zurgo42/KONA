@@ -154,6 +154,15 @@ define('MAIL_KI_API_KEY', '');
 // Wer den Ueberblick nutzen darf, steht im Rechtekatalog (Recht mail.ki, Vorgabe: Stufe ueber 14, im Admin einstellbar).
 // Optional zusaetzliche Einschraenkung zur Erprobung: nur diese E-Mail-Adressen (mehrere mit Komma). Leer = keine Einschraenkung.
 define('MAIL_KI_NUTZER', '');
+
+// ---- Mails direkt in KONA löschen und beantworten (nur mit Zustimmung der Person; Senden zusätzlich Recht "mail.senden", Vorgabe nur Admins) ----
+// Alles optional; die Vorgaben passen zum Mensa-Mailserver. Absender ist immer die in KONA hinterlegte Mailadresse.
+// define('MAIL_PAPIERKORB', 'Trash');       // Ordner für gelöschte Mails
+// define('MAIL_GESENDET', 'Sent');          // Ordner für Kopien gesendeter Antworten
+// define('MAIL_SMTP_HOST', '');             // leer = wie IMAP-Server
+// define('MAIL_SMTP_PORT', 587);            // 587 (STARTTLS) oder 465 (SSL)
+// define('MAIL_SMTP_SICHERHEIT', 'starttls'); // 'starttls' | 'ssl' ('keine' nur für localhost)
+// define('MAIL_SENDE_LIMIT', 30);           // höchstens so viele Mails je Person und Stunde
 // define('MAIL_KI_MODEL', 'claude-haiku-5-5');
 // Anderer Anbieter ueber eine Schnittstelle im OpenAI-Format (auch viele weitere Anbieter und lokale Server bieten sie an).
 // Vorgabe ist 'anthropic'. Bei 'openai' sind MAIL_KI_URL und MAIL_KI_MODEL Pflicht, der Schluessel ist optional (z. B. lokaler Server).

@@ -251,10 +251,10 @@ function mail_ki_aktion($pdo, array $user, array $post): string {
             $beschr = "Mail von {$r['absender']}, erhalten am {$d} Uhr\nBetreff: {$r['betreff']}\nWorum es geht: {$r['kurz']}\n\n(Aus dem Mail-Überblick; die Mail liegt weiter im Postfach.)";
             $pdo->prepare("INSERT INTO svtodos (title, description, assigned_to_member_id, created_by_member_id, due_date, status, is_private, entry_date) VALUES (?, ?, ?, ?, NULL, 'open', 1, NOW())")
                 ->execute([$titel, $beschr, $mid, $mid]);
-            $pdo->prepare("UPDATE svmail_ki SET todo_id = ?, versteckt = 1 WHERE id = ?")->execute([(int)$pdo->lastInsertId(), (int)$r['id']]);   // liegt jetzt in der ToDo-Liste
+            $pdo->prepare("UPDATE svmail_ki SET todo_id = ? WHERE id = ?")->execute([(int)$pdo->lastInsertId(), (int)$r['id']]);   // bleibt mit Kennzeichnung "ToDo" in der Liste
             $n_todo++;
         } elseif (in_array($key, $weg, true)) {
-            $pdo->prepare("UPDATE svmail_ki SET versteckt = 1 WHERE id = ?")->execute([(int)$r['id']]);
+            $pdo->prepare("UPDATE svmail_ki SET versteckt = ? WHERE id = ?")->execute([empty($r['todo_id']) ? 1 : 2, (int)$r['id']]);   // 2 = trotz ToDo ausgeblendet
             $n_weg++;
         }
     }
@@ -265,6 +265,32 @@ function mail_ki_aktion($pdo, array $user, array $post): string {
 }
 
 /**
+ * Mails mit ToDo: bleiben in der Liste (gekennzeichnet), solange das ToDo nicht erledigt ist – auch wenn die Mail inzwischen
+ * gelesen oder beantwortet ist. Rückgabe: [msgkey => Zeile]; uid = 0, wenn die Mail zu einer anderen UIDVALIDITY gehört (kein Link möglich).
+ */
+function mail_ki_todo_zeilen($pdo, int $mid, int $uv, array $offen_neu): array {
+    $out = [];
+    try {
+        $st = $pdo->prepare("SELECT k.* FROM svmail_ki k JOIN svtodos t ON t.todo_id = k.todo_id WHERE k.member_id = ? AND k.versteckt <> 2 AND t.status <> 'done' ORDER BY k.mail_datum DESC");
+        $st->execute([$mid]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) {
+        try {   // Spaltenname der ToDo-Tabelle abweichend: ohne Erledigt-Prüfung
+            $st = $pdo->prepare("SELECT * FROM svmail_ki WHERE member_id = ? AND todo_id IS NOT NULL AND versteckt <> 2 ORDER BY mail_datum DESC");
+            $st->execute([$mid]);
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e2) { return []; }
+    }
+    foreach ($rows as $r) {
+        $uid = 0;
+        if (preg_match('/^(\d+)-(\d+)$/', $r['msgkey'], $m) && (int)$m[1] === $uv) $uid = (int)$m[2];
+        $out[$r['msgkey']] = ['msgkey' => $r['msgkey'], 'uid' => $uid, 'absender' => $r['absender'], 'betreff' => $r['betreff'], 'mail_datum' => $r['mail_datum'],
+            'kurz' => $r['kurz'], 'neu' => !empty($offen_neu[$r['msgkey']]), 'todo' => true];
+    }
+    return $out;
+}
+
+/**
  * Überblick erstellen. $c = geöffneter Postfach-Client. Gibt ['gruppe1'=>[], 'gruppe2'=>[], 'begruendung', 'top', 'neu_ausgewertet', 'rest', 'fehler'] zurück.
  */
 function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblenden, string $modus, bool $sortieren): array {
@@ -272,7 +298,7 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
     $mid = (int)$user['member_id'];
     $res = ['gruppe1' => [], 'gruppe2' => [], 'begruendung' => '', 'top' => null, 'neu_ausgewertet' => 0, 'rest' => 0, 'fehler' => ''];
     $pdo->prepare("DELETE FROM svmail_ki WHERE member_id = ? AND kl_ver < ? AND versteckt = 0 AND todo_id IS NULL")->execute([$mid, MAIL_KI_KL_VERSION]);   // ältere Einordnung: neu bewerten
-    $pdo->prepare("DELETE FROM svmail_ki WHERE member_id = ? AND last_seen < DATE_SUB(CURDATE(), INTERVAL 45 DAY)")->execute([$mid]);
+    $pdo->prepare("DELETE FROM svmail_ki WHERE member_id = ? AND todo_id IS NULL AND last_seen < DATE_SUB(CURDATE(), INTERVAL 45 DAY)")->execute([$mid]);
 
     $gesamt = $c->inbox_oeffnen();
     $offen = $c->letzte($gesamt, MAIL_KI_MAX_MAILS, $woerter, $ausblenden, false, false, true);   // ungelesen ODER unbeantwortet (nur Kopfzeilen: schnell)
@@ -323,10 +349,13 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
         $r = $bekannt[$key] ?? null;
         if (!$r) continue;
         $gesehen[] = $key;
-        if (!empty($r['versteckt'])) continue;
+        if (!empty($r['versteckt']) || !empty($r['todo_id'])) continue;   // ToDo-Mails kommen gesondert (bleiben immer in der Liste)
         $z = ['msgkey' => $key, 'uid' => (int)$m['uid'], 'absender' => $r['absender'], 'betreff' => $r['betreff'], 'mail_datum' => $r['mail_datum'], 'kurz' => $r['kurz'], 'neu' => empty($m['gelesen'])];
         if ($r['klasse'] === 'info') $res['gruppe2'][] = $z; else $res['gruppe1'][] = $z;
     }
+    $neu_map = [];
+    foreach ($offen as $m) $neu_map[$uv . '-' . (int)$m['uid']] = empty($m['gelesen']);
+    $res['gruppe1'] = array_merge(array_values(mail_ki_todo_zeilen($pdo, $mid, $uv, $neu_map)), $res['gruppe1']);
     if ($gesehen) {
         $pdo->prepare("UPDATE svmail_ki SET last_seen = CURDATE() WHERE member_id = ? AND msgkey IN (" . implode(',', array_fill(0, count($gesehen), '?')) . ")")->execute(array_merge([$mid], $gesehen));
     }
@@ -367,10 +396,13 @@ function mail_ki_cache_sicht($pdo, $c, int $gesamt, array $user, array $woerter,
     foreach ($offen as $m) {
         $r = $bekannt[$uv . '-' . (int)$m['uid']] ?? null;
         if (!$r) { $res['neu']++; continue; }
-        if (!empty($r['versteckt'])) continue;
+        if (!empty($r['versteckt']) || !empty($r['todo_id'])) continue;
         if ($r['klasse'] === 'info') { $res['info']++; continue; }
         $res['gruppe1'][] = ['uid' => (int)$m['uid'], 'absender' => $r['absender'], 'betreff' => $r['betreff'], 'mail_datum' => $r['mail_datum'], 'kurz' => $r['kurz'], 'neu' => empty($m['gelesen'])];
     }
+    $neu_map = [];
+    foreach ($offen as $m) $neu_map[$uv . '-' . (int)$m['uid']] = empty($m['gelesen']);
+    $res['gruppe1'] = array_merge(array_values(mail_ki_todo_zeilen($pdo, $mid, $uv, $neu_map)), $res['gruppe1']);
     return $res;
 }
 
@@ -378,13 +410,16 @@ function mail_ki_cache_sicht($pdo, $c, int $gesamt, array $user, array $woerter,
 
 function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $sortiert, string $meldung = ''): string {
     $h = fn($s) => htmlspecialchars((string)$s);
-    $zeile = function (array $z) use ($h) {
+    $zeile = function (array $z) use ($h, $fq) {
         $d = $z['mail_datum'] ? date('d.m.Y H:i', strtotime($z['mail_datum'])) : '';
         return '<div style="padding:5px 0;border-top:1px solid #eee;">'
-            . '<div><strong>' . $h($z['absender']) . '</strong> · ' . $h($z['betreff']) . ' <span style="color:#888;font-size:12px;">(' . $h($d) . ' · ' . ($z['neu'] ? 'neu' : 'gelesen') . ')</span></div>'
+            . '<div><strong>' . $h($z['absender']) . '</strong> · '
+            . (!empty($z['uid']) ? '<a href="?tab=mail&amp;uid=' . (int)$z['uid'] . $h($fq) . '">' . $h($z['betreff']) . '</a>' : $h($z['betreff']))
+            . (!empty($z['todo']) ? ' <span style="background:#fff3cd;border:1px solid #f9c01e;border-radius:3px;padding:0 5px;font-size:11px;font-weight:bold;">ToDo</span>' : '')
+            . ' <span style="color:#888;font-size:12px;">(' . $h($d) . ' · ' . ($z['neu'] ? 'neu' : 'gelesen') . ')</span></div>'
             . ($z['kurz'] !== '' ? '<div style="color:#555;font-size:13px;margin:1px 0 2px;">' . $h($z['kurz']) . '</div>' : '')
             . '<div style="display:flex;flex-wrap:wrap;gap:2px 18px;">'
-            . '<label style="font-weight:normal;font-size:13px;margin:0;"><input type="checkbox" name="todo[]" value="' . $h($z['msgkey']) . '"> Als Aufgabe für später in meine ToDo-Liste einstellen</label>'
+            . (empty($z['todo']) ? '<label style="font-weight:normal;font-size:13px;margin:0;"><input type="checkbox" name="todo[]" value="' . $h($z['msgkey']) . '"> Als Aufgabe für später in meine ToDo-Liste einstellen</label>' : '')
             . '<label style="font-weight:normal;font-size:13px;margin:0;"><input type="checkbox" name="weg[]" value="' . $h($z['msgkey']) . '"> Keine Antwort erforderlich – künftig nicht mehr zeigen</label></div></div>';
     };
     $o = '<div style="background:white;border-left:4px solid #1976d2;padding:12px 16px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:14px;">';
