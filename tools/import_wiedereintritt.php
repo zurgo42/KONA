@@ -7,14 +7,15 @@
  *                                    tools/import_wiedereintritt.php?ausfuehren=1
  *   Kommandozeile:                   php tools/import_wiedereintritt.php          (Probelauf)
  *                                    php tools/import_wiedereintritt.php --ausfuehren
- *   Optionen:  ab=JJJJ / --ab=JJJJ   nur Einträge, die seit diesem Jahr eingestellt wurden
+ *   Optionen:  ab=JJJJ / --ab=JJJJ   nur Einträge, die seit diesem Jahr eingestellt wurden (Vorgabe: 2026)
  *
  * Zuordnung (alt -> neu):
  *   vorname, name -> vorname, name            ort ("40210 Düsseldorf") -> plz + ort
  *   mnummer -> mnr_verein                     von, bis -> mitglied_von, mitglied_bis (Jahr)
  *   zum -> gewuenscht_zum                     iqplus -> erkenntnisse      rueck -> rueckstaende
  *   termin -> einspruch_bis (sonst eingestellt + Frist)       eingestellt -> eingestellt_am
- *   wiederaufnahme: ist es ein Datum -> aufgenommen_am (gilt als aufgenommen)
+ *   alle Einträge gelten als erledigt (aufgenommen_am): Datum aus wiederaufnahme, sonst das Ende der Einspruchsfrist.
+ *   Einträge ohne erkennbares Eingestellt-Datum werden weggelassen.
  *   weisung: wird den Erkenntnissen als "Weisung: …" angehängt (damit nichts verloren geht)
  *   typ: immer "wiederaufnahme". Mehrfachlauf ist ungefährlich: schon übernommene Zeilen (gleicher Name, MNr, Eingestellt-Datum) werden übersprungen.
  * Die alte Tabelle bleibt unverändert.
@@ -25,7 +26,7 @@ require_once __DIR__ . '/../config_adapter.php';
 require_once __DIR__ . '/../member_functions.php';
 require_once __DIR__ . '/../beitritte_helper.php';
 
-$ausf = false; $ab = 0;
+$ausf = false; $ab = 2026;
 if ($cli) {
     foreach (array_slice($argv, 1) as $a) { if ($a === '--ausfuehren') $ausf = true; if (preg_match('/^--ab=(\d{4})$/', $a, $m)) $ab = (int)$m[1]; }
 } else {
@@ -64,24 +65,27 @@ foreach ($quelle as $r) {
     $vor = trim((string)$r['vorname']); $nam = trim((string)$r['name']);
     if ($vor === '' || $nam === '') { $z['uebersprungen']++; echo "übersprungen (ohne Namen): ID {$r['ID']}\n"; continue; }
     $eing = wi_datum($r['eingestellt'], true);
-    if (!$eing) { $z['ohne_datum']++; $eing = date('Y-m-d H:i:s'); }
+    if (!$eing) { $z['ohne_datum']++; echo "weggelassen (kein Datum): $vor $nam, ID {$r['ID']}\n"; continue; }
     if ($ab && (int)substr($eing, 0, 4) < $ab) { $z['uebersprungen']++; continue; }
     $plz = ''; $ort = trim((string)$r['ort']);
     if (preg_match('/^(\d{4,5})\s+(.*)$/u', $ort, $m)) { $plz = $m[1]; $ort = trim($m[2]); }
     $mnr = trim((string)$r['mnummer']);
     $zum = wi_datum($r['zum']);
     $einsp = wi_datum($r['termin']) ?: date('Y-m-d', strtotime(substr($eing, 0, 10) . ' +' . $frist . ' days'));
-    $aufg = wi_datum($r['wiederaufnahme']);
+    $aufg = wi_datum($r['wiederaufnahme']) ?: $einsp;   // alle gelten als erledigt
     $erk = trim((string)$r['iqplus']);
     if (trim((string)$r['weisung']) !== '') $erk = trim($erk . "\n\nWeisung: " . trim((string)$r['weisung']));
     $pruef->execute([$vor, $nam, $mnr, $eing]);
-    if ($pruef->fetchColumn()) { $z['schon']++; continue; }
+    if ($pruef->fetchColumn()) {   // früher schon übernommen: nur noch als erledigt kennzeichnen
+        $z['schon']++;
+        if ($ausf) $pdo->prepare("UPDATE svbeitritte SET aufgenommen_am = ? WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? AND aufgenommen_am IS NULL")->execute([$aufg, $vor, $nam, $mnr, $eing]);
+        continue;
+    }
     if ($aufg) $z['aufgenommen']++;
-    echo ($ausf ? 'übernommen' : 'würde übernehmen'), ": $vor $nam ($mnr), eingestellt " . substr($eing, 0, 10) . ", Einspruch bis $einsp" . ($aufg ? ", aufgenommen $aufg" : '') . ($zum ? '' : ' [kein gewünschtes Datum erkennbar]') . "\n";
+    echo ($ausf ? 'übernommen' : 'würde übernehmen'), ": $vor $nam ($mnr), eingestellt " . substr($eing, 0, 10) . ", Einspruch bis $einsp" . ", erledigt $aufg" . ($zum ? '' : ' [kein gewünschtes Datum erkennbar]') . "\n";
     if ($ausf) {
         $ins->execute([$vor, $nam, $plz, $ort, $mnr, wi_jahr($r['von']), wi_jahr($r['bis']), $zum, $erk, trim((string)$r['rueck']), $eing, $einsp, $aufg]);
     }
     $z['neu']++;
 }
-echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . " (davon {$z['aufgenommen']} als aufgenommen), {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, bei {$z['ohne_datum']} fehlte das Eingestellt-Datum (heutiges Datum eingesetzt).\n";
-if (!$ausf) echo "Tipp: Viele alte Einträge ohne Aufnahme erscheinen als \"laufend\". Mit ab=JJJJ lässt sich der Import auf neuere Jahre beschränken.\n";
+echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . " (davon {$z['aufgenommen']} als aufgenommen), {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, {$z['ohne_datum']} ohne Eingestellt-Datum weggelassen (Einträge vor $ab nicht gezählt). Alle übernommenen gelten als erledigt.\n";
