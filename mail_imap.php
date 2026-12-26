@@ -171,8 +171,8 @@ class MailImap {
         $teile = [];
         foreach ($absender as $w) { $w = trim($w); if ($w !== '') $teile[] = self::q($w); }
         if ($teile || $nur_ungelesen || $nur_unbeantwortet || $offen) {
-            // $offen = ungelesen ODER unbeantwortet (nur die letzten MAIL_OFFEN_TAGE Tage, sonst wäre jede alte Mail "offen")
-            $kriterium = $offen ? 'OR UNSEEN UNANSWERED SINCE ' . date('j-M-Y', strtotime('-' . MAIL_OFFEN_TAGE . ' days'))
+            // $offen = noch nicht beantwortet (ungelesen oder gelesen), nur die letzten MAIL_OFFEN_TAGE Tage; Beantwortetes ist erledigt, auch wenn es ungelesen blieb
+            $kriterium = $offen ? 'UNANSWERED SINCE ' . date('j-M-Y', strtotime('-' . MAIL_OFFEN_TAGE . ' days'))
                 : trim(($nur_ungelesen ? 'UNSEEN ' : '') . ($nur_unbeantwortet ? 'UNANSWERED' : ''));
             if ($teile) {
                 // Treffer = Begriff im Absender ODER im Betreff
@@ -254,7 +254,7 @@ class MailImap {
 
     public function als_beantwortet(int $uid): bool {
         if ($uid < 1) return true;
-        [$ok] = $this->cmd("UID STORE $uid +FLAGS.SILENT (\\Answered)");
+        [$ok] = $this->cmd("UID STORE $uid +FLAGS.SILENT (\\Answered \\Seen)");
         return $ok;
     }
 
@@ -522,7 +522,7 @@ class MailDemo {
         foreach (self::mails() as $m) {
             if ($nur_ungelesen && $m['gelesen']) continue;
             if ($nur_unbeantwortet && $m['beantwortet']) continue;
-            if ($offen && $m['gelesen'] && $m['beantwortet']) continue;
+            if ($offen && $m['beantwortet']) continue;
             if ($absender) {
                 $treffer = false;
                 foreach ($absender as $w) if ($w !== '' && (stripos($m['from'], $w) !== false || stripos($m['subject'], $w) !== false)) { $treffer = true; break; }
