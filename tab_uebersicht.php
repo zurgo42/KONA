@@ -38,7 +38,8 @@ if ($ue_mail_an):
     if (!isset($_SESSION['mail_filter']) && ($ue_g = mail_filter_laden($pdo, (int)$current_user['member_id']))) $ue_mf = ['f' => $ue_g['f'], 'fm' => $ue_g['fm'], 'u' => (bool)$ue_g['u'], 'b' => (bool)$ue_g['b']];   // persönlich gespeicherter Filter
     $ue_ki_modus = mail_ki_modus($pdo, $current_user);
     $ue_ki_ok = $ue_ki_modus !== '' && mail_ki_einwilligung_ok($pdo, (int)$current_user['member_id']);
-    $ue_mpw = mail_demo_aktiv($pdo) ? (mail_demo_offen() ? 'demo' : null) : mail_pw_holen();
+    $ue_lesen = mail_lesen_ok($pdo, (int)$current_user['member_id']);
+    $ue_mpw = !$ue_lesen ? null : (mail_demo_aktiv($pdo) ? (mail_demo_offen() ? 'demo' : null) : mail_pw_holen());
     if ($ue_mpw !== null) {
         [$mh, $mp] = mail_imap_ziel();
         $mc = mail_client($pdo);
@@ -54,7 +55,7 @@ if ($ue_mail_an):
 <div style="<?= $ue_box ?>">
     <h3 style="margin-top:0;">✉️ Mails <a href="?tab=mail" style="font-size:13px;font-weight:normal;margin-left:10px;">zum Postfach →</a></h3>
     <?php if ($ue_mpw === null): ?>
-        <p style="margin:0;color:#555;">Das Postfach ist noch nicht geöffnet. <a href="?tab=mail">Passwort eingeben</a>, dann erscheinen hier deine neuesten Mails.</p>
+        <p style="margin:0;color:#555;"><?php if (!$ue_lesen): ?>Damit hier deine Mails erscheinen, musst du im <a href="?tab=mail">Tab Mails</a> einmal dem Abruf zustimmen.<?php else: ?>Das Postfach ist noch nicht geöffnet. <a href="?tab=mail">Passwort eingeben</a>, dann erscheinen hier deine neuesten Mails.<?php endif; ?></p>
     <?php elseif ($ue_mfehler): ?>
         <p style="margin:0;color:#c62828;"><?= htmlspecialchars($ue_mfehler) ?> <a href="?tab=mail">Zum Mail-Tab</a></p>
     <?php elseif ($ue_ki !== null): ?>

@@ -10,18 +10,25 @@
  * MAIL_SMTP_PORT (465), MAIL_SMTP_SICHERHEIT ('starttls' | 'ssl' | 'keine' – 'keine' nur für localhost), MAIL_SENDE_LIMIT (50 je Stunde)
  */
 
-const MAIL_SCHREIB_TEXT_VERSION = 1;
+require_once __DIR__ . '/mail_ki.php';   // Einwilligung und Anbieterangaben der KI
 
-// ------------------------------------------------------------------ Einwilligung
+const MAIL_ZUST_VERSION = 1;   // bei geänderten Texten erhöhen: dann wird neu zugestimmt
 
-function mail_schreib_tabelle($pdo): void {
+// ------------------------------------------------------------------ Einwilligungen (je Person und Art)
+// Arten: lesen (Mails abrufen), loeschen (in den Papierkorb verschieben), senden (mit der eigenen Absenderkennung verschicken),
+//        ki (KI für die Zusammenfassung; liegt in svmail_ki_einwilligung, siehe mail_ki.php). Alle außer "lesen" setzen "lesen" voraus.
+
+function mail_zust_tabelle($pdo): void {
     static $ok = false;
     if ($ok) return;
-    $pdo->exec("CREATE TABLE IF NOT EXISTS svmail_schreiben (
-        member_id INT NOT NULL PRIMARY KEY,
+    $neu = !$pdo->query("SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'svmail_zustimmung'")->fetchColumn();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS svmail_zustimmung (
+        member_id INT NOT NULL,
+        art VARCHAR(10) NOT NULL,
         text_version INT NOT NULL DEFAULT 1,
         zugestimmt_am DATETIME NOT NULL,
-        widerrufen_am DATETIME NULL
+        widerrufen_am DATETIME NULL,
+        PRIMARY KEY (member_id, art)
     ) DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS svmail_log (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -31,35 +38,57 @@ function mail_schreib_tabelle($pdo): void {
         details VARCHAR(300) NOT NULL DEFAULT '',
         KEY k_mem (member_id, aktion, zeit)
     ) DEFAULT CHARSET=utf8mb4");
+    if ($neu) {   // frühere Zustimmung zu "Löschen und Antworten" (svmail_schreiben) übernehmen; "lesen" wird für alle neu abgefragt
+        try {
+            foreach (['loeschen', 'senden'] as $art) {
+                $pdo->exec("INSERT IGNORE INTO svmail_zustimmung (member_id, art, text_version, zugestimmt_am) SELECT member_id, '$art', 1, zugestimmt_am FROM svmail_schreiben WHERE widerrufen_am IS NULL");
+            }
+        } catch (Throwable $e) { /* Tabelle gab es nie */ }
+    }
     $ok = true;
 }
+function mail_schreib_tabelle($pdo): void { mail_zust_tabelle($pdo); }   // Name aus früheren Fassungen (Protokolltabelle)
 
-function mail_schreib_ok($pdo, int $mid): bool {
+function mail_zust_ok($pdo, int $mid, string $art): bool {
     try {
-        mail_schreib_tabelle($pdo);
-        $st = $pdo->prepare("SELECT 1 FROM svmail_schreiben WHERE member_id = ? AND widerrufen_am IS NULL AND text_version >= ?");
-        $st->execute([$mid, MAIL_SCHREIB_TEXT_VERSION]);
+        mail_zust_tabelle($pdo);
+        $st = $pdo->prepare("SELECT 1 FROM svmail_zustimmung WHERE member_id = ? AND art = ? AND widerrufen_am IS NULL AND text_version >= ?");
+        $st->execute([$mid, $art, MAIL_ZUST_VERSION]);
         return (bool)$st->fetchColumn();
     } catch (Throwable $e) { return false; }
 }
 
-function mail_schreib_geben($pdo, int $mid): void {
-    mail_schreib_tabelle($pdo);
-    $pdo->prepare("REPLACE INTO svmail_schreiben (member_id, text_version, zugestimmt_am, widerrufen_am) VALUES (?, ?, NOW(), NULL)")->execute([$mid, MAIL_SCHREIB_TEXT_VERSION]);
+/** Datum der Zustimmung (oder '') */
+function mail_zust_datum($pdo, int $mid, string $art): string {
+    try {
+        $st = $pdo->prepare("SELECT zugestimmt_am FROM svmail_zustimmung WHERE member_id = ? AND art = ? AND widerrufen_am IS NULL");
+        $st->execute([$mid, $art]);
+        $d = (string)$st->fetchColumn();
+        return $d !== '' ? date('d.m.Y', strtotime($d)) : '';
+    } catch (Throwable $e) { return ''; }
 }
 
-function mail_schreib_widerruf($pdo, int $mid): void {
-    mail_schreib_tabelle($pdo);
-    $pdo->prepare("UPDATE svmail_schreiben SET widerrufen_am = NOW() WHERE member_id = ?")->execute([$mid]);
+function mail_zust_geben($pdo, int $mid, string $art): void {
+    mail_zust_tabelle($pdo);
+    $pdo->prepare("REPLACE INTO svmail_zustimmung (member_id, art, text_version, zugestimmt_am, widerrufen_am) VALUES (?, ?, ?, NOW(), NULL)")->execute([$mid, $art, MAIL_ZUST_VERSION]);
 }
 
-/** Alle mit Postfachzugriff dürfen die Funktionen anbieten bekommen (Löschen); Senden nur mit Recht mail.senden */
+function mail_zust_widerruf($pdo, int $mid, string $art): void {
+    mail_zust_tabelle($pdo);
+    $pdo->prepare("UPDATE svmail_zustimmung SET widerrufen_am = NOW() WHERE member_id = ? AND art = ? AND widerrufen_am IS NULL")->execute([$mid, $art]);
+}
+
+function mail_lesen_ok($pdo, int $mid): bool { return mail_zust_ok($pdo, $mid, 'lesen'); }
+function mail_schreib_ok($pdo, int $mid): bool { return mail_zust_ok($pdo, $mid, 'lesen') && (mail_zust_ok($pdo, $mid, 'loeschen') || mail_zust_ok($pdo, $mid, 'senden')); }
+
+/** Alle mit Postfachzugriff bekommen die Einwilligungsabfrage; Senden nur mit Recht mail.senden */
 function mail_schreib_angebot(array $user): bool {
     return function_exists('darf') && darf($user, 'mail.lesen');
 }
 
 function mail_darf_loeschen($pdo, array $user): bool {
-    return mail_schreib_angebot($user) && mail_schreib_ok($pdo, (int)($user['member_id'] ?? 0));
+    $mid = (int)($user['member_id'] ?? 0);
+    return mail_schreib_angebot($user) && mail_zust_ok($pdo, $mid, 'lesen') && mail_zust_ok($pdo, $mid, 'loeschen');
 }
 
 function mail_absender_adresse(array $user): string {
@@ -72,21 +101,47 @@ function mail_absender_name(array $user): string {
 }
 
 function mail_darf_senden($pdo, array $user): bool {
+    $mid = (int)($user['member_id'] ?? 0);
     return mail_schreib_angebot($user) && darf($user, 'mail.senden') && mail_absender_adresse($user) !== ''
-        && mail_schreib_ok($pdo, (int)($user['member_id'] ?? 0));
+        && mail_zust_ok($pdo, $mid, 'lesen') && mail_zust_ok($pdo, $mid, 'senden');
 }
 
-function mail_schreib_einwilligung_html(string $csrf, string $zurueck, bool $mit_senden): string {
+/** Welche Zustimmungen gibt es für diese Person? art => [Satz, Erläuterung] */
+function mail_zust_katalog($pdo, array $user): array {
+    $k = [];
+    $k['lesen'] = ['Ich bin damit einverstanden, dass das Tool Mails aus meinem Postfach abruft.',
+        'KONA meldet sich dazu mit deinem Postfach-Passwort an mail.mensa.de an (das Passwort wird nur verschlüsselt gehalten, der Schlüssel liegt nur in deinem Browser) und zeigt dir Absender, Betreff, Datum und Text. Das passiert nur, wenn du das Mail-Tab oder die Übersicht aufrufst; die Mails selbst werden in KONA nicht gespeichert.'];
+    $k['loeschen'] = ['Ich bin damit einverstanden, dass das Tool von mir ausgewählte Mails in den Papierkorb meines Postfachs verschiebt.',
+        'Nur auf deinen Klick; im Papierkorb kannst du die Mails wiederherstellen.'];
+    if (function_exists('darf') && darf($user, 'mail.senden') && mail_absender_adresse($user) !== '') {
+        $k['senden'] = ['Ich bin damit einverstanden, dass das Tool Mails mit meiner Absenderkennung verschickt.',
+            'Nur Antworten, die du in KONA schreibst und abschickst. Absender ist immer die in KONA hinterlegte Mailadresse mit Vor- und Nachname; eine Kopie landet in deinem Ordner „Gesendet“, die beantwortete Mail wird als „beantwortet“ markiert.'];
+    }
+    if (function_exists('mail_ki_modus') && mail_ki_modus($pdo, $user) !== '') {
+        $an = mail_ki_anbieter();
+        $demo = mail_ki_modus($pdo, $user) === 'demo';
+        $k['ki'] = ['Ich bin damit einverstanden, dass das Tool für die Zusammenfassung eine KI einsetzt.',
+            $demo ? 'Demo: Die Einordnung wird nur simuliert, es wird nichts übermittelt. Im Echtbetrieb würden Absender, Betreff und Anfang neuer Mails an den KI-Anbieter übermittelt.'
+                  : 'Für neue Mails werden Absender, Betreff und der Anfang des Textes an ' . $an['firma'] . ' übermittelt (Dienst „' . $an['dienst'] . '“, Modell ' . $an['modell'] . '). ' . $an['ort_satz'] . ' In KONA gespeichert werden je Mail nur Absender, Betreff, Datum und eine kurze Beschreibung. Die Einordnung kann Fehler enthalten.'];
+    }
+    return $k;
+}
+
+/** Formular für die Einwilligungen. $erst = true: erste Abfrage (nichts vorbelegt), sonst "Meine Einwilligungen" mit aktuellem Stand */
+function mail_zust_html($pdo, array $user, string $csrf, string $zurueck, bool $erst): string {
     $h = fn($s) => htmlspecialchars((string)$s);
-    return '<div style="background:white;border-left:4px solid #f9a825;padding:10px 14px;border-radius:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);margin-bottom:12px;font-size:13px;">'
-        . '<strong>Mails direkt in KONA löschen' . ($mit_senden ? ' und beantworten' : '') . '?</strong>'
-        . '<p style="margin:4px 0;">Bisher liest KONA dein Postfach nur und verändert nichts. Wenn du zustimmst, darf KONA in deinem Namen'
-        . '<br>• Mails, die du auswählst, in den Papierkorb deines Postfachs verschieben (dort kannst du sie wiederherstellen)'
-        . ($mit_senden ? '<br>• Antworten senden, die du hier schreibst und abschickst. Absender ist immer deine in KONA hinterlegte Mailadresse mit Vor- und Nachname; die Antwort wird auch im Ordner „Gesendet“ abgelegt, die beantwortete Mail wird als „beantwortet“ markiert' : '')
-        . '<br>Dazu meldet sich KONA mit deinem Postfach-Passwort am Mailserver an. KONA tut das nur auf deinen Klick, nie von sich aus. Die Zustimmung kannst du jederzeit unten im Mail-Tab widerrufen.</p>'
-        . '<form method="post" action="?tab=mail"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="schreib_zustimmen"><input type="hidden" name="zurueck" value="' . $h($zurueck) . '">'
-        . '<label style="font-weight:normal;"><input type="checkbox" name="einwilligung" value="1" required> Ich stimme zu</label> '
-        . '<button type="submit" class="btn" style="padding:3px 12px;font-size:13px;margin-left:8px;">Zustimmen</button></form></div>';
+    $mid = (int)($user['member_id'] ?? 0);
+    $kat = mail_zust_katalog($pdo, $user);
+    $o = '<form method="post" action="?tab=mail"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="zust_speichern"><input type="hidden" name="zurueck" value="' . $h($zurueck) . '">';
+    foreach ($kat as $art => [$satz, $erl]) {
+        $an = $art === 'ki' ? mail_ki_einwilligung_ok($pdo, $mid) : mail_zust_ok($pdo, $mid, $art);
+        $d = !$erst && $art !== 'ki' ? mail_zust_datum($pdo, $mid, $art) : '';
+        $o .= '<div style="margin:8px 0;"><label style="font-weight:bold;"><input type="checkbox" name="z[' . $art . ']" value="1"' . ($an ? ' checked' : '') . ($erst && $art === 'lesen' ? ' required' : '') . ' style="width:auto;"> ' . $h($satz) . '</label>'
+            . '<div style="font-size:13px;color:#555;margin:2px 0 0 22px;">' . $h($erl) . ($d !== '' ? ' (zugestimmt am ' . $h($d) . ')' : '') . '</div></div>';
+    }
+    $o .= '<p style="font-size:12px;color:#777;margin:8px 0;">Die Zustimmungen sind freiwillig und jederzeit hier änderbar. Ohne Zustimmung zum Abruf bleibt das Postfach in KONA gesperrt; wer sie widerruft, löscht damit auch die gespeicherten KI-Kurzfassungen.</p>'
+        . '<button type="submit" class="btn btn-primary" style="padding:6px 16px;">' . ($erst ? 'Zustimmungen speichern und weiter' : 'Änderungen speichern') . '</button></form>';
+    return $o;
 }
 
 // ------------------------------------------------------------------ Adressen und Nachricht
@@ -271,14 +326,29 @@ function mail_schreib_verbinden($pdo, string $mnr): array {
 function mail_schreib_aktion($pdo, array $user, string $aktion, array $post): array {
     $mid = (int)($user['member_id'] ?? 0);
     $mnr = (string)($user['membership_number'] ?? '');
-    if ($aktion === 'schreib_zustimmen') {
-        if (!mail_schreib_angebot($user) || empty($post['einwilligung'])) return [false, 'Ohne Häkchen kann die Zustimmung nicht gespeichert werden.'];
-        mail_schreib_geben($pdo, $mid);
-        return [true, 'Danke, die Zustimmung ist gespeichert. Du kannst sie unten im Mail-Tab jederzeit widerrufen.'];
-    }
-    if ($aktion === 'schreib_widerruf') {
-        mail_schreib_widerruf($pdo, $mid);
-        return [true, 'Die Zustimmung ist widerrufen. KONA liest dein Postfach wieder nur.'];
+    if ($aktion === 'zust_speichern') {
+        $kat = mail_zust_katalog($pdo, $user);
+        $z = (array)($post['z'] ?? []);
+        if (empty($z['lesen'])) {   // ohne Abruf geht nichts: alles widerrufen, Postfach sperren, Kurzfassungen löschen
+            foreach (array_keys($kat) as $art) if ($art !== 'ki') mail_zust_widerruf($pdo, $mid, $art);
+            if (function_exists('mail_ki_einwilligung_widerrufen')) mail_ki_einwilligung_widerrufen($pdo, $mid, true);
+            mail_pw_vergessen();
+            return [false, 'Ohne Zustimmung zum Abruf bleibt das Postfach in KONA gesperrt. Alle Zustimmungen sind zurückgesetzt.'];
+        }
+        foreach (array_keys($kat) as $art) {
+            $will = !empty($z[$art]);
+            if ($art === 'ki') {
+                $hat = mail_ki_einwilligung_ok($pdo, $mid);
+                if ($will && !$hat) mail_ki_einwilligung_geben($pdo, $mid, mail_ki_modus($pdo, $user));
+                if (!$will && $hat) mail_ki_einwilligung_widerrufen($pdo, $mid, true);
+            } else {
+                $hat = mail_zust_ok($pdo, $mid, $art);
+                if ($will && !$hat) mail_zust_geben($pdo, $mid, $art);
+                if (!$will && $hat) mail_zust_widerruf($pdo, $mid, $art);
+            }
+        }
+        foreach (['senden', 'loeschen'] as $art) if (!isset($kat[$art]) && mail_zust_ok($pdo, $mid, $art)) mail_zust_widerruf($pdo, $mid, $art);
+        return [true, 'Deine Zustimmungen sind gespeichert.'];
     }
     $papierkorb = defined('MAIL_PAPIERKORB') && MAIL_PAPIERKORB !== '' ? (string)MAIL_PAPIERKORB : 'Trash';
     $gesendet = defined('MAIL_GESENDET') && MAIL_GESENDET !== '' ? (string)MAIL_GESENDET : 'Sent';

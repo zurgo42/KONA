@@ -510,7 +510,7 @@ function mail_ki_einwilligung_html(string $csrf, string $modus, string $fq): str
         . '<li>Für <strong>neue</strong> Mails werden Absender, Betreff und der Anfang des Textes an <strong>' . $h($an['firma']) . '</strong> übermittelt und dort mit dem Dienst „' . $h($an['dienst']) . '“ (Modell ' . $h($an['modell']) . ') ausgewertet. ' . $h($an['ort_satz']) . ' Bereits ausgewertete Mails werden nicht erneut übermittelt.</li>'
         . '<li>In KONA gespeichert werden je Mail nur Absender, Betreff, Datum und eine kurze KI-Beschreibung, nicht der Mailtext.</li>'
         . '<li>Die Einordnung kann Fehler enthalten. Bei Wichtigem bitte im Original nachlesen.</li>'
-        . '<li>Die Teilnahme ist freiwillig. Du kannst die Einwilligung jederzeit im Überblick widerrufen und deine gespeicherten Kurzfassungen löschen lassen. Dein Postfach selbst wird nie verändert.</li>'
+        . '<li>Die Teilnahme ist freiwillig. Du kannst die Einwilligung jederzeit im Überblick widerrufen und deine gespeicherten Kurzfassungen löschen lassen. Das Auswerten verändert dein Postfach nicht.</li>'
         . '<li>Auch Absender deiner Mails sind betroffen. Bitte nutze die Funktion nur für dein eigenes Mensa-Postfach.</li></ul>';
     $o .= '<form method="post" action="?tab=mail' . $h($fq) . '"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_zustimmen">'
         . '<label style="font-weight:normal;"><input type="checkbox" name="einwilligung" value="1" required> Ich willige ein, dass meine neuen Mails wie beschrieben mit Hilfe einer KI ausgewertet werden.</label>'

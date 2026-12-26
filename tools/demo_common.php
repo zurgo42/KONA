@@ -62,6 +62,7 @@ define('DEMO_EXCLUDED_TABLES', [
     'svcollab_text_locks'    => 'Laufzeit-Sperren (Sitzungsdaten) der kollaborativen Texte',
     'protokoll'              => 'Aktions-Protokoll (Log): Mitgliedsnummer, Kurzname, Aktionen',
     'svmail_ki'              => 'Mail-Überblick: Absender, Betreff und KI-Kurzfassung je Mail und Mitglied',
+    'svmail_zustimmung'      => 'Mail-Einwilligungen (Abruf, Löschen, Senden) je Mitglied (nach Reset wieder offen)',
     'svmail_schreiben'       => 'Mails löschen/beantworten: Zustimmung je Mitglied (nach Reset wieder offen)',
     'svmail_log'             => 'Mails löschen/senden: Protokoll (ohne Inhalte)',
     'svmail_pw'              => 'Verschlüsselte Postfach-Passwörter (nie exportieren)',

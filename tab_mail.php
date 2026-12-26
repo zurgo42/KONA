@@ -13,7 +13,8 @@ $ml_fehler = $mail_post_fehler ?? '';   // aus index.php (Formulare werden vor d
 $ml_ok = $ml_mnr !== '' && darf($current_user, 'mail.lesen');
 
 $ml_demo = mail_demo_aktiv($pdo);
-$ml_pw = $ml_ok ? ($ml_demo ? (mail_demo_offen() ? 'demo' : null) : mail_pw_holen()) : null;
+$ml_lesen_ok = $ml_ok && mail_lesen_ok($pdo, (int)($current_user['member_id'] ?? 0));   // ohne Zustimmung zum Abruf wird nichts abgerufen
+$ml_pw = $ml_lesen_ok ? ($ml_demo ? (mail_demo_offen() ? 'demo' : null) : mail_pw_holen()) : null;
 $ml_fmid = (int)($current_user['member_id'] ?? 0);
 if (!empty($_GET['fr'])) mail_filter_loeschen($pdo, $ml_fmid);   // "Standardfilter": persönlichen Filter verwerfen
 elseif (!isset($_GET['f']) && ($ml_gesp = mail_filter_laden($pdo, $ml_fmid))) {   // ohne Angabe in der Adresse: zuletzt mit "Filtern" gespeicherten Filter verwenden
@@ -87,7 +88,13 @@ if ($ml_pw !== null) {
 <?php if ($ml_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ml_fehler) ?></p><?php endif; ?>
 <?php if ($ml_flash): ?><p style="background:<?= $ml_flash[0] ? '#e8f5e9;border-left:4px solid #2e7d32' : '#ffebee;border-left:4px solid #c62828' ?>;padding:8px 12px;font-size:13px;"><?= htmlspecialchars($ml_flash[1]) ?></p><?php endif; ?>
 
-<?php if ($ml_pw === null): ?>
+<?php if (!$ml_lesen_ok): ?>
+    <div style="background:white;border-left:4px solid #f9a825;padding:16px 20px;border-radius:8px;max-width:760px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+        <strong>Bevor du dein Postfach in KONA nutzt</strong>
+        <p style="font-size:14px;margin:6px 0;">Bitte entscheide, was KONA mit deinem Postfach tun darf. Ohne die erste Zustimmung bleibt das Postfach gesperrt.</p>
+        <?= mail_zust_html($pdo, $current_user, $ml_csrf, '?tab=mail', true) ?>
+    </div>
+<?php elseif ($ml_pw === null): ?>
     <div style="background:white;padding:20px;border-radius:8px;max-width:520px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
         <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends im Klartext gespeichert: verschlüsselt in deiner Anmeldesitzung, der Schlüssel nur in deinem Browser (bis zu <?= (int)round(mail_pw_cookie_dauer() / 86400) ?> Tage; „Postfach sperren“ löscht beides sofort).<?= $ml_demo ? ' <strong>Demo:</strong> Das Passwort ist vorbelegt – ein Klick auf „Postfach öffnen“ genügt.' : '' ?></p>
         <form method="post" action="?tab=mail" autocomplete="off">
@@ -161,7 +168,6 @@ if ($ml_pw !== null) {
         <a href="?tab=mail&amp;x=<?= $ml_x ?>&amp;fr=1" title="persönlichen Filter verwerfen">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">🔄 aktualisieren</a>
     </form>
-    <?php if (!$ml_schreib_ok && mail_schreib_angebot($current_user)) echo mail_schreib_einwilligung_html($ml_csrf, $ml_zurueck, darf($current_user, 'mail.senden') && mail_absender_adresse($current_user) !== ''); ?>
     <?php if ($ml_ki_modus === '' && !empty($current_user['is_admin'])): ?>
     <p style="font-size:12px;color:#888;margin:0 0 8px;">Nur für Admins sichtbar – KI-Überblick nicht verfügbar: <?= htmlspecialchars(mail_ki_grund($pdo, $current_user)) ?></p>
     <?php endif; ?>
@@ -198,12 +204,9 @@ if ($ml_pw !== null) {
         <input type="hidden" name="aktion" value="sperren">
         <button type="submit" class="btn" style="font-size:13px;">🔒 Postfach sperren (Passwort vergessen)</button>
     </form>
-    <?php if ($ml_schreib_ok): ?>
-    <form method="post" action="?tab=mail" style="margin-top:8px;font-size:12px;color:#666;">
-        <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>"><input type="hidden" name="aktion" value="schreib_widerruf">
-        Du hast zugestimmt, dass KONA Mails in deinem Namen löscht<?= $ml_senden ? ' und beantwortet' : '' ?>.
-        <button type="submit" class="btn secondary" style="padding:2px 10px;font-size:12px;">Zustimmung widerrufen</button>
-    </form>
-    <?php endif; ?>
+    <details style="margin-top:10px;font-size:13px;">
+        <summary style="cursor:pointer;color:#555;">Meine Einwilligungen zum Postfach</summary>
+        <div style="background:white;padding:10px 16px;border-radius:6px;max-width:760px;margin-top:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><?= mail_zust_html($pdo, $current_user, $ml_csrf, $ml_zurueck, false) ?></div>
+    </details>
 <?php endif; ?>
 <?php endif; ?>
