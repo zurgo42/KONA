@@ -83,6 +83,14 @@ $vc_felder = [
         var text = karte(), fe = document.getElementById('vc_fehler'), box = document.getElementById('vc_qr');
         document.getElementById('vc_dl').href = 'data:text/vcard;charset=utf-8,' + encodeURIComponent(text);
         document.getElementById('vc_dl').setAttribute('download', (v('first') + '_' + v('last')).replace(/[^A-Za-z0-9_-]+/g, '') + '.vcf' || 'visitenkarte.vcf');
+        var ausweich = function (grund) {   // Ausweichlösung: QR-Bild vom Server (phpqrcode)
+            var img = new Image();
+            img.width = 260; img.height = 260; img.alt = 'QR-Code';
+            img.onload = function () { box.innerHTML = ''; box.appendChild(img); fe.style.display = 'none'; };
+            img.onerror = function () { box.innerHTML = ''; fe.textContent = grund; fe.style.display = 'block'; };
+            img.src = '?tab=vcard&qr=' + encodeURIComponent(text) + '&t=' + Date.now();
+        };
+        if (typeof qrcode === 'undefined') { ausweich('QR-Code nicht verfügbar: qrcode.js fehlt auf dem Server und phpqrcode wurde nicht gefunden. Die Datei lässt sich trotzdem speichern.'); return; }
         try {
             qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
             var qr = qrcode(0, 'M'); qr.addData(text); qr.make();
@@ -90,9 +98,9 @@ $vc_felder = [
             var s = box.querySelector('svg'); if (s) { s.style.width = '260px'; s.style.height = '260px'; }
             fe.style.display = 'none';
         } catch (e) {
-            box.innerHTML = '';
-            fe.textContent = 'Zu viele Angaben für einen QR-Code. Bitte einzelne Felder kürzen oder leeren; die Datei lässt sich trotzdem speichern.';
-            fe.style.display = 'block';
+            var msg = String((e && e.message) || e);
+            ausweich(/overflow/i.test(msg) ? 'Zu viele Angaben für einen QR-Code. Bitte einzelne Felder kürzen oder leeren; die Datei lässt sich trotzdem speichern.'
+                : 'QR-Code konnte nicht erzeugt werden (' + msg + '). Die Datei lässt sich trotzdem speichern.');
         }
     }
     ids.forEach(function (id) { document.getElementById('vc_' + id).addEventListener('input', zeichnen); });

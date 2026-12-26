@@ -609,6 +609,20 @@ if (($_GET['tab'] ?? '') === 'uebersicht' && $_SERVER['REQUEST_METHOD'] === 'POS
     require_once __DIR__ . '/uebersicht_helper.php';
     $ue_post_fehler = uebersicht_post_verarbeiten($pdo, $current_user);
 }
+if (($_GET['tab'] ?? '') === 'vcard' && isset($_GET['qr'])) {   // QR-Bild serverseitig mit phpqrcode (Ausweichlösung, falls qrcode.js im Browser nicht läuft)
+    $qr_text = (string)$_GET['qr'];
+    $qr_lib = '';
+    foreach (['/../phpqrcode/qrlib.php', '/../phpqrcode.php', '/../qrlib.php', '/../phpqrcode/phpqrcode.php', '/../lib/phpqrcode/qrlib.php', '/../libs/phpqrcode/qrlib.php'] as $qr_c) {
+        if (is_file(__DIR__ . $qr_c)) { $qr_lib = __DIR__ . $qr_c; break; }
+    }
+    if ($qr_lib === '' || $qr_text === '' || strlen($qr_text) > 1500) { http_response_code(404); exit; }
+    while (ob_get_level() > 0) ob_end_clean();
+    require_once $qr_lib;
+    header('Content-Type: image/png');
+    header('Cache-Control: no-store');
+    QRcode::png($qr_text, false, defined('QR_ECLEVEL_M') ? QR_ECLEVEL_M : 1, 4, 2);
+    exit;
+}
 if (($_GET['tab'] ?? '') === 'datenauskunft' && isset($_GET['download'])) {   // Datei-Download der Datenauskunft: vor jeder Ausgabe
     require_once __DIR__ . '/datenauskunft_helper.php';
     da_download($pdo, $current_user);
