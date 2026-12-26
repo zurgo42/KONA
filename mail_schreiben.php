@@ -7,7 +7,7 @@
  * Absender ist immer ausschließlich die in KONA hinterlegte Mailadresse mit Vorname Name.
  *
  * config.php (alles optional): MAIL_PAPIERKORB ('Trash'), MAIL_GESENDET ('Sent'), MAIL_SMTP_HOST (Vorgabe: IMAP-Host),
- * MAIL_SMTP_PORT (587), MAIL_SMTP_SICHERHEIT ('starttls' | 'ssl' | 'keine' – 'keine' nur für localhost), MAIL_SENDE_LIMIT (30 je Stunde)
+ * MAIL_SMTP_PORT (587), MAIL_SMTP_SICHERHEIT ('starttls' | 'ssl' | 'keine' – 'keine' nur für localhost), MAIL_SENDE_LIMIT (50 je Stunde)
  */
 
 const MAIL_SCHREIB_TEXT_VERSION = 1;
@@ -304,10 +304,10 @@ function mail_schreib_aktion($pdo, array $user, string $aktion, array $post): ar
         $text = trim((string)($post['text'] ?? ''));
         $betreff = mail_hdr_wert((string)($post['betreff'] ?? ''));
         if (!$an) return [false, 'Es fehlt ein gültiger Empfänger.'];
-        if (count($an) + count($cc) > 10) return [false, 'Höchstens 10 Empfänger.'];
+        if (count($an) + count($cc) > 30) return [false, 'Höchstens 30 Empfänger.'];
         if ($text === '') return [false, 'Der Text der Antwort ist leer.'];
         if (mb_strlen($text) > 50000) return [false, 'Der Text ist zu lang.'];
-        if (mail_limit_erreicht($pdo, $mid, 'senden', defined('MAIL_SENDE_LIMIT') ? max(1, (int)MAIL_SENDE_LIMIT) : 30)) return [false, 'Zu viele Mails in der letzten Stunde versendet. Bitte später erneut versuchen.'];
+        if (mail_limit_erreicht($pdo, $mid, 'senden', defined('MAIL_SENDE_LIMIT') ? max(1, (int)MAIL_SENDE_LIMIT) : 50)) return [false, 'Zu viele Mails in der letzten Stunde versendet. Bitte später erneut versuchen.'];
         [$c, $f] = mail_schreib_verbinden($pdo, $mnr);
         if (!$c) return [false, $f];
         $orig = null;
