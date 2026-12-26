@@ -28,14 +28,19 @@ $vc_suche = function (array $namen) use ($vc_extra) {
 $vc_strasse = $vc_suche(['strasse', 'straße', 'street', 'adresse', 'anschrift']);
 $vc_plz = $vc_suche(['plz', 'postal_code', 'zip']);
 $vc_ort = $vc_suche(['ort', 'city', 'wohnort', 'stadt']);
+require_once __DIR__ . '/vcard_helper.php';
+require_once __DIR__ . '/mail_imap.php';   // mail_csrf()
+$vc_gespeichert = vcard_laden($pdo, (int)($current_user['member_id'] ?? 0));
+$vc_flash = $_SESSION['vcard_flash'] ?? null; unset($_SESSION['vcard_flash']);
 $vc = [
     'first' => (string)($current_user['first_name'] ?? ''), 'last' => (string)($current_user['last_name'] ?? ''),
-    'org' => $vc_org, 'title' => (string)($current_user['funktion'] ?? ''),
+    'org' => $vc_org, 'title' => vcard_funktion_klartext($current_user),
     'email' => (string)($current_user['email'] ?? ''),
     'tel' => $vc_suche(['telefon', 'tel', 'telefon1', 'phone', 'festnetz', 'telefon_privat']),
     'mobil' => $vc_suche(['mobil', 'handy', 'mobile', 'mobiltelefon', 'telefon2']),
     'adr' => trim($vc_strasse . ', ' . trim($vc_plz . ' ' . $vc_ort), ' ,'), 'url' => '',
 ];
+foreach ($vc_gespeichert as $k => $v) if (array_key_exists($k, $vc)) $vc[$k] = (string)$v;   // gespeicherte Angaben haben Vorrang
 $vc_h = fn($s) => htmlspecialchars((string)$s);
 $vc_felder = [
     'first' => 'Vorname', 'last' => 'Nachname', 'org' => 'Organisation', 'title' => 'Funktion', 'email' => 'E-Mail',
@@ -44,14 +49,20 @@ $vc_felder = [
 ?>
 <h2>📇 Meine Visitenkarte</h2>
 <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;">
-    <div style="background:white;padding:16px 20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);flex:1;min-width:280px;max-width:520px;">
+    <form method="post" action="?tab=vcard" style="background:white;padding:16px 20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);flex:1;min-width:280px;max-width:520px;margin:0;">
+        <input type="hidden" name="csrf" value="<?= $vc_h(mail_csrf()) ?>">
+        <?php if ($vc_flash): ?><div class="<?= $vc_flash[0] === 'ok' ? 'message' : 'error-message' ?>"><?= $vc_h($vc_flash[1]) ?></div><?php endif; ?>
         <p style="margin:0 0 10px;font-size:13px;color:#555;">Die Felder sind mit deinen Daten aus KONA vorbelegt. Ändere oder leere sie, wie du magst: leere Felder kommen nicht in die Visitenkarte.
-            Alles geschieht nur in deinem Browser, nichts wird gespeichert oder übertragen.</p>
+            Der QR-Code entsteht im Browser. Mit „Speichern“ merkt sich KONA deine Angaben für den nächsten Besuch (nur für dich sichtbar).</p>
         <?php foreach ($vc_felder as $k => $label): ?>
         <label style="display:block;font-size:13px;margin:0 0 6px;"><?= $vc_h($label) ?>
-            <input type="text" id="vc_<?= $k ?>" value="<?= $vc_h($vc[$k]) ?>" autocomplete="off" style="width:100%;margin:2px 0 0;padding:6px;"></label>
+            <input type="text" id="vc_<?= $k ?>" name="<?= $k ?>" value="<?= $vc_h($vc[$k]) ?>" autocomplete="off" style="width:100%;margin:2px 0 0;padding:6px;"></label>
         <?php endforeach; ?>
-    </div>
+        <p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary" style="padding:7px 18px;width:auto;">💾 Speichern</button>
+            <?php if ($vc_gespeichert): ?><button type="submit" name="zuruecksetzen" value="1" class="btn" style="padding:7px 14px;width:auto;" formnovalidate onclick="return confirm('Gespeicherte Angaben löschen und wieder die Vorgaben aus KONA verwenden?');">Zurücksetzen</button><?php endif; ?>
+        </p>
+    </form>
     <div style="background:white;padding:16px 20px;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,0.1);text-align:center;">
         <div id="vc_qr" style="width:260px;height:260px;margin:0 auto 10px;"></div>
         <p id="vc_fehler" style="color:#c62828;font-size:13px;margin:0 0 8px;display:none;"></p>

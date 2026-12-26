@@ -623,6 +623,10 @@ if (($_GET['tab'] ?? '') === 'vcard' && isset($_GET['qr'])) {   // QR-Bild serve
     QRcode::png($qr_text, false, defined('QR_ECLEVEL_M') ? QR_ECLEVEL_M : 1, 4, 2);
     exit;
 }
+if (($_GET['tab'] ?? '') === 'vcard' && $_SERVER['REQUEST_METHOD'] === 'POST') {   // Visitenkarte: eigene Angaben speichern
+    require_once __DIR__ . '/vcard_helper.php';
+    vcard_post($pdo, $current_user);
+}
 if (($_GET['tab'] ?? '') === 'datenauskunft' && isset($_GET['download'])) {   // Datei-Download der Datenauskunft: vor jeder Ausgabe
     require_once __DIR__ . '/datenauskunft_helper.php';
     da_download($pdo, $current_user);
