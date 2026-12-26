@@ -379,7 +379,7 @@ function mail_post_verarbeiten(array $user, $pdo): string {
     if (!hash_equals(mail_csrf(), (string)($_POST['csrf'] ?? ''))) return 'Ungültige Anfrage.';
     $aktion = $_POST['aktion'] ?? '';
     if ($aktion === 'sperren') { mail_pw_vergessen(); header('Location: index.php?tab=mail'); exit; }
-    if (in_array($aktion, ['schreib_zustimmen', 'schreib_widerruf', 'loeschen', 'senden'], true)) {   // verändernde Aktionen: erst nach Zustimmung (mail_schreiben.php), mit Weiterleitung
+    if (in_array($aktion, ['zust_speichern', 'loeschen', 'senden'], true)) {   // verändernde Aktionen: erst nach Zustimmung (mail_schreiben.php), mit Weiterleitung
         [$ok, $text] = mail_schreib_aktion($pdo, $user, $aktion, $_POST);
         $_SESSION['mail_flash'] = [$ok, $text];
         $zur = (string)($_POST['zurueck'] ?? '');
@@ -392,6 +392,7 @@ function mail_post_verarbeiten(array $user, $pdo): string {
         header('Location: index.php' . $zur);
         exit;
     }
+    if ($aktion === 'anmelden' && !mail_lesen_ok($pdo, (int)($user['member_id'] ?? 0))) return 'Bitte zuerst der Nutzung des Postfachs zustimmen.';
     if ($aktion === 'anmelden' && mail_demo_aktiv($pdo)) {   // Demo-Postfach: Passwortfeld ist vorbelegt, ein Klick genügt
         $_SESSION['mail_demo_offen'] = 1;
         session_write_close();
