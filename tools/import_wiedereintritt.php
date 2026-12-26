@@ -1,0 +1,87 @@
+<?php
+/**
+ * Einmal-Import: Tabelle "wiedereintritt" (altes Tool) -> svbeitritte (KONA, Tab "Beitritte")
+ *
+ * Aufruf:
+ *   Browser (als Admin angemeldet):  tools/import_wiedereintritt.php            (Probelauf, schreibt nichts)
+ *                                    tools/import_wiedereintritt.php?ausfuehren=1
+ *   Kommandozeile:                   php tools/import_wiedereintritt.php          (Probelauf)
+ *                                    php tools/import_wiedereintritt.php --ausfuehren
+ *   Optionen:  ab=JJJJ / --ab=JJJJ   nur Einträge, die seit diesem Jahr eingestellt wurden
+ *
+ * Zuordnung (alt -> neu):
+ *   vorname, name -> vorname, name            ort ("40210 Düsseldorf") -> plz + ort
+ *   mnummer -> mnr_verein                     von, bis -> mitglied_von, mitglied_bis (Jahr)
+ *   zum -> gewuenscht_zum                     iqplus -> erkenntnisse      rueck -> rueckstaende
+ *   termin -> einspruch_bis (sonst eingestellt + Frist)       eingestellt -> eingestellt_am
+ *   wiederaufnahme: ist es ein Datum -> aufgenommen_am (gilt als aufgenommen)
+ *   weisung: wird den Erkenntnissen als "Weisung: …" angehängt (damit nichts verloren geht)
+ *   typ: immer "wiederaufnahme". Mehrfachlauf ist ungefährlich: schon übernommene Zeilen (gleicher Name, MNr, Eingestellt-Datum) werden übersprungen.
+ * Die alte Tabelle bleibt unverändert.
+ */
+$cli = PHP_SAPI === 'cli';
+require_once __DIR__ . '/../config.php';
+require_once __DIR__ . '/../config_adapter.php';
+require_once __DIR__ . '/../member_functions.php';
+require_once __DIR__ . '/../beitritte_helper.php';
+
+$ausf = false; $ab = 0;
+if ($cli) {
+    foreach (array_slice($argv, 1) as $a) { if ($a === '--ausfuehren') $ausf = true; if (preg_match('/^--ab=(\d{4})$/', $a, $m)) $ab = (int)$m[1]; }
+} else {
+    session_start();
+    $pdo0 = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $u = !empty($_SESSION['member_id']) ? get_member_by_id($pdo0, (int)$_SESSION['member_id']) : null;
+    if (!$u || empty($u['is_admin'])) { http_response_code(403); exit('Nur für angemeldete Admins.'); }
+    $ausf = !empty($_GET['ausfuehren']); $ab = (int)($_GET['ab'] ?? 0);
+    header('Content-Type: text/plain; charset=utf-8');
+}
+$pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+
+/** Datum aus "TT.MM.JJJJ", "TT.MM.JJ", "JJJJ-MM-TT" (mit/ohne Uhrzeit); sonst null */
+function wi_datum($s, $mit_zeit = false) {
+    $s = trim((string)$s);
+    if ($s === '' || $s === '0000-00-00') return null;
+    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/', $s, $m)) { [$j, $mo, $t] = [(int)$m[1], (int)$m[2], (int)$m[3]]; $h = (int)($m[4] ?? 0); $mi = (int)($m[5] ?? 0); }
+    elseif (preg_match('/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{2,4})(?:\D+(\d{1,2}):(\d{2}))?/', $s, $m)) { $t = (int)$m[1]; $mo = (int)$m[2]; $j = (int)$m[3]; if ($j < 100) $j += $j < 70 ? 2000 : 1900; $h = (int)($m[4] ?? 0); $mi = (int)($m[5] ?? 0); }
+    else return null;
+    if (!checkdate($mo, $t, $j) || $j < 1990) return null;
+    return $mit_zeit ? sprintf('%04d-%02d-%02d %02d:%02d:00', $j, $mo, $t, $h, $mi) : sprintf('%04d-%02d-%02d', $j, $mo, $t);
+}
+function wi_jahr($s) { $s = trim((string)$s); if (ctype_digit($s) && strlen($s) === 2) $s = ((int)$s < 70 ? '20' : '19') . $s; return (ctype_digit($s) && (int)$s >= 1900 && (int)$s <= 2200) ? (int)$s : null; }
+
+beitritte_tabellen_sicherstellen($pdo);
+$frist = beitritte_config($pdo)['frist_tage'];
+$quelle = $pdo->query("SELECT * FROM wiedereintritt ORDER BY ID")->fetchAll();
+echo ($ausf ? "IMPORT\n" : "PROBELAUF (es wird nichts geschrieben; mit ?ausfuehren=1 bzw. --ausfuehren übernehmen)\n"), count($quelle), " Zeilen in wiedereintritt.\n\n";
+
+$pruef = $pdo->prepare("SELECT 1 FROM svbeitritte WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? LIMIT 1");
+$ins = $pdo->prepare("INSERT INTO svbeitritte (typ, vorname, name, plz, ort, mnr_verein, mitglied_von, mitglied_bis, gewuenscht_zum, erkenntnisse, rueckstaende,
+        eingestellt_am, einspruch_bis, aufgenommen_am) VALUES ('wiederaufnahme', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+$z = ['neu' => 0, 'schon' => 0, 'uebersprungen' => 0, 'aufgenommen' => 0, 'ohne_datum' => 0];
+foreach ($quelle as $r) {
+    $vor = trim((string)$r['vorname']); $nam = trim((string)$r['name']);
+    if ($vor === '' || $nam === '') { $z['uebersprungen']++; echo "übersprungen (ohne Namen): ID {$r['ID']}\n"; continue; }
+    $eing = wi_datum($r['eingestellt'], true);
+    if (!$eing) { $z['ohne_datum']++; $eing = date('Y-m-d H:i:s'); }
+    if ($ab && (int)substr($eing, 0, 4) < $ab) { $z['uebersprungen']++; continue; }
+    $plz = ''; $ort = trim((string)$r['ort']);
+    if (preg_match('/^(\d{4,5})\s+(.*)$/u', $ort, $m)) { $plz = $m[1]; $ort = trim($m[2]); }
+    $mnr = trim((string)$r['mnummer']);
+    $zum = wi_datum($r['zum']);
+    $einsp = wi_datum($r['termin']) ?: date('Y-m-d', strtotime(substr($eing, 0, 10) . ' +' . $frist . ' days'));
+    $aufg = wi_datum($r['wiederaufnahme']);
+    $erk = trim((string)$r['iqplus']);
+    if (trim((string)$r['weisung']) !== '') $erk = trim($erk . "\n\nWeisung: " . trim((string)$r['weisung']));
+    $pruef->execute([$vor, $nam, $mnr, $eing]);
+    if ($pruef->fetchColumn()) { $z['schon']++; continue; }
+    if ($aufg) $z['aufgenommen']++;
+    echo ($ausf ? 'übernommen' : 'würde übernehmen'), ": $vor $nam ($mnr), eingestellt " . substr($eing, 0, 10) . ", Einspruch bis $einsp" . ($aufg ? ", aufgenommen $aufg" : '') . ($zum ? '' : ' [kein gewünschtes Datum erkennbar]') . "\n";
+    if ($ausf) {
+        $ins->execute([$vor, $nam, $plz, $ort, $mnr, wi_jahr($r['von']), wi_jahr($r['bis']), $zum, $erk, trim((string)$r['rueck']), $eing, $einsp, $aufg]);
+    }
+    $z['neu']++;
+}
+echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . " (davon {$z['aufgenommen']} als aufgenommen), {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, bei {$z['ohne_datum']} fehlte das Eingestellt-Datum (heutiges Datum eingesetzt).\n";
+if (!$ausf) echo "Tipp: Viele alte Einträge ohne Aufnahme erscheinen als \"laufend\". Mit ab=JJJJ lässt sich der Import auf neuere Jahre beschränken.\n";
