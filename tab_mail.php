@@ -48,7 +48,8 @@ $ml_ki_einw = false;   // true: Einwilligungsseite zeigen
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
     $c = mail_client($pdo);
-    if ($c->verbinden($h, $p) && $c->anmelden($ml_mnr, $ml_pw)) {
+    $ml_verbunden = $c->verbinden($h, $p);
+    if ($ml_verbunden && $c->anmelden($ml_mnr, $ml_pw)) {
         $n = $c->inbox_oeffnen();
         if ($ml_uid > 0) {
             $roh = $c->roh($ml_uid);
@@ -77,7 +78,7 @@ if ($ml_pw !== null) {
         $c->schliessen();
     } else {
         $ml_fehler = $c->fehler ?: 'Postfach nicht erreichbar.';
-        mail_pw_vergessen(); $ml_pw = null;   // Passwort ungültig geworden (z.B. geändert): neu abfragen
+        if ($ml_verbunden) { mail_pw_vergessen(); $ml_pw = null; }   // nur wenn der Server das Passwort ablehnt (z.B. geändert): neu abfragen; bei Verbindungsproblemen bleibt es erhalten
     }
 }
 ?>

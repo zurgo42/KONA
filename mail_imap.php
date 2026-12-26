@@ -44,7 +44,7 @@ function mail_pw_setzen(string $pw): bool {
     $bis = time() + mail_pw_cookie_dauer();
     $cv = base64_encode($id . $key);
     $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-    setcookie('kona_mk', $cv, ['expires' => $bis, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
+    setcookie('kona_mk', $cv, ['expires' => $bis, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
     $_COOKIE['kona_mk'] = $cv;
     $_SESSION['mail_pw_enc'] = $enc;
     if ($pdo = mail_pw_tabelle()) {
