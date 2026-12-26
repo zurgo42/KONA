@@ -118,7 +118,8 @@ if ($ml_pw !== null) {
             $ml_eigene = strtolower(mail_absender_adresse($current_user));
             $ml_an_vor = mail_adressen($ml_mail['replyto'] !== '' ? $ml_mail['replyto'] : $ml_mail['from']);
             $ml_cc_vor = [];
-            if (($_GET['antwort'] ?? '') === 'alle') foreach (mail_adressen($ml_mail['to'] . ', ' . $ml_mail['cc']) as $a) if (strtolower($a) !== $ml_eigene && !in_array($a, $ml_an_vor, true)) $ml_cc_vor[] = $a;
+            // Cc der Originalmail wird immer übernommen; "allen antworten" nimmt zusätzlich die weiteren Empfänger (An)
+            foreach (mail_adressen(($_GET['antwort'] ?? '') === 'alle' ? $ml_mail['to'] . ', ' . $ml_mail['cc'] : $ml_mail['cc']) as $a) if (strtolower($a) !== $ml_eigene && !in_array($a, $ml_an_vor, true)) $ml_cc_vor[] = $a;
             $ml_betr = preg_match('/^(re|aw)\s*:/i', $ml_mail['subject']) ? $ml_mail['subject'] : 'Re: ' . $ml_mail['subject'];
             $ml_text_vor = "\n\n" . mail_zitat($ml_mail);
             if ($ml_entwurf && (int)$ml_entwurf['uid'] === $ml_uid) { $ml_an_vor = [$ml_entwurf['an']]; $ml_cc_vor = [$ml_entwurf['cc']]; $ml_betr = $ml_entwurf['betreff']; $ml_text_vor = $ml_entwurf['text']; }
@@ -127,7 +128,7 @@ if ($ml_pw !== null) {
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>"><input type="hidden" name="aktion" value="senden"><input type="hidden" name="uid" value="<?= $ml_uid ?>"><input type="hidden" name="zurueck" value="<?= htmlspecialchars($ml_zurueck) ?>">
             <strong>↩ Antwort schreiben</strong>
             <p style="font-size:12px;color:#777;margin:2px 0 8px;">Absender: <?= htmlspecialchars(mail_absender_name($current_user)) ?> &lt;<?= htmlspecialchars(mail_absender_adresse($current_user)) ?>&gt; (die in KONA hinterlegte Adresse, nicht änderbar) ·
-                <a href="?tab=mail&amp;uid=<?= $ml_uid ?>&amp;antwort=alle&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">allen antworten</a></p>
+                <a href="?tab=mail&amp;uid=<?= $ml_uid ?>&amp;antwort=alle&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">allen antworten</a> (Cc der Mail wird immer übernommen)</p>
             <label style="font-weight:normal;font-size:13px;">An <input type="text" name="an" value="<?= htmlspecialchars(implode(', ', $ml_an_vor)) ?>" required style="width:100%;"></label>
             <label style="font-weight:normal;font-size:13px;">Kopie (Cc) <input type="text" name="cc" value="<?= htmlspecialchars(implode(', ', $ml_cc_vor)) ?>" style="width:100%;"></label>
             <label style="font-weight:normal;font-size:13px;">Betreff <input type="text" name="betreff" value="<?= htmlspecialchars($ml_betr) ?>" style="width:100%;"></label>
