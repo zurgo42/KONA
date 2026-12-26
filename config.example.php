@@ -218,6 +218,9 @@ define('STANDALONE_PATH', '/Sitzungsverwaltung');
 // ============= RÜCKWEG ZUM EINSTIEG =============
 // Adresse von MISS oder der Landingpage des Vereins: in der Navigation erscheint ein Knopf "← MISS". Leer lassen, wenn es keinen Einstieg gibt.
 // define('PORTAL_URL', '/MISS/');
+
+// Wohin nach dem Abmelden? Leer lassen: im SSO-Betrieb erscheint eine "Abgemeldet"-Seite, sonst die Anmeldeseite.
+// define('KONA_LOGOUT_URL', 'https://example.org/');
 // define('PORTAL_NAME', 'MISS');
 
 // ============= DEMO-MODUS =============

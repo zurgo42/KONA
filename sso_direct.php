@@ -5,7 +5,7 @@
  * Eigenständige Seite mit:
  * - SSO-Integration via Session
  * - Custom Styling (anpassbar an Vereins-Design)
- * - "Zurück zum VTool" statt "Abmelden"
+ * - Abmelden beendet die Sitzung vollständig (KONA ersetzt das VTool, es gibt keinen Rückweg dorthin mehr)
  * - Konfigurierbarer Footer
  *
  * ARCHITEKTUR:
