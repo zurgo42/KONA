@@ -116,26 +116,39 @@ function get_member_from_cache($member_id) {
 // ============================================
 // LOGOUT-VERARBEITUNG
 // ============================================
-// Wenn der Logout-Link geklickt wurde (?logout=1), Session beenden
+// Wenn der Logout-Link geklickt wurde (?logout=1), wird die Sitzung vollständig beendet: Sitzungsdaten, Sitzungs-Cookie,
+// gespeicherte Postfach-Zugangsdaten (verschlüsselt, mit Cookie) – damit der Browser danach keine Anmeldung mehr mitbringt.
 if (isset($_GET['logout'])) {
-    // Im SSO-Modus direkt zum VTool weiterleiten (vermeidet "Keine Mitgliedsnummer" Fehler)
-    if (defined('DISPLAY_MODE_OVERRIDE') && DISPLAY_MODE_OVERRIDE === 'SSOdirekt') {
-        // Session erst nach Weiterleitung zerstören wäre sicherer,
-        // aber für SSO-Logout reicht es, Session zu löschen und dann weiterzuleiten
+    try {   // verschlüsselte Postfach-Zugangsdaten in der Datenbank löschen, Schlüssel-Cookie entfernen
+        if (is_file(__DIR__ . '/mail_imap.php') && isset($pdo)) { $GLOBALS['pdo'] = $pdo; require_once __DIR__ . '/mail_imap.php'; mail_pw_vergessen(); }
+    } catch (Throwable $e) { /* Logout trotzdem durchführen */ }
+    $_SESSION = [];
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        if (ini_get('session.use_cookies')) {
+            $sp = session_get_cookie_params();
+            setcookie(session_name(), '', ['expires' => time() - 86400, 'path' => $sp['path'] ?: '/', 'domain' => $sp['domain'], 'secure' => !empty($sp['secure']), 'httponly' => true, 'samesite' => 'Lax']);
+        }
         session_destroy();
-
-        // Config laden um back_button_url zu bekommen
-        require_once 'config_adapter.php';
-        $back_url = isset($SSO_DIRECT_CONFIG['back_button_url'])
-            ? $SSO_DIRECT_CONFIG['back_button_url']
-            : 'https://aktive.mensa.de/vorstand/vtool.php';
-
-        header('Location: ' . $back_url);
-    } else {
-        // Normaler Logout: Session zerstören und zu Login-Seite
-        session_destroy();
-        header('Location: index.php');
     }
+    foreach (['kona_mk', 'KONA_TEST'] as $ck) if (isset($_COOKIE[$ck])) setcookie($ck, '', ['expires' => 1, 'path' => '/']);
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    // Wohin danach? Optional KONA_LOGOUT_URL (config.php), sonst im SSO-Betrieb eine "Abgemeldet"-Seite, sonst die Anmeldeseite
+    if (defined('KONA_LOGOUT_URL') && trim((string)KONA_LOGOUT_URL) !== '') header('Location: ' . trim((string)KONA_LOGOUT_URL));
+    elseif (defined('REQUIRE_LOGIN') && !REQUIRE_LOGIN) header('Location: index.php?abgemeldet=1');
+    else header('Location: index.php');
+    exit;
+}
+
+// "Abgemeldet"-Seite (SSO-Betrieb): ohne Sitzung wird hier bewusst nicht erneut angemeldet
+if (isset($_GET['abgemeldet']) && empty($_SESSION['member_id'])) {
+    header('Cache-Control: no-store');
+    ?><!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Abgemeldet</title>
+    <style>body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f5f7fa;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
+    .b{background:#fff;padding:36px 44px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.12);text-align:center;max-width:460px}h1{margin:0 0 10px;font-size:22px}p{color:#555;line-height:1.5}
+    a.btn{display:inline-block;margin-top:10px;padding:9px 22px;background:#1976d2;color:#fff;border-radius:6px;text-decoration:none}</style></head><body><div class="b">
+    <div style="font-size:42px;">👋</div><h1>Du bist abgemeldet</h1>
+    <p>Deine Sitzung ist beendet. Auch die gespeicherten Postfach-Zugangsdaten wurden gelöscht. Du kannst dieses Fenster jetzt schließen.</p>
+    <a class="btn" href="index.php">Erneut anmelden</a></div></body></html><?php
     exit;
 }
 
@@ -179,9 +192,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login'])) {
 function show_access_denied_page($title, $message, $details = '') {
     global $SSO_DIRECT_CONFIG;
 
-    // Zurück-URL aus Konfiguration holen
-    $back_url = $SSO_DIRECT_CONFIG['back_button_url'] ?? 'https://aktive.mensa.de/vorstand/vtool.php';
-    $back_text = $SSO_DIRECT_CONFIG['back_button_text'] ?? 'Zurück zum VTool';
+    // Anmelde-Adresse (optional): KONA_LOGOUT_URL aus config.php; ohne Angabe nur ein Neu-laden-Knopf (das VTool gibt es nicht mehr)
+    $back_url = defined('KONA_LOGOUT_URL') && trim((string)KONA_LOGOUT_URL) !== '' ? trim((string)KONA_LOGOUT_URL) : 'index.php';
+    $back_text = $back_url === 'index.php' ? 'Erneut versuchen' : 'Zur Anmeldung';
 
     ?>
     <!DOCTYPE html>
@@ -365,7 +378,7 @@ if (!REQUIRE_LOGIN && !isset($_SESSION['member_id'])) {
         // SSO-Session abgelaufen oder keine MNr verfügbar
         show_access_denied_page(
             'Anmeldung abgelaufen',
-            'Deine Sitzung ist abgelaufen. Bitte kehre zum VTool zurück, um dich erneut anzumelden.',
+            'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.',
             ''
         );
     }
@@ -595,6 +608,10 @@ $ue_post_fehler = '';
 if (($_GET['tab'] ?? '') === 'uebersicht' && $_SERVER['REQUEST_METHOD'] === 'POST' && sv_module_enabled($pdo, 'uebersicht')) {
     require_once __DIR__ . '/uebersicht_helper.php';
     $ue_post_fehler = uebersicht_post_verarbeiten($pdo, $current_user);
+}
+if (($_GET['tab'] ?? '') === 'datenauskunft' && isset($_GET['download'])) {   // Datei-Download der Datenauskunft: vor jeder Ausgabe
+    require_once __DIR__ . '/datenauskunft_helper.php';
+    da_download($pdo, $current_user);
 }
 $mail_post_fehler = '';
 if (($_GET['tab'] ?? '') === 'mail' && $_SERVER['REQUEST_METHOD'] === 'POST' && sv_module_enabled($pdo, 'mail')) {
@@ -855,7 +872,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
     $sv_org_logo = $sso_config && !empty($sso_config['logo_path']) ? $sso_config['logo_path'] : sv_org_logo($sv_org_name);
     $sv_bereiche = ['proposals' => 'Anträge/Beschlüsse', 'meetings' => 'Sitzungen', 'agenda' => 'Tagesordnung', 'protokolle' => 'Protokolle',
         'termine' => 'Termin finden', 'todos' => 'ToDo/Erledigen', 'opinion' => 'Meinungsbild', 'kalender' => 'Kalender', 'documents' => 'Dokumente',
-        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'msuchen' => 'M suchen', 'mail' => 'Mails', 'uebersicht' => 'Übersicht', 'admin' => 'Administration', 'admin_init' => 'Administration'];
+        'mv_beschluesse' => 'MV-Beschlüsse', 'texte' => 'Texte', 'vcard' => 'Meine Visitenkarte', 'datenauskunft' => 'Datenauskunft', 'vertretung' => 'Vertretung', 'beitritte' => 'Beitritte', 'freigaben' => 'Zahlungsfreigaben', 'msuchen' => 'M suchen', 'mail' => 'Mails', 'uebersicht' => 'Übersicht', 'admin' => 'Administration', 'admin_init' => 'Administration'];
     $sv_bereich = $sv_bereiche[$active_tab] ?? ucfirst((string)$active_tab);
     ?>
     <div class="header">
@@ -874,14 +891,10 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
             <div class="user-info">
                 <div class="user-name">
                     <span class="user-id">
-                        <span><?php echo htmlspecialchars($current_user['first_name'] . ' ' . $current_user['last_name']); ?></span>
+                        <a href="?tab=vcard" class="user-name-link" title="Meine Visitenkarte (vCard und QR-Code)" style="color:inherit;text-decoration:none;"><span><?php echo htmlspecialchars($current_user['first_name'] . ' ' . $current_user['last_name']); ?></span></a>
                         <span class="role-badge desktop-only role-<?php echo $current_user['role']; ?>"><?php echo ucfirst($current_user['role']); ?></span>
                     </span>
-                    <?php if ($display_mode === 'SSOdirekt' && $sso_config): ?>
-                        <a href="<?php echo $sso_config['back_button_url']; ?>" class="logout-btn sso-back-button"><?php echo $sso_config['back_button_text']; ?></a>
-                    <?php else: ?>
-                        <a href="?logout=1" class="logout-btn">Abmelden</a>
-                    <?php endif; ?>
+                    <a href="?logout=1" class="logout-btn" title="Abmelden und Sitzung beenden">Abmelden</a>
                 </div>
 
                 <!-- Dark Mode Toggle -->
@@ -1084,6 +1097,7 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <?php if (defined('PORTAL_URL') && trim((string)PORTAL_URL) !== ''): ?>
             <a href="<?php echo htmlspecialchars(trim((string)PORTAL_URL)); ?>">← <?php echo htmlspecialchars(defined('PORTAL_NAME') && trim((string)PORTAL_NAME) !== '' ? trim((string)PORTAL_NAME) : 'MISS'); ?></a>
         <?php endif; ?>
+        <a href="?logout=1" class="nav-logout" title="Abmelden und Sitzung beenden" style="margin-left:auto;">🚪 Abmelden</a>
     </div>
 
     <!-- HAUPTINHALT / CONTENT -->
@@ -1218,6 +1232,16 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
 
             case 'uebersicht':
                 include 'tab_uebersicht.php';
+                break;
+
+            case 'datenauskunft':
+                // Datenauskunft nach Art. 15 DSGVO (Link in der Fußzeile)
+                include 'tab_datenauskunft.php';
+                break;
+
+            case 'vcard':
+                // Visitenkarte (vCard) mit QR-Code, Aufruf über den eigenen Namen im Kopf
+                include 'tab_vcard.php';
                 break;
 
             case 'mail':
@@ -1668,11 +1692,13 @@ $check_localstorage = !isset($_COOKIE['darkMode']);
         <?php if ($display_mode === 'SSOdirekt' && $sso_config): ?>
             <!-- Custom Footer für SSOdirekt-Modus -->
             <?php echo $sso_config['footer_html']; ?>
+            <div style="text-align:center;font-size:12px;margin:2px 0 6px;"><a href="?tab=datenauskunft" style="color:inherit;">Datenauskunft (DSGVO)</a></div>
         <?php else: ?>
             <!-- Standard Footer -->
             <?php echo FOOTER_COPYRIGHT; ?> |
             <a href="<?php echo FOOTER_IMPRESSUM_URL; ?>" target="_blank">Impressum</a> |
-            <a href="<?php echo FOOTER_DATENSCHUTZ_URL; ?>" target="_blank">Datenschutz</a>
+            <a href="<?php echo FOOTER_DATENSCHUTZ_URL; ?>" target="_blank">Datenschutz</a> |
+            <a href="?tab=datenauskunft">Datenauskunft (DSGVO)</a>
         <?php endif; ?>
     </footer>
     <?php endif; ?>
