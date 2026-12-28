@@ -71,7 +71,7 @@ echo ($ausf ? "IMPORT\n" : "PROBELAUF (es wird nichts geschrieben; mit ?ausfuehr
 $pruef = $pdo->prepare("SELECT 1 FROM svbeitritte WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? LIMIT 1");
 $ins = $pdo->prepare("INSERT INTO svbeitritte (typ, vorname, name, plz, ort, mnr_verein, mitglied_von, mitglied_bis, gewuenscht_zum, erkenntnisse, rueckstaende,
         eingestellt_am, einspruch_bis, aufgenommen_am) VALUES ('wiederaufnahme', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-$z = ['neu' => 0, 'schon' => 0, 'uebersprungen' => 0, 'aufgenommen' => 0, 'ohne_datum' => 0, 'alt' => 0, 'korr' => 0];
+$z = ['neu' => 0, 'schon' => 0, 'uebersprungen' => 0, 'aufgenommen' => 0, 'ohne_datum' => 0, 'alt' => 0, 'korr' => 0, 'korr_noetig' => 0];
 foreach ($quelle as $r) {
     $vor = trim((string)$r['vorname']); $nam = trim((string)$r['name']);
     if ($vor === '' || $nam === '') { $z['uebersprungen']++; echo "übersprungen (ohne Namen): ID {$r['ID']}\n"; continue; }
@@ -89,6 +89,12 @@ foreach ($quelle as $r) {
     $pruef->execute([$vor, $nam, $mnr, $eing]);
     if ($pruef->fetchColumn()) {   // früher schon übernommen: Erledigt-Stand nach der alten Tabelle richtigstellen (nur Zeilen, die in KONA nicht von Hand bearbeitet wurden: aufgenommen_von leer)
         $z['schon']++;
+        $zaehl = $pdo->prepare("SELECT COUNT(*) FROM svbeitritte WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? AND aufgenommen_von IS NULL AND NOT (aufgenommen_am <=> ?)");
+        $zaehl->execute([$vor, $nam, $mnr, $eing, $aufg]);
+        if ((int)$zaehl->fetchColumn() > 0) {
+            $z['korr_noetig']++;
+            if (!$ausf) echo "würde korrigieren: $vor $nam ($mnr), " . substr($eing, 0, 10) . ($aufg ? ", erledigt $aufg" : ', wieder OFFEN') . "\n";
+        }
         $kor = $pdo->prepare("UPDATE svbeitritte SET aufgenommen_am = ? WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? AND aufgenommen_von IS NULL AND NOT (aufgenommen_am <=> ?)");
         if ($ausf) { $kor->execute([$aufg, $vor, $nam, $mnr, $eing, $aufg]); $z['korr'] += $kor->rowCount(); }
         continue;
@@ -103,4 +109,4 @@ foreach ($quelle as $r) {
     }
     $z['neu']++;
 }
-echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . ", {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, {$z['ohne_datum']} ohne Eingestellt-Datum weggelassen sowie {$z['alt']} Einträge vor $ab nicht berücksichtigt. Davon {$z['aufgenommen']} erledigt, die übrigen offen" . ($z['korr'] ? "; {$z['korr']} früher übernommene Zeilen im Erledigt-Stand korrigiert" : '') . ".\n";
+echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . ", {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, {$z['ohne_datum']} ohne Eingestellt-Datum weggelassen sowie {$z['alt']} Einträge vor $ab nicht berücksichtigt. Davon {$z['aufgenommen']} erledigt, die übrigen offen" . ($ausf ? ($z['korr'] ? "; {$z['korr']} früher übernommene Zeilen im Erledigt-Stand korrigiert" : '') : ($z['korr_noetig'] ? "; bei {$z['korr_noetig']} früher übernommenen Zeilen würde der Erledigt-Stand korrigiert" : '; der Erledigt-Stand der schon vorhandenen Zeilen stimmt')) . ".\n";
