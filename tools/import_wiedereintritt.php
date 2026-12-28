@@ -7,6 +7,8 @@
  *                                    tools/import_wiedereintritt.php?ausfuehren=1
  *   Kommandozeile:                   php tools/import_wiedereintritt.php          (Probelauf)
  *                                    php tools/import_wiedereintritt.php --ausfuehren
+ *   Aufräumen:  ?bereinigen=1 (bzw. --bereinigen) löscht vorher importierte Einträge, die VOR dem Stichjahr eingestellt wurden (nur solche, die der Import angelegt hat:
+ *               eingestellt_von leer, aufgenommen_von leer, Name steht in wiedereintritt). Zuerst im Probelauf ansehen, dann zusammen mit ausfuehren=1.
  *   Optionen:  ab=JJJJ / --ab=JJJJ   nur Einträge, die seit diesem Jahr eingestellt wurden (Vorgabe: 2026)
  *
  * Zuordnung (alt -> neu):
@@ -26,15 +28,15 @@ require_once __DIR__ . '/../config_adapter.php';
 require_once __DIR__ . '/../member_functions.php';
 require_once __DIR__ . '/../beitritte_helper.php';
 
-$ausf = false; $ab = 2026;
+$ausf = false; $ab = 2026; $bereinigen = false;
 if ($cli) {
-    foreach (array_slice($argv, 1) as $a) { if ($a === '--ausfuehren') $ausf = true; if (preg_match('/^--ab=(\d{4})$/', $a, $m)) $ab = (int)$m[1]; }
+    foreach (array_slice($argv, 1) as $a) { if ($a === '--ausfuehren') $ausf = true; if ($a === '--bereinigen') $bereinigen = true; if (preg_match('/^--ab=(\d{4})$/', $a, $m)) $ab = (int)$m[1]; }
 } else {
     session_start();
     $pdo0 = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $u = !empty($_SESSION['member_id']) ? get_member_by_id($pdo0, (int)$_SESSION['member_id']) : null;
     if (!$u || empty($u['is_admin'])) { http_response_code(403); exit('Nur für angemeldete Admins.'); }
-    $ausf = !empty($_GET['ausfuehren']); $ab = (int)($_GET['ab'] ?? 0);
+    $ausf = !empty($_GET['ausfuehren']); $bereinigen = !empty($_GET['bereinigen']); if (!empty($_GET['ab'])) $ab = (int)$_GET['ab'];   // Vorgabe 2026
     header('Content-Type: text/plain; charset=utf-8');
 }
 $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
@@ -53,6 +55,15 @@ function wi_datum($s, $mit_zeit = false) {
 function wi_jahr($s) { $s = trim((string)$s); if (ctype_digit($s) && strlen($s) === 2) $s = ((int)$s < 70 ? '20' : '19') . $s; return (ctype_digit($s) && (int)$s >= 1900 && (int)$s <= 2200) ? (int)$s : null; }
 
 beitritte_tabellen_sicherstellen($pdo);
+if ($bereinigen) {
+    $grenze = $ab . '-01-01';
+    $q = "FROM svbeitritte b WHERE b.eingestellt_von IS NULL AND b.aufgenommen_von IS NULL AND b.eingestellt_am < ?
+          AND EXISTS (SELECT 1 FROM wiedereintritt w WHERE CONVERT(w.vorname USING utf8mb4) COLLATE utf8mb4_unicode_ci = b.vorname AND CONVERT(w.name USING utf8mb4) COLLATE utf8mb4_unicode_ci = b.name)";
+    $n = $pdo->prepare("SELECT COUNT(*) $q"); $n->execute([$grenze]);
+    $anz = (int)$n->fetchColumn();
+    if ($ausf) { $d = $pdo->prepare("DELETE b $q"); $d->execute([$grenze]); echo "BEREINIGT: {$d->rowCount()} importierte Einträge vor $ab gelöscht.\n\n"; }
+    else echo "PROBELAUF Bereinigung: $anz importierte Einträge vor $ab würden aus svbeitritte gelöscht.\n\n";
+}
 $frist = beitritte_config($pdo)['frist_tage'];
 $quelle = $pdo->query("SELECT * FROM wiedereintritt ORDER BY ID")->fetchAll();
 echo ($ausf ? "IMPORT\n" : "PROBELAUF (es wird nichts geschrieben; mit ?ausfuehren=1 bzw. --ausfuehren übernehmen)\n"), count($quelle), " Zeilen in wiedereintritt.\n\n";
