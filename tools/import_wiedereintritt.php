@@ -14,7 +14,7 @@
  *   mnummer -> mnr_verein                     von, bis -> mitglied_von, mitglied_bis (Jahr)
  *   zum -> gewuenscht_zum                     iqplus -> erkenntnisse      rueck -> rueckstaende
  *   termin -> einspruch_bis (sonst eingestellt + Frist)       eingestellt -> eingestellt_am
- *   alle Einträge gelten als erledigt (aufgenommen_am): Datum aus wiederaufnahme, sonst das Ende der Einspruchsfrist.
+ *   erledigt (aufgenommen_am) ist ein Eintrag nur, wenn wiederaufnahme ein Datum enthält; ohne Datum bleibt er offen (laufender Vorgang).
  *   Einträge ohne erkennbares Eingestellt-Datum werden weggelassen.
  *   weisung: wird den Erkenntnissen als "Weisung: …" angehängt (damit nichts verloren geht)
  *   typ: immer "wiederaufnahme". Mehrfachlauf ist ungefährlich: schon übernommene Zeilen (gleicher Name, MNr, Eingestellt-Datum) werden übersprungen.
@@ -60,7 +60,7 @@ echo ($ausf ? "IMPORT\n" : "PROBELAUF (es wird nichts geschrieben; mit ?ausfuehr
 $pruef = $pdo->prepare("SELECT 1 FROM svbeitritte WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? LIMIT 1");
 $ins = $pdo->prepare("INSERT INTO svbeitritte (typ, vorname, name, plz, ort, mnr_verein, mitglied_von, mitglied_bis, gewuenscht_zum, erkenntnisse, rueckstaende,
         eingestellt_am, einspruch_bis, aufgenommen_am) VALUES ('wiederaufnahme', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-$z = ['neu' => 0, 'schon' => 0, 'uebersprungen' => 0, 'aufgenommen' => 0, 'ohne_datum' => 0, 'alt' => 0];
+$z = ['neu' => 0, 'schon' => 0, 'uebersprungen' => 0, 'aufgenommen' => 0, 'ohne_datum' => 0, 'alt' => 0, 'korr' => 0];
 foreach ($quelle as $r) {
     $vor = trim((string)$r['vorname']); $nam = trim((string)$r['name']);
     if ($vor === '' || $nam === '') { $z['uebersprungen']++; echo "übersprungen (ohne Namen): ID {$r['ID']}\n"; continue; }
@@ -72,17 +72,18 @@ foreach ($quelle as $r) {
     $mnr = trim((string)$r['mnummer']);
     $zum = wi_datum($r['zum']);
     $einsp = wi_datum($r['termin']) ?: date('Y-m-d', strtotime(substr($eing, 0, 10) . ' +' . $frist . ' days'));
-    $aufg = wi_datum($r['wiederaufnahme']) ?: $einsp;   // alle gelten als erledigt
+    $aufg = wi_datum($r['wiederaufnahme']);   // ohne Datum: noch offen
     $erk = trim((string)$r['iqplus']);
     if (trim((string)$r['weisung']) !== '') $erk = trim($erk . "\n\nWeisung: " . trim((string)$r['weisung']));
     $pruef->execute([$vor, $nam, $mnr, $eing]);
-    if ($pruef->fetchColumn()) {   // früher schon übernommen: nur noch als erledigt kennzeichnen
+    if ($pruef->fetchColumn()) {   // früher schon übernommen: Erledigt-Stand nach der alten Tabelle richtigstellen (nur Zeilen, die in KONA nicht von Hand bearbeitet wurden: aufgenommen_von leer)
         $z['schon']++;
-        if ($ausf) $pdo->prepare("UPDATE svbeitritte SET aufgenommen_am = ? WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? AND aufgenommen_am IS NULL")->execute([$aufg, $vor, $nam, $mnr, $eing]);
+        $kor = $pdo->prepare("UPDATE svbeitritte SET aufgenommen_am = ? WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? AND aufgenommen_von IS NULL AND NOT (aufgenommen_am <=> ?)");
+        if ($ausf) { $kor->execute([$aufg, $vor, $nam, $mnr, $eing, $aufg]); $z['korr'] += $kor->rowCount(); }
         continue;
     }
     if ($aufg) $z['aufgenommen']++;
-    echo ($ausf ? 'übernommen' : 'würde übernehmen'), ": $vor $nam ($mnr), eingestellt " . substr($eing, 0, 10) . ", Einspruch bis $einsp" . ", erledigt $aufg" . ($zum ? '' : ' [kein gewünschtes Datum erkennbar]') . "\n";
+    echo ($ausf ? 'übernommen' : 'würde übernehmen'), ": $vor $nam ($mnr), eingestellt " . substr($eing, 0, 10) . ", Einspruch bis $einsp" . ($aufg ? ", erledigt $aufg" : ', OFFEN (laufender Vorgang)') . ($zum ? '' : ' [kein gewünschtes Datum erkennbar]') . "\n";
     $zeigen = function ($label, $v) { $v = trim(preg_replace('/\s+/', ' ', (string)$v)); if ($v !== '') echo "      $label: " . (mb_strlen($v) > 300 ? mb_substr($v, 0, 300) . '…' : $v) . "\n"; };
     $zeigen('PLZ / Ort', trim($plz . ' ' . $ort)); $zeigen('war Mitglied', trim((wi_jahr($r['von']) ?: '?') . '–' . (wi_jahr($r['bis']) ?: '?')));
     $zeigen('gewünscht zum', $zum); $zeigen('Erkenntnisse (iqplus)', $r['iqplus']); $zeigen('Rückstände (rueck)', $r['rueck']); $zeigen('Weisung', $r['weisung']);
@@ -91,4 +92,4 @@ foreach ($quelle as $r) {
     }
     $z['neu']++;
 }
-echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . " (davon {$z['aufgenommen']} als aufgenommen), {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, {$z['ohne_datum']} ohne Eingestellt-Datum weggelassen sowie {$z['alt']} Einträge vor $ab nicht berücksichtigt. Alle übernommenen gelten als erledigt.\n";
+echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . ", {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, {$z['ohne_datum']} ohne Eingestellt-Datum weggelassen sowie {$z['alt']} Einträge vor $ab nicht berücksichtigt. Davon {$z['aufgenommen']} erledigt, die übrigen offen" . ($z['korr'] ? "; {$z['korr']} früher übernommene Zeilen im Erledigt-Stand korrigiert" : '') . ".\n";
