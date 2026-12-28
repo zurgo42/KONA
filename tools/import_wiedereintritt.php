@@ -40,11 +40,11 @@ if ($cli) {
 $pdo = new PDO('mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4', DB_USER, DB_PASS,
     [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 
-/** Datum aus "TT.MM.JJJJ", "TT.MM.JJ", "JJJJ-MM-TT" (mit/ohne Uhrzeit); sonst null */
+/** Datum aus "TT.MM.JJJJ", "TT.MM.JJ", "JJJJ-MM-TT" oder "JJJJ.MM.TT" (auch "2020.01.08 - 01:23", mit/ohne Uhrzeit); sonst null */
 function wi_datum($s, $mit_zeit = false) {
     $s = trim((string)$s);
     if ($s === '' || $s === '0000-00-00') return null;
-    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/', $s, $m)) { [$j, $mo, $t] = [(int)$m[1], (int)$m[2], (int)$m[3]]; $h = (int)($m[4] ?? 0); $mi = (int)($m[5] ?? 0); }
+    if (preg_match('/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})(?:\D+(\d{1,2}):(\d{2}))?/', $s, $m)) { [$j, $mo, $t] = [(int)$m[1], (int)$m[2], (int)$m[3]]; $h = (int)($m[4] ?? 0); $mi = (int)($m[5] ?? 0); }
     elseif (preg_match('/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{2,4})(?:\D+(\d{1,2}):(\d{2}))?/', $s, $m)) { $t = (int)$m[1]; $mo = (int)$m[2]; $j = (int)$m[3]; if ($j < 100) $j += $j < 70 ? 2000 : 1900; $h = (int)($m[4] ?? 0); $mi = (int)($m[5] ?? 0); }
     else return null;
     if (!checkdate($mo, $t, $j) || $j < 1990) return null;
