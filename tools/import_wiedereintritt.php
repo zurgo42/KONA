@@ -60,13 +60,13 @@ echo ($ausf ? "IMPORT\n" : "PROBELAUF (es wird nichts geschrieben; mit ?ausfuehr
 $pruef = $pdo->prepare("SELECT 1 FROM svbeitritte WHERE vorname = ? AND name = ? AND COALESCE(mnr_verein,'') = ? AND eingestellt_am = ? LIMIT 1");
 $ins = $pdo->prepare("INSERT INTO svbeitritte (typ, vorname, name, plz, ort, mnr_verein, mitglied_von, mitglied_bis, gewuenscht_zum, erkenntnisse, rueckstaende,
         eingestellt_am, einspruch_bis, aufgenommen_am) VALUES ('wiederaufnahme', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-$z = ['neu' => 0, 'schon' => 0, 'uebersprungen' => 0, 'aufgenommen' => 0, 'ohne_datum' => 0];
+$z = ['neu' => 0, 'schon' => 0, 'uebersprungen' => 0, 'aufgenommen' => 0, 'ohne_datum' => 0, 'alt' => 0];
 foreach ($quelle as $r) {
     $vor = trim((string)$r['vorname']); $nam = trim((string)$r['name']);
     if ($vor === '' || $nam === '') { $z['uebersprungen']++; echo "übersprungen (ohne Namen): ID {$r['ID']}\n"; continue; }
     $eing = wi_datum($r['eingestellt'], true);
     if (!$eing) { $z['ohne_datum']++; echo "weggelassen (kein Datum): $vor $nam, ID {$r['ID']}\n"; continue; }
-    if ($ab && (int)substr($eing, 0, 4) < $ab) { $z['uebersprungen']++; continue; }
+    if ($ab && (int)substr($eing, 0, 4) < $ab) { $z['alt']++; continue; }
     $plz = ''; $ort = trim((string)$r['ort']);
     if (preg_match('/^(\d{4,5})\s+(.*)$/u', $ort, $m)) { $plz = $m[1]; $ort = trim($m[2]); }
     $mnr = trim((string)$r['mnummer']);
@@ -83,9 +83,12 @@ foreach ($quelle as $r) {
     }
     if ($aufg) $z['aufgenommen']++;
     echo ($ausf ? 'übernommen' : 'würde übernehmen'), ": $vor $nam ($mnr), eingestellt " . substr($eing, 0, 10) . ", Einspruch bis $einsp" . ", erledigt $aufg" . ($zum ? '' : ' [kein gewünschtes Datum erkennbar]') . "\n";
+    $zeigen = function ($label, $v) { $v = trim(preg_replace('/\s+/', ' ', (string)$v)); if ($v !== '') echo "      $label: " . (mb_strlen($v) > 300 ? mb_substr($v, 0, 300) . '…' : $v) . "\n"; };
+    $zeigen('PLZ / Ort', trim($plz . ' ' . $ort)); $zeigen('war Mitglied', trim((wi_jahr($r['von']) ?: '?') . '–' . (wi_jahr($r['bis']) ?: '?')));
+    $zeigen('gewünscht zum', $zum); $zeigen('Erkenntnisse (iqplus)', $r['iqplus']); $zeigen('Rückstände (rueck)', $r['rueck']); $zeigen('Weisung', $r['weisung']);
     if ($ausf) {
         $ins->execute([$vor, $nam, $plz, $ort, $mnr, wi_jahr($r['von']), wi_jahr($r['bis']), $zum, $erk, trim((string)$r['rueck']), $eing, $einsp, $aufg]);
     }
     $z['neu']++;
 }
-echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . " (davon {$z['aufgenommen']} als aufgenommen), {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, {$z['ohne_datum']} ohne Eingestellt-Datum weggelassen (Einträge vor $ab nicht gezählt). Alle übernommenen gelten als erledigt.\n";
+echo "\nErgebnis: {$z['neu']} " . ($ausf ? 'übernommen' : 'zu übernehmen') . " (davon {$z['aufgenommen']} als aufgenommen), {$z['schon']} schon vorhanden, {$z['uebersprungen']} übersprungen, {$z['ohne_datum']} ohne Eingestellt-Datum weggelassen sowie {$z['alt']} Einträge vor $ab nicht berücksichtigt. Alle übernommenen gelten als erledigt.\n";
