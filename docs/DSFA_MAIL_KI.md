@@ -32,6 +32,7 @@ Ehrenamtliche Aktive sollen ihre Vereinspost im Mensa-Postfach zuverlässig bear
 1. Das Mitglied hat in KONA dem Abruf seines Postfachs zugestimmt (Einwilligung „lesen“) und separat der KI-Nutzung.
 2. KONA liest Kopfzeilen per IMAP (verschlüsselte Verbindung) mit den Zugangsdaten des Mitglieds (das Passwort liegt nur verschlüsselt, der Schlüssel im Browser-Cookie des Mitglieds).
 3. Auf Klick („Jetzt einordnen“) werden **neue** Mails (höchstens 15 je Klick) ausgewertet.
+3a. **Sperrlisten:** Vorher prüft KONA jede Mail gegen zwei vom Admin gepflegte Listen (Admin → Mails → KI-Sperrlisten): *gesperrte Absender* (Adresse, `@domain` oder Domain, Subdomains eingeschlossen) und *sensible Stichwörter* (Teile von Wörtern genügen, Groß-/Kleinschreibung egal; gesucht in Betreff und Textanfang). Die ausgelieferte Vorschlagsliste deckt Gesundheit und Trauer, Recht, Personal, Finanzen und Identitätsdaten sowie Vertraulichkeitsvermerke ab und kann vom Admin geändert werden. Trifft ein Eintrag zu, wird die Mail **nicht** an die KI übermittelt, sondern im Überblick mit dem Hinweis „Nicht von der KI ausgewertet … bitte selbst ansehen“ unter „Handlungsbedarf“ gezeigt; sie wird auch beim Sortieren nach Bedeutung nicht an die KI gegeben.
 4. KONA ersetzt Namen und Mailadressen durch Platzhalter (`[P1]`, `[M1]` …) und sendet je Mail Absender, Betreff, Empfängerzeile und die ersten 1200 Zeichen des Textes per HTTPS an den KI-Anbieter.
 5. Die Antwort (Klasse, Kurzfassung) wird zurückübersetzt und in KONA gespeichert: Absender, Betreff, Datum, Kurzfassung (Tabelle `svmail_ki`). Der Mailtext wird nicht gespeichert.
 6. Löschung: nach 45 Tagen bzw. wenn die Mail aus der Liste verschwindet (ausgenommen Mails mit angelegtem ToDo, solange es offen ist); sofort bei Widerruf der Einwilligung.
@@ -39,7 +40,7 @@ Ehrenamtliche Aktive sollen ihre Vereinspost im Mensa-Postfach zuverlässig bear
 ### 1.3 Daten und Betroffene
 - **Postfachinhaber (Mitglieder):** Zugangsdaten (verschlüsselt, nicht an den KI-Anbieter), Inhalte der eigenen Mails.
 - **Dritte** (Absender, Cc-Empfänger, in Mails genannte Personen): Name, Mailadresse (pseudonymisiert), Inhalt der Textanfänge; je nach Mail ggf. besondere Kategorien.
-- **Nicht** übermittelt: Anhänge, vollständige Texte, Passwörter, KONA-Stammdaten außer Namen für die Pseudonymisierung (bleiben auf dem Server).
+- **Nicht** übermittelt: Anhänge, vollständige Texte, Passwörter, KONA-Stammdaten außer Namen für die Pseudonymisierung (bleiben auf dem Server), außerdem alle Mails, auf die die Sperrlisten zutreffen (gesperrte Absender, sensible Stichwörter).
 
 ### 1.4 Beteiligte und Empfänger
 - Verein (Verantwortlicher), Betreiber des KONA-Servers `[Hoster, Standort, AVV]`.
@@ -59,7 +60,7 @@ Webanwendung KONA (PHP/MySQL) auf `[Server]`. KI-Zugang über `MAIL_KI_*` in der
 ## 2. Notwendigkeit und Verhältnismäßigkeit (lit. b)
 
 - **Zweckbindung:** Auswertung ausschließlich zur Postfachbearbeitung der/des Mitglieds; keine Weitergabe an andere Mitglieder, keine Auswertung durch den Verein (der Verein sieht nur Zählungen, keine Mailinhalte).
-- **Datenminimierung:** Auswahl auf Kopfzeilen und Textanfang (1200 Zeichen), höchstens 15 Mails je Klick, Pseudonymisierung, kein Speichern der Inhalte, Filter schließen Mails von der Übermittlung aus, bereits Ausgewertetes wird nicht erneut übermittelt.
+- **Datenminimierung:** Auswahl auf Kopfzeilen und Textanfang (1200 Zeichen), höchstens 15 Mails je Klick, Pseudonymisierung, kein Speichern der Inhalte, Filter und **Sperrlisten (Absender, sensible Stichwörter, vom Admin gepflegt)** schließen Mails von der Übermittlung aus, bereits Ausgewertetes wird nicht erneut übermittelt. Die Stichwort-Sperre mindert insbesondere das Risiko, dass Gesundheits-, Rechts-, Personal- oder Finanzmails (Art. 9 und vergleichbar sensible Inhalte) beim Anbieter landen; Dritte können über die Absender-Sperre einzeln ausgenommen werden.
 - **Speicherbegrenzung:** 45 Tage, Löschung bei Widerruf.
 - **Transparenz:** Einwilligungstext nennt Anbieter, Modell, Standort, Pseudonymisierung samt Grenzen und die Rolle der Dritten. `[Datenschutzerklärung ergänzt: ja/nein]`
 - **Betroffenenrechte:** Auskunft über die gespeicherten Kurzfassungen über die KONA-Datenauskunft (Art. 15); Löschung/Widerruf selbst auslösbar; Widerspruch Dritter über `[Kontaktstelle]`.
@@ -88,7 +89,7 @@ Skala: Eintrittswahrscheinlichkeit (gering/mittel/hoch) × Schwere (gering/mitte
 
 ## 4. Abhilfemaßnahmen (lit. d)
 
-**Bereits umgesetzt:** Einwilligung je Zweck (lesen/KI) mit Widerruf; Auswertung nur auf Klick; Kürzung und Minimierung; Pseudonymisierung; HTTPS; verschlüsselte Zugangsdaten; Löschfristen; Rechtevergabe; Hinweistexte; Datenauskunft; Filter vor Übermittlung.
+**Bereits umgesetzt:** Einwilligung je Zweck (lesen/KI) mit Widerruf; Auswertung nur auf Klick; Kürzung und Minimierung; Pseudonymisierung; HTTPS; verschlüsselte Zugangsdaten; Löschfristen; Rechtevergabe; Hinweistexte; Datenauskunft; Filter vor Übermittlung; Sperrlisten für Absender und sensible Stichwörter (Admin pflegt).
 
 **Empfohlen / offen:**
 - [ ] AVV mit dem Anbieter abschließen/bestätigen (Art. 28), Nicht-Training und Aufbewahrungsfrist schriftlich festhalten

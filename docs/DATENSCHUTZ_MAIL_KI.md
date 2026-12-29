@@ -7,6 +7,7 @@
 - Übermittelt werden je Mail: Absender, Betreff, Empfängerzeile und die ersten 1200 Zeichen des Textes. Keine Anhänge, kein weiterer Verlauf.
 - **Pseudonymisierung vor der Übermittlung** (`mail_pseudo.php`): Mailadressen, die Namen aus den Kopfzeilen, der eigene Name und die vollständigen Namen aller KONA-Mitglieder werden durch Platzhalter ersetzt. Die Zuordnung liegt nur im Arbeitsspeicher eines Aufrufs. Nicht erkannt werden fremde Namen im Freitext; der Inhalt bleibt personenbezogen.
 - Gespeichert werden in KONA je Mail nur Absender, Betreff, Datum und die Kurzfassung (Tabelle `svmail_ki`), nicht der Text. Löschung nach 45 Tagen bzw. bei Widerruf der Einwilligung.
+- **Sperrlisten (vom Admin gepflegt, Admin → Mails → KI-Sperrlisten):** Mails von gesperrten Absendern (Adresse oder Domain) und Mails mit sensiblen Stichwörtern im Betreff oder Textanfang (Vorschlagsliste: Gesundheit/Trauer, Recht, Personal, Finanzen/Identität, Vertraulichkeit; änderbar) werden gar nicht an die KI übermittelt und im Überblick als „bitte selbst ansehen“ gezeigt. Auch beim Sortieren nach Bedeutung bleiben sie außen vor. Dritte, die nicht ausgewertet werden wollen, können so einzeln ausgenommen werden.
 - Die Verbindung zum Anbieter ist HTTPS-verschlüsselt. Anbieter: `[Name, Sitz; laut config.php]`, Dienst `[…]`, Modell `[…]`.
 
 ## 2. Betroffene und Daten
@@ -16,11 +17,11 @@
 ## 3. Prüfung des berechtigten Interesses (Dreistufentest, vgl. EDSA-Stellungnahme 28/2024)
 **a) Berechtigtes Interesse.** `[Verein]` hat ein Interesse daran, dass ehrenamtlich Aktive ihre Vereinspost zuverlässig und zeitnah bearbeiten und nichts Wichtiges übersehen. Das Interesse ist legitim und konkret.
 
-**b) Erforderlichkeit.** Das Ziel lässt sich nicht gleich gut ohne die Auswertung erreichen, weil die Zahl der Mails groß ist. Milderes Mittel ist vorhanden und eingesetzt: Beschränkung auf Kopfzeilen und 1200 Zeichen, Pseudonymisierung, Auswertung nur auf Klick, kein dauerhaftes Speichern der Inhalte, Filter schließen Mails von der Übermittlung aus.
+**b) Erforderlichkeit.** Das Ziel lässt sich nicht gleich gut ohne die Auswertung erreichen, weil die Zahl der Mails groß ist. Milderes Mittel ist vorhanden und eingesetzt: Beschränkung auf Kopfzeilen und 1200 Zeichen, Pseudonymisierung, Auswertung nur auf Klick, kein dauerhaftes Speichern der Inhalte, Filter sowie die vom Admin gepflegten Sperrlisten (Absender, sensible Stichwörter) schließen Mails von der Übermittlung aus.
 
 **c) Abwägung.**
 - Für die Betroffenen sprechen: sie wissen nicht von der Auswertung; Daten gehen an einen Dienstleister, ggf. in ein Drittland; Fehleinordnungen sind möglich.
-- Dagegen sprechen: die Mail ist bereits beim Empfänger zugestellt und ihre Weiterverarbeitung zur Bearbeitung ist erwartbar; Eingriffstiefe gering (keine Profilbildung, keine Entscheidung mit Rechtswirkung, keine Speicherung der Inhalte, kein Training des Anbieters `[vertraglich bestätigt: …]`); Pseudonymisierung; Widerspruch jederzeit möglich.
+- Dagegen sprechen: die Mail ist bereits beim Empfänger zugestellt und ihre Weiterverarbeitung zur Bearbeitung ist erwartbar; Eingriffstiefe gering (keine Profilbildung, keine Entscheidung mit Rechtswirkung, keine Speicherung der Inhalte, kein Training des Anbieters `[vertraglich bestätigt: …]`); Pseudonymisierung; sensible Mails werden über die Stichwort-Sperre und Dritte über die Absender-Sperre ausgenommen; Widerspruch jederzeit möglich.
 - Ergebnis: `[Die Interessen des Vereins überwiegen / überwiegen nicht. Begründung: …]`. Bei erkennbar vertraulichen Mails (Gesundheit, Rechtsstreit, Personal) rät der Hinweistext in der Einwilligung von der Nutzung ab.
 
 ## 4. Weitere Pflichten (Checkliste)
