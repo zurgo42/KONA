@@ -24,7 +24,7 @@ const MAIL_KI_MAX_MAILS = 50;      // so viele offene Mails zeigt der Überblick
 const MAIL_KI_MAX_NEU = 15;        // so viele neue Mails werden je Klick ausgewertet (der Rest beim nächsten Klick)
 const MAIL_KI_MAX_ZEICHEN = 1200;  // je Mail nur der Anfang des Textes
 const MAIL_KI_KL_VERSION = 2;      // Fassung der Einordnung: bei Änderung werden noch nicht bearbeitete Einträge neu eingeordnet
-const MAIL_KI_TEXT_VERSION = 3;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
+const MAIL_KI_TEXT_VERSION = 4;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
 
 /** Schnittstelle laut config.php: 'anthropic' (Vorgabe) oder 'openai' (Format "chat/completions", auch von vielen anderen Anbietern und lokalen Servern angeboten) */
 function mail_ki_format(): string {
@@ -518,7 +518,8 @@ function mail_ki_einwilligung_html(string $csrf, string $modus, string $fq): str
         . '<li>In KONA gespeichert werden je Mail nur Absender, Betreff, Datum und eine kurze KI-Beschreibung, nicht der Mailtext.</li>'
         . '<li>Die Einordnung kann Fehler enthalten. Bei Wichtigem bitte im Original nachlesen.</li>'
         . '<li>Die Teilnahme ist freiwillig. Du kannst die Einwilligung jederzeit im Überblick widerrufen und deine gespeicherten Kurzfassungen löschen lassen. Das Auswerten verändert dein Postfach nicht.</li>'
-        . '<li>Auch Absender deiner Mails sind betroffen. Bitte nutze die Funktion nur für dein eigenes Mensa-Postfach.</li></ul>';
+        . '<li><strong>Deine Zustimmung gilt für deine eigenen Daten.</strong> Absender und andere Personen in deinen Mails sind Dritte; für sie stützt sich der Verein auf sein berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO) und hat dazu eine Interessenabwägung dokumentiert. Sie können der Verarbeitung ihrer Daten widersprechen (Art. 21 DSGVO), bitte an die Datenschutz-Stelle des Vereins.</li>'
+        . '<li>Bitte nutze die Funktion nur für dein eigenes Mensa-Postfach und wähle sie nicht für Mails, die erkennbar vertraulich sind (z. B. Gesundheit, Rechtsstreit, Personalangelegenheiten). Mails, die dein Filter ausblendet (Absender oder Stichwort im Betreff), werden nicht an die KI übermittelt.</li></ul>';
     $o .= '<form method="post" action="?tab=mail' . $h($fq) . '"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_zustimmen">'
         . '<label style="font-weight:normal;"><input type="checkbox" name="einwilligung" value="1" required> Ich willige ein, dass meine neuen Mails wie beschrieben mit Hilfe einer KI ausgewertet werden.</label>'
         . '<p style="margin:8px 0 0;"><button type="submit" class="btn" style="padding:6px 14px;">Zustimmen und Überblick erstellen</button></p></form></div>';
