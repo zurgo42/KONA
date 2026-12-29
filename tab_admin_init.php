@@ -1292,6 +1292,17 @@ body.dark-mode .init-danger-list {
                 <label>Standardfilter (Begriffe mit Komma trennen; leer = kein Filter)<br>
                     <input type="text" name="mail_standardfilter" value="<?= htmlspecialchars(mail_standardfilter($pdo)) ?>" style="width:100%;padding:6px;">
                 </label>
+                <?php require_once __DIR__ . '/mail_ki.php'; $ki_sp = mail_ki_sperre($pdo); ?>
+                <div style="border-top:1px solid #ddd;padding-top:10px;">
+                    <strong>KI-Sperrlisten</strong> (Datenschutz): Mails, auf die ein Eintrag zutrifft, werden <u>nicht</u> an den KI-Dienst übermittelt. Sie erscheinen im Überblick mit dem Hinweis „bitte selbst ansehen“.
+                </div>
+                <label>Gesperrte Absender (eine Adresse, <code>@domain.de</code> oder <code>domain.de</code> je Eintrag; Trennung mit Komma oder Zeilenumbruch)<br>
+                    <textarea name="mail_ki_sperre_absender" rows="3" style="width:100%;padding:6px;" placeholder="z. B. anwalt@kanzlei.de, @krankenkasse.de"><?= htmlspecialchars(implode(', ', $ki_sp['absender'])) ?></textarea>
+                </label>
+                <label>Sensible Stichwörter (kommen sie im Betreff oder im Textanfang vor, geht die Mail nicht an die KI; Groß-/Kleinschreibung egal, Teile von Wörtern genügen: „krank“ trifft auch „Krankmeldung“)<br>
+                    <textarea name="mail_ki_sperre_woerter" rows="7" style="width:100%;padding:6px;"><?= htmlspecialchars(implode(', ', $ki_sp['woerter'])) ?></textarea>
+                    <small style="color:#888;">Leer lassen = keine Stichwort-Sperre. <label style="display:inline;"><input type="checkbox" name="mail_ki_sperre_vorgabe" value="1"> Vorgabeliste wiederherstellen (überschreibt die Liste oben)</label></small>
+                </label>
                 <label style="display:flex;gap:8px;align-items:flex-start;">
                     <input type="checkbox" name="mail_demo" value="1"<?= mail_demo_aktiv($pdo) ? ' checked' : '' ?>>
                     <span>Demo-Postfach: zeigt Beispielmails statt eines echten Postfachs (für Vorführungen ohne Mailserver; kein Passwort nötig)</span>

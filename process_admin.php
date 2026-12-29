@@ -2125,6 +2125,12 @@ if (isset($_POST['save_mail_config'])) {
                        VALUES ('mail_demo', ?, 'boolean', 'Mails: Demo-Postfach mit Beispielmails', 'mail')
                        ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")
             ->execute([!empty($_POST['mail_demo']) ? '1' : '0']);
+        // KI-Sperrlisten (Absender, sensible Stichwörter)
+        require_once __DIR__ . '/mail_ki.php';
+        $sp_up = $pdo->prepare("INSERT INTO svconfig (config_key, config_value, config_type, description, category) VALUES (?, ?, 'text', ?, 'mail') ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)");
+        $sp_bereinigt = fn($t) => trim(preg_replace('/\s*[,;\r\n]+\s*/', ', ', trim((string)$t)), ', ');
+        $sp_up->execute(['mail_ki_sperre_absender', $sp_bereinigt($_POST['mail_ki_sperre_absender'] ?? ''), 'Mails: KI-Sperrliste Absender (Adresse, @domain)']);
+        $sp_up->execute(['mail_ki_sperre_woerter', !empty($_POST['mail_ki_sperre_vorgabe']) ? MAIL_KI_SPERRE_WOERTER_VORGABE : $sp_bereinigt($_POST['mail_ki_sperre_woerter'] ?? ''), 'Mails: KI-Sperrliste sensible Stichwörter']);
         $success_message = 'Einstellungen für Mails gespeichert.';
     } catch (PDOException $e) {
         $error_message = "Fehler beim Speichern: " . $e->getMessage();
