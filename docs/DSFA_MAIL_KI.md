@@ -76,7 +76,7 @@ Skala: Eintrittswahrscheinlichkeit (gering/mittel/hoch) × Schwere (gering/mitte
 | R1 | Unbefugter Zugriff auf Mailinhalte bei der Übermittlung | gering | hoch | HTTPS mit Zertifikatsprüfung; direkte Verbindung Server–Anbieter | gering |
 | R2 | Verwendung der Inhalte durch den Anbieter für eigene Zwecke/Training | gering `[vertraglich]` | mittel | AVV, Nicht-Training-Zusage, Pseudonymisierung | gering–mittel `[AVV prüfen]` |
 | R3 | Re-Identifizierung trotz Pseudonymisierung (Namen im Freitext, Signaturen, Kontext) | mittel | mittel | Platzhalter für Kopfzeilen, Mitglieder, Adressen; Kürzung auf 1200 Zeichen | mittel (nicht beseitigt) |
-| R4 | Verarbeitung besonderer Kategorien (Gesundheit u. Ä.) ohne Grundlage | mittel | hoch | Hinweistext, Filter, keine gezielte Verarbeitung, nur Textanfang | mittel `[bewerten]` |
+| R4 | Verarbeitung besonderer Kategorien (Gesundheit u. Ä.) ohne Grundlage | gering–mittel | hoch | Hinweistext, Filter, Stichwort-Sperrliste (Gesundheit, Recht, Personal …), keine gezielte Verarbeitung, nur Textanfang | gering–mittel `[bewerten]` |
 | R5 | Drittlandübermittlung (Zugriff US-Behörden) | gering–mittel | mittel | `[DPF/SCC]`, Pseudonymisierung; EU-Anbieter möglich | `[bewerten]` |
 | R6 | Fehleinordnung (wichtige Mail als „Info“) → Nachteile für Absender/Mitglied | mittel | gering–mittel | Hinweis „kann Fehler enthalten“; Mails bleiben im Postfach; „Info“-Gruppe einsehbar | gering |
 | R7 | Missbrauch der Funktion durch Dritte mit Zugang zum Mitgliedskonto | gering | hoch | Einwilligung, Rechtevergabe, Mailpasswort nur verschlüsselt, Abmeldung löscht Schlüssel, Sendebegrenzung | gering |
@@ -94,8 +94,9 @@ Skala: Eintrittswahrscheinlichkeit (gering/mittel/hoch) × Schwere (gering/mitte
 - [ ] AVV mit dem Anbieter abschließen/bestätigen (Art. 28), Nicht-Training und Aufbewahrungsfrist schriftlich festhalten
 - [ ] Grundlage für die Drittlandübermittlung dokumentieren; Alternative EU-Anbieter oder lokales Modell prüfen
 - [ ] Datenschutzerklärung und Verarbeitungsverzeichnis (Art. 30) ergänzen
-- [ ] Widerspruchsstelle benennen; **Sperrliste** für Absender/Domains einführen, die von der KI-Auswertung ausgeschlossen werden (technisch ergänzbar)
-- [ ] Optional: sensible Stichwörter (z. B. „Krankmeldung“, „Anwalt“) automatisch von der Übermittlung ausnehmen
+- [ ] Widerspruchsstelle benennen; Einträge Dritter, die nicht ausgewertet werden wollen, in die Sperrliste aufnehmen
+- [x] **Sperrliste für Absender/Domains** (Admin → Mails → KI-Sperrlisten): Mails dieser Absender werden nicht an die KI übermittelt und im Überblick als „bitte selbst ansehen“ gezeigt
+- [x] **Sensible Stichwörter** (Vorschlagsliste zu Gesundheit, Recht, Personal, Finanzen, Vertraulichkeit; vom Admin änderbar): Treffer in Betreff oder Textanfang verhindern die Übermittlung `[Liste fachlich prüfen und ergänzen]`
 - [ ] Optional: Pseudonymisierung erweitern (weitere Namenslisten, Signaturen)
 - [ ] Nutzerinformation: Hinweis, die Funktion nicht für vertrauliche Mails zu nutzen (im Einwilligungstext enthalten)
 - [ ] Prüfung Fernmeldegeheimnis/TDDDG, falls der Verein Anbieter des Postfachs ist

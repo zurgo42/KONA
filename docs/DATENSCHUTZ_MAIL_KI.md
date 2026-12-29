@@ -29,7 +29,7 @@
 - [ ] Verzeichnis der Verarbeitungstätigkeiten (Art. 30) ergänzt
 - [ ] Datenschutzerklärung / Information nach Art. 13/14 (Dritte: Veröffentlichung auf der Vereinsseite genügt ggf. nach Art. 14 Abs. 5 lit. b) um „Mail-Überblick mit KI“ ergänzt
 - [ ] Schwellenwertprüfung Datenschutz-Folgenabschätzung (Art. 35, Muss-Listen der Aufsichtsbehörden; DSK-Orientierungshilfe KI)
-- [ ] Ansprechstelle für Widersprüche Dritter benannt: `[Adresse]`; Verfahren: Name/Adresse in eine Sperrliste, die die KI-Übermittlung für diesen Absender ausschließt (aktuell über den Filter des Mitglieds)
+- [ ] Ansprechstelle für Widersprüche Dritter benannt: `[Adresse]`; Verfahren: Adresse oder Domain in die Sperrliste (Admin → Mails → KI-Sperrlisten) eintragen; Mails dieses Absenders gehen dann nicht mehr an die KI
 - [ ] Klärung, ob der Verein als Anbieter des Postfachs Pflichten nach dem TDDDG (Fernmeldegeheimnis) trifft
 - [ ] Regelmäßige Überprüfung (z. B. jährlich) und bei Änderung des Anbieters
 
