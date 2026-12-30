@@ -156,7 +156,7 @@ function mail_ki_gesperrt(array $sp, string $von, string $betreff, string $text 
     return '';
 }
 
-const MAIL_KI_TEXT_VERSION = 4;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
+const MAIL_KI_TEXT_VERSION = 5;    // bei Änderung des Einwilligungstextes erhöhen: dann wird neu zugestimmt
 
 /** Schnittstelle laut config.php: 'anthropic' (Vorgabe) oder 'openai' (Format "chat/completions", auch von vielen anderen Anbietern und lokalen Servern angeboten) */
 function mail_ki_format(): string {
@@ -612,7 +612,6 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
     if ($u['neu_ausgewertet'] > 0) $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">' . $u['neu_ausgewertet'] . ' neue Mail' . ($u['neu_ausgewertet'] === 1 ? '' : 's') . ' ausgewertet; bereits Ausgewertetes wird nicht erneut bearbeitet.</p>';
     if ($u['rest'] > 0) $o .= '<p style="margin:4px 0 0;font-size:12px;color:#888;">Weitere ' . $u['rest'] . ' neue Mails folgen beim nächsten Klick auf „Überblick“.</p>';
     if ($modus === 'live') $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">Von einer KI eingeordnet – bei Wichtigem bitte im Original nachlesen. Zur Einordnung werden Absender, Betreff und Anfang neuer Mails an ' . $h(mail_ki_anbieter()['firma']) . ' übermittelt.</p>';
-    $o .= mail_ki_woerter_html($csrf, $fq);
     $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:10px;font-size:12px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_widerruf">'
         . '<label style="font-weight:normal;margin-right:8px;"><input type="checkbox" name="loeschen" value="1" checked> gespeicherte Kurzfassungen mit löschen</label>'
         . '<button type="submit" class="btn secondary" style="padding:2px 10px;font-size:12px;">Einwilligung widerrufen</button></form>';
@@ -655,12 +654,12 @@ function mail_ki_woerter_uebernehmen($pdo, int $mid, string $text): void {
 }
 
 /** Einklappbarer Bereich im Überblick: Stichwortliste ändern, mit Zurücksetzen auf die Standardliste */
-function mail_ki_woerter_html(string $csrf, string $fq): string {
+function mail_ki_woerter_html(string $csrf, string $fq, bool $offen = false): string {
     $pdo = $GLOBALS['pdo'] ?? null; $u = $GLOBALS['current_user'] ?? null;
     if (!$pdo || !$u) return '';
     $h = fn($s) => htmlspecialchars((string)$s);
     $sp = mail_ki_sperre($pdo, (int)$u['member_id']);
-    return '<details style="margin-top:10px;font-size:13px;"><summary style="cursor:pointer;color:#555;">Stichwörter: Mails, die nicht an die KI gehen</summary>'
+    return '<details' . ($offen ? ' open' : '') . ' style="margin:0 0 12px;font-size:14px;max-width:760px;"><summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Stichwörter: Mails, die nicht an die KI gehen</summary>'
         . '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:6px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_woerter">'
         . mail_ki_woerter_felder()
         . '<div style="margin-top:4px;"><button type="submit" class="btn" style="padding:3px 12px;font-size:12px;">Speichern</button> '
