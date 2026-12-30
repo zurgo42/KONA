@@ -89,6 +89,31 @@ function nm_site_url($pdo = null) {
  * Prüft ob ein Mitglied eine Benachrichtigung erhalten möchte.
  * Ohne expliziten Eintrag greift das Default-Regelwerk.
  */
+/** Recht, das zum Empfang einer Benachrichtigungsart nötig ist (rechte_helper.php). */
+function nm_event_recht($event_type) {
+    static $map = [
+        'antrag_neu' => 'benachrichtigung.antrag', 'antrag_geaendert' => 'benachrichtigung.antrag',
+        'antrag_hinweis' => 'benachrichtigung.antrag', 'antrag_beschlossen' => 'benachrichtigung.antrag',
+        'antrag_abstimmung' => 'benachrichtigung.abstimmung',
+        'top_neu' => 'benachrichtigung.sitzung', 'top_kommentar' => 'benachrichtigung.sitzung',
+        'todo_zugewiesen' => 'benachrichtigung.todo',
+    ];
+    return $map[$event_type] ?? null;
+}
+
+/**
+ * Darf dieses Mitglied (aktueller Stand von aktiv/Funktion/Flags) diese Benachrichtigung überhaupt erhalten?
+ * Gilt unabhängig von der persönlichen Einstellung: wer sein Recht verloren hat (z. B. nach dem Ausscheiden
+ * aus dem Vorstand), bekommt keine Mails mehr. Unbekannte Arten (z. B. interne) bleiben unberührt.
+ */
+function nm_darf_empfangen($pdo, $member, $event_type) {
+    $key = nm_event_recht($event_type);
+    if ($key === null) return true;
+    if (!function_exists('sv_darf') && is_file(__DIR__ . '/rechte_helper.php')) require_once __DIR__ . '/rechte_helper.php';
+    if (!function_exists('sv_darf')) return true;
+    return is_array($member) && sv_darf($pdo, $member, $key);
+}
+
 function nm_has_pref($pdo, $member_id, $event_type, $aktiv) {
     static $cache = [];
     $key = (int)$member_id . '_' . $event_type;
@@ -160,6 +185,7 @@ function nm_notify_all($pdo, $event_type, $build_fn) {
             // get_all_members() already filters to active/relevant members; just require email
             if (empty($m['email'])) continue;
             $aktiv = (int)($m['aktiv'] ?? 0);
+            if (!nm_darf_empfangen($pdo, $m, $event_type)) continue;
             if (!nm_has_pref($pdo, $m['member_id'], $event_type, $aktiv)) continue;
             $result = $build_fn($m);
             if ($result === null) continue;
@@ -388,7 +414,7 @@ function nm_event_top_kommentar($pdo, $meeting_id, $top_title, $meeting_date, $m
 function nm_event_todo_zugewiesen($pdo, $assignee_member, $todo_title, $todo_desc, $due_date, $creator_name) {
     if (empty($assignee_member['email'])) return;
     $aktiv = (int)($assignee_member['aktiv'] ?? 0);
-    if ($aktiv <= 10) return;
+    if (!nm_darf_empfangen($pdo, $assignee_member, 'todo_zugewiesen')) return;
     if (!nm_has_pref($pdo, $assignee_member['member_id'], 'todo_zugewiesen', $aktiv)) return;
 
     $url    = nm_deep_url($pdo, 'index.php?tab=todos');
@@ -431,7 +457,7 @@ function nm_process_immediate($pdo) {
     }
     try {
         $stmt = $pdo->prepare("
-            SELECT id, member_id, subject, body_text, body_html
+            SELECT id, member_id, event_type, subject, body_text, body_html
             FROM svmail_notifications
             WHERE is_digest = 0 AND sent_at IS NULL
             ORDER BY created_at ASC
@@ -465,6 +491,11 @@ function nm_process_immediate($pdo) {
             @file_put_contents(__DIR__ . '/pseudo_cron.log',
                 $log_prefix . "member_id={$notif['member_id']} hat keine E-Mail in get_all_members() – übersprungen\n", FILE_APPEND);
             $pdo->prepare("UPDATE svmail_notifications SET sent_at = ? WHERE id = ?")->execute([$now, $notif['id']]);
+            continue;
+        }
+        if (!nm_darf_empfangen($pdo, $member, (string)($notif['event_type'] ?? ''))) {   // Recht inzwischen verloren: verwerfen
+            $pdo->prepare("UPDATE svmail_notifications SET sent_at = ? WHERE id = ?")->execute([$now, $notif['id']]);
+            @file_put_contents(__DIR__ . '/pseudo_cron.log', $log_prefix . "member_id={$notif['member_id']} hat kein Recht mehr für {$notif['event_type']} – verworfen\n", FILE_APPEND);
             continue;
         }
         try {
@@ -532,6 +563,7 @@ function nm_process_digest($pdo) {
         ");
         $items_stmt->execute([$mid]);
         $items = $items_stmt->fetchAll(PDO::FETCH_ASSOC);
+        $items = array_values(array_filter($items, function ($it) use ($pdo, $member) { return nm_darf_empfangen($pdo, $member, (string)$it['event_type']); }));   // nur, was dem Mitglied (noch) zusteht
 
         $pdo->prepare("UPDATE svmail_notifications SET sent_at = ? WHERE member_id = ? AND is_digest = 1 AND sent_at IS NULL")
             ->execute([$now, $mid]);
