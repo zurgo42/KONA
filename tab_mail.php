@@ -97,29 +97,8 @@ if ($ml_pw !== null) {
 <?php if ($ml_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ml_fehler) ?></p><?php endif; ?>
 <?php if ($ml_flash): ?><p style="background:<?= $ml_flash[0] ? '#e8f5e9;border-left:4px solid #2e7d32' : '#ffebee;border-left:4px solid #c62828' ?>;padding:8px 12px;font-size:13px;"><?= htmlspecialchars($ml_flash[1]) ?></p><?php endif; ?>
 
-<?php if ($ml_lesen_ok): ?>
-    <details<?= $ml_pw === null ? ' open' : '' ?> style="margin:0 0 10px;font-size:14px;">
-        <summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Meine Einwilligungen zum Postfach</summary>
-        <div style="background:white;padding:10px 16px;border-radius:6px;max-width:760px;margin-top:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><?= mail_zust_html($pdo, $current_user, $ml_csrf, $ml_zurueck, false) ?></div>
-    </details>
-<?php endif; ?>
-<?php if (!$ml_lesen_ok): ?>
-    <div style="background:white;border-left:4px solid #f9a825;padding:16px 20px;border-radius:8px;max-width:760px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-        <strong>Bevor du dein Postfach in KONA nutzt</strong>
-        <p style="font-size:14px;margin:6px 0;">Bitte entscheide, was KONA mit deinem Postfach tun darf. Ohne die erste Zustimmung bleibt das Postfach gesperrt.</p>
-        <?= mail_zust_html($pdo, $current_user, $ml_csrf, '?tab=mail', true) ?>
-    </div>
-<?php elseif ($ml_pw === null): ?>
-    <div style="background:white;padding:20px;border-radius:8px;max-width:520px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
-        <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends im Klartext gespeichert: verschlüsselt in deiner Anmeldesitzung, der Schlüssel nur in deinem Browser (bis zu <?= (int)round(mail_pw_cookie_dauer() / 86400) ?> Tage; „Postfach sperren“ löscht beides sofort).<?= $ml_demo ? ' <strong>Demo:</strong> Das Passwort ist vorbelegt – ein Klick auf „Postfach öffnen“ genügt.' : '' ?></p>
-        <form method="post" action="?tab=mail" autocomplete="off">
-            <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
-            <input type="hidden" name="aktion" value="anmelden">
-            <input type="password" name="mailpw" required placeholder="Passwort" value="<?= $ml_demo ? 'demo-passwort' : '' ?>" style="padding:8px;width:240px;">
-            <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Postfach öffnen</button>
-        </form>
-    </div>
-    <div style="margin-top:12px;max-width:760px;">
+<?php ob_start(); ?>
+<div style="max-width:760px;">
         <details style="margin:0 0 12px;font-size:14px;">
             <summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Filter: Mails ausblenden</summary>
             <form method="get" style="margin:6px 0 0;font-size:13px;">
@@ -134,6 +113,31 @@ if ($ml_pw !== null) {
             echo mail_ki_woerter_html($ml_csrf, $ml_fq, false);
             if ($ml_ki_meldung !== '') echo '<p style="background:#e8f5e9;border-left:4px solid #2e7d32;padding:8px 12px;font-size:13px;">' . htmlspecialchars($ml_ki_meldung) . '</p>';
         } ?>
+</div>
+<?php $ml_akk_html = ob_get_clean(); ?>
+<?php if ($ml_lesen_ok): ?>
+    <details<?= $ml_pw === null ? ' open' : '' ?> style="margin:0 0 10px;font-size:14px;">
+        <summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Meine Einwilligungen zum Postfach</summary>
+        <div style="background:white;padding:10px 16px;border-radius:6px;max-width:760px;margin-top:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><?= mail_zust_html($pdo, $current_user, $ml_csrf, $ml_zurueck, false) ?></div>
+    </details>
+<?php endif; ?>
+<?php if (!$ml_lesen_ok): ?>
+    <div style="background:white;border-left:4px solid #f9a825;padding:16px 20px;border-radius:8px;max-width:760px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+        <strong>Bevor du dein Postfach in KONA nutzt</strong>
+        <p style="font-size:14px;margin:6px 0;">Bitte entscheide, was KONA mit deinem Postfach tun darf. Ohne die erste Zustimmung bleibt das Postfach gesperrt.</p>
+        <?= mail_zust_html($pdo, $current_user, $ml_csrf, '?tab=mail', true) ?>
+    </div>
+    <div style="margin-top:12px;"><?= $ml_akk_html ?></div>
+<?php elseif ($ml_pw === null): ?>
+    <?= $ml_akk_html ?>
+    <div style="background:white;padding:20px;border-radius:8px;max-width:520px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+        <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends im Klartext gespeichert: verschlüsselt in deiner Anmeldesitzung, der Schlüssel nur in deinem Browser (bis zu <?= (int)round(mail_pw_cookie_dauer() / 86400) ?> Tage; „Postfach sperren“ löscht beides sofort).<?= $ml_demo ? ' <strong>Demo:</strong> Das Passwort ist vorbelegt – ein Klick auf „Postfach öffnen“ genügt.' : '' ?></p>
+        <form method="post" action="?tab=mail" autocomplete="off">
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars($ml_csrf) ?>">
+            <input type="hidden" name="aktion" value="anmelden">
+            <input type="password" name="mailpw" required placeholder="Passwort" value="<?= $ml_demo ? 'demo-passwort' : '' ?>" style="padding:8px;width:240px;">
+            <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Postfach öffnen</button>
+        </form>
     </div>
 <?php elseif ($ml_mail !== null): ?>
     <p><a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">← zurück zur Liste</a></p>
