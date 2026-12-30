@@ -46,6 +46,13 @@ $ml_zurueck = '?tab=mail&x=' . $ml_x . $ml_fq;   // Rücksprung nach Aktionen (F
 $ml_liste = null; $ml_mail = null; $ml_ki = null; $ml_ki_meldung = ''; $ml_ki_sort = false;
 $ml_ki_modus = mail_ki_modus($pdo, $current_user);
 $ml_ki_einw = false;   // true: Einwilligungsseite zeigen
+$ml_akt = (string)($_POST['aktion'] ?? ''); $ml_woerter_akt = false;
+if ($ml_ki_modus !== '' && ($ml_akt === 'ki_woerter' || $ml_akt === 'ki_woerter_std') && hash_equals($ml_csrf, (string)($_POST['csrf'] ?? ''))) {   // Stichwörter ändern: auch ohne Postfach-Passwort und ohne Einwilligung
+    $ml_mid = (int)$current_user['member_id'];
+    if ($ml_akt === 'ki_woerter') { mail_ki_sperre_eigen_speichern($pdo, $ml_mid, (string)($_POST['woerter'] ?? '')); $ml_ki_meldung = 'Deine Stichwörter sind gespeichert; bereits gesperrte Mails werden neu geprüft.'; }
+    else { mail_ki_sperre_eigen_loeschen($pdo, $ml_mid); $ml_ki_meldung = 'Es gilt wieder die Standardliste.'; }
+    $ml_woerter_akt = true;
+}
 if ($ml_pw !== null) {
     [$h, $p] = mail_imap_ziel();
     $c = mail_client($pdo);
@@ -58,15 +65,10 @@ if ($ml_pw !== null) {
         } else {
             $ml_liste = $c->letzte($n, $ml_x, $ml_woerter, $ml_ausblenden, $ml_ungelesen, $ml_unbeantwortet);
             // KI-Überblick (nur auf Klick, POST mit CSRF-Token): Haken übernehmen und/oder Überblick (neu) erstellen
-            $ml_akt = (string)($_POST['aktion'] ?? '');
+            if ($ml_woerter_akt) $ml_akt = (isset($ml_mid) && mail_ki_einwilligung_ok($pdo, $ml_mid)) ? 'ki_ueberblick' : '';   // nach Änderung der Stichwörter den Überblick neu zeigen
             if ($ml_ki_modus !== '' && hash_equals($ml_csrf, (string)($_POST['csrf'] ?? ''))) {
                 $ml_mid = (int)$current_user['member_id'];
                 if ($ml_akt === 'ki_zustimmen' && !empty($_POST['einwilligung'])) { mail_ki_woerter_uebernehmen($pdo, $ml_mid, (string)($_POST['woerter'] ?? '')); mail_ki_einwilligung_geben($pdo, $ml_mid, $ml_ki_modus); $ml_akt = 'ki_ueberblick'; }
-                if ($ml_akt === 'ki_woerter' || $ml_akt === 'ki_woerter_std') {   // Stichwörter ändern: auch ohne Einwilligung möglich
-                    if ($ml_akt === 'ki_woerter') { mail_ki_sperre_eigen_speichern($pdo, $ml_mid, (string)($_POST['woerter'] ?? '')); $ml_ki_meldung = 'Deine Stichwörter sind gespeichert; bereits gesperrte Mails werden neu geprüft.'; }
-                    else { mail_ki_sperre_eigen_loeschen($pdo, $ml_mid); $ml_ki_meldung = 'Es gilt wieder die Standardliste.'; }
-                    $ml_akt = mail_ki_einwilligung_ok($pdo, $ml_mid) ? 'ki_ueberblick' : '';
-                }
                 if ($ml_akt === 'ki_widerruf') {
                     mail_ki_einwilligung_widerrufen($pdo, $ml_mid, !empty($_POST['loeschen']));
                     $ml_ki_meldung = 'Die Einwilligung ist widerrufen' . (!empty($_POST['loeschen']) ? ' und die gespeicherten Kurzfassungen sind gelöscht.' : '.');
@@ -96,7 +98,7 @@ if ($ml_pw !== null) {
 <?php if ($ml_flash): ?><p style="background:<?= $ml_flash[0] ? '#e8f5e9;border-left:4px solid #2e7d32' : '#ffebee;border-left:4px solid #c62828' ?>;padding:8px 12px;font-size:13px;"><?= htmlspecialchars($ml_flash[1]) ?></p><?php endif; ?>
 
 <?php if ($ml_lesen_ok): ?>
-    <details style="margin:0 0 10px;font-size:14px;">
+    <details<?= $ml_pw === null ? ' open' : '' ?> style="margin:0 0 10px;font-size:14px;">
         <summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Meine Einwilligungen zum Postfach</summary>
         <div style="background:white;padding:10px 16px;border-radius:6px;max-width:760px;margin-top:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><?= mail_zust_html($pdo, $current_user, $ml_csrf, $ml_zurueck, false) ?></div>
     </details>
@@ -116,6 +118,22 @@ if ($ml_pw !== null) {
             <input type="password" name="mailpw" required placeholder="Passwort" value="<?= $ml_demo ? 'demo-passwort' : '' ?>" style="padding:8px;width:240px;">
             <button type="submit" class="btn btn-primary" style="padding:8px 18px;">Postfach öffnen</button>
         </form>
+    </div>
+    <div style="margin-top:12px;max-width:760px;">
+        <details style="margin:0 0 12px;font-size:14px;">
+            <summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Filter: Mails ausblenden</summary>
+            <form method="get" style="margin:6px 0 0;font-size:13px;">
+                <input type="hidden" name="tab" value="mail"><input type="hidden" name="fs" value="1">
+                <div style="margin-bottom:4px;">Mails <u>ausblenden</u>, deren Absender oder Betreff eines dieser Wörter enthält (z. B. Rundmails, Newsletter, Ankündigungen; mehrere mit Komma). Das betrifft nur die Mailliste und den Überblick, nicht die Stichwörter für die KI.</div>
+                <textarea name="f" rows="2" style="width:100%;box-sizing:border-box;padding:4px 6px;font:inherit;"><?= htmlspecialchars($ml_filter) ?></textarea>
+                <select name="fm" style="width:auto;padding:3px;"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
+                <button type="submit" class="btn" style="padding:4px 12px;width:auto;">Speichern</button>
+            </form>
+        </details>
+        <?php if ($ml_ki_modus !== '') {
+            echo mail_ki_woerter_html($ml_csrf, $ml_fq, false);
+            if ($ml_ki_meldung !== '') echo '<p style="background:#e8f5e9;border-left:4px solid #2e7d32;padding:8px 12px;font-size:13px;">' . htmlspecialchars($ml_ki_meldung) . '</p>';
+        } ?>
     </div>
 <?php elseif ($ml_mail !== null): ?>
     <p><a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">← zurück zur Liste</a></p>

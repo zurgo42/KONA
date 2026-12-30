@@ -54,9 +54,9 @@ if ($ue_mail_an):
     }
 ?>
 <div style="<?= $ue_box ?>">
-    <h3 style="margin-top:0;">✉️ Mails <a href="?tab=mail" style="font-size:13px;font-weight:normal;margin-left:10px;">zum Postfach →</a></h3>
+    <h3 style="margin-top:0;">✉️ Mails<?php if ($ue_mpw !== null): ?> <a href="?tab=mail" style="font-size:13px;font-weight:normal;margin-left:10px;">zum Postfach →</a><?php endif; ?></h3>
     <?php if ($ue_mpw === null): ?>
-        <p style="margin:0;color:#555;"><?php if (!$ue_lesen): ?>Damit hier deine Mails erscheinen, musst du im <a href="?tab=mail">Tab Mails</a> einmal dem Abruf zustimmen.<?php else: ?>Das Postfach ist noch nicht geöffnet. <a href="?tab=mail">Passwort eingeben</a>, dann erscheinen hier deine neuesten Mails.<?php endif; ?></p>
+        <p style="margin:0;color:#555;">Du hast bislang die Mailfunktion nicht aktiviert. Die entsprechenden Einstellungen findest du im <a href="?tab=mail">Tab Mails</a>.</p>
     <?php elseif ($ue_mfehler): ?>
         <p style="margin:0;color:#c62828;"><?= htmlspecialchars($ue_mfehler) ?> <a href="?tab=mail">Zum Mail-Tab</a></p>
     <?php elseif ($ue_ki !== null): ?>
