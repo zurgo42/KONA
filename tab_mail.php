@@ -62,16 +62,19 @@ if ($ml_pw !== null) {
             if ($ml_ki_modus !== '' && hash_equals($ml_csrf, (string)($_POST['csrf'] ?? ''))) {
                 $ml_mid = (int)$current_user['member_id'];
                 if ($ml_akt === 'ki_zustimmen' && !empty($_POST['einwilligung'])) { mail_ki_woerter_uebernehmen($pdo, $ml_mid, (string)($_POST['woerter'] ?? '')); mail_ki_einwilligung_geben($pdo, $ml_mid, $ml_ki_modus); $ml_akt = 'ki_ueberblick'; }
+                if ($ml_akt === 'ki_woerter' || $ml_akt === 'ki_woerter_std') {   // Stichwörter ändern: auch ohne Einwilligung möglich
+                    if ($ml_akt === 'ki_woerter') { mail_ki_sperre_eigen_speichern($pdo, $ml_mid, (string)($_POST['woerter'] ?? '')); $ml_ki_meldung = 'Deine Stichwörter sind gespeichert; bereits gesperrte Mails werden neu geprüft.'; }
+                    else { mail_ki_sperre_eigen_loeschen($pdo, $ml_mid); $ml_ki_meldung = 'Es gilt wieder die Standardliste.'; }
+                    $ml_akt = mail_ki_einwilligung_ok($pdo, $ml_mid) ? 'ki_ueberblick' : '';
+                }
                 if ($ml_akt === 'ki_widerruf') {
                     mail_ki_einwilligung_widerrufen($pdo, $ml_mid, !empty($_POST['loeschen']));
                     $ml_ki_meldung = 'Die Einwilligung ist widerrufen' . (!empty($_POST['loeschen']) ? ' und die gespeicherten Kurzfassungen sind gelöscht.' : '.');
-                } elseif (in_array($ml_akt, ['ki_ueberblick', 'ki_uebernehmen', 'ki_zustimmen', 'ki_woerter', 'ki_woerter_std'], true)) {
+                } elseif (in_array($ml_akt, ['ki_ueberblick', 'ki_uebernehmen', 'ki_zustimmen'], true)) {
                     if (!mail_ki_einwilligung_ok($pdo, $ml_mid)) {
                         $ml_ki_einw = true;
                     } else {
                         if ($ml_akt === 'ki_uebernehmen') $ml_ki_meldung = mail_ki_aktion($pdo, $current_user, $_POST);
-                        if ($ml_akt === 'ki_woerter') { mail_ki_sperre_eigen_speichern($pdo, $ml_mid, (string)($_POST['woerter'] ?? '')); $ml_ki_meldung = 'Deine Stichwörter sind gespeichert; bereits gesperrte Mails werden neu geprüft.'; }
-                        if ($ml_akt === 'ki_woerter_std') { mail_ki_sperre_eigen_loeschen($pdo, $ml_mid); $ml_ki_meldung = 'Es gilt wieder die Standardliste.'; }
                         $ml_ki_sort = !empty($_POST['sortieren']);
                         $ml_ki = mail_ki_ueberblick($pdo, $c, $current_user, $ml_woerter, $ml_ausblenden, $ml_ki_modus, $ml_ki_sort);
                     }
@@ -92,6 +95,12 @@ if ($ml_pw !== null) {
 <?php if ($ml_fehler): ?><p style="color:#c62828;"><?= htmlspecialchars($ml_fehler) ?></p><?php endif; ?>
 <?php if ($ml_flash): ?><p style="background:<?= $ml_flash[0] ? '#e8f5e9;border-left:4px solid #2e7d32' : '#ffebee;border-left:4px solid #c62828' ?>;padding:8px 12px;font-size:13px;"><?= htmlspecialchars($ml_flash[1]) ?></p><?php endif; ?>
 
+<?php if ($ml_lesen_ok): ?>
+    <details style="margin:0 0 10px;font-size:14px;">
+        <summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Meine Einwilligungen zum Postfach</summary>
+        <div style="background:white;padding:10px 16px;border-radius:6px;max-width:760px;margin-top:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><?= mail_zust_html($pdo, $current_user, $ml_csrf, $ml_zurueck, false) ?></div>
+    </details>
+<?php endif; ?>
 <?php if (!$ml_lesen_ok): ?>
     <div style="background:white;border-left:4px solid #f9a825;padding:16px 20px;border-radius:8px;max-width:760px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
         <strong>Bevor du dein Postfach in KONA nutzt</strong>
@@ -183,7 +192,8 @@ if ($ml_pw !== null) {
         <button type="submit" class="btn" style="padding:6px 14px;">✨ Überblick: ungelesene und noch nicht beantwortete Mails</button>
         <span style="font-size:12px;color:#666;margin-left:8px;"><?= $ml_ki_modus === 'demo' ? 'Demo: Einordnung simuliert, ohne KI-Dienst' : 'nur auf Klick; bereits Ausgewertetes wird nicht erneut an den KI-Dienst gesendet' ?></span>
     </form>
-    <?php if ($ml_ki_einw) echo mail_ki_einwilligung_html($ml_csrf, $ml_ki_modus, $ml_fq);
+    <?php if (!$ml_ki_einw) echo mail_ki_woerter_html($ml_csrf, $ml_fq, !mail_ki_einwilligung_ok($pdo, (int)$current_user['member_id']));
+          if ($ml_ki_einw) echo mail_ki_einwilligung_html($ml_csrf, $ml_ki_modus, $ml_fq);
           elseif ($ml_ki !== null) echo mail_ki_html($ml_ki, $ml_csrf, $ml_ki_modus, $ml_fq, $ml_ki_sort, $ml_ki_meldung);
           elseif ($ml_ki_meldung !== '') echo '<p style="background:#e8f5e9;border-left:4px solid #2e7d32;padding:8px 12px;font-size:13px;">' . htmlspecialchars($ml_ki_meldung) . '</p>'; ?>
     <?php endif; ?>
@@ -209,9 +219,5 @@ if ($ml_pw !== null) {
         <input type="hidden" name="aktion" value="sperren">
         <button type="submit" class="btn" style="font-size:13px;">🔒 Postfach sperren (Passwort vergessen)</button>
     </form>
-    <details style="margin-top:10px;font-size:13px;">
-        <summary style="cursor:pointer;color:#555;">Meine Einwilligungen zum Postfach</summary>
-        <div style="background:white;padding:10px 16px;border-radius:6px;max-width:760px;margin-top:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><?= mail_zust_html($pdo, $current_user, $ml_csrf, $ml_zurueck, false) ?></div>
-    </details>
 <?php endif; ?>
 <?php endif; ?>
