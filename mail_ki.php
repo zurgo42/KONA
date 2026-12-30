@@ -636,8 +636,9 @@ function mail_ki_woerter_felder(): string {
     $text = $sp['aendern'] ? implode(', ', $sp['woerter']) : implode(', ', $sp['eigen'] ?? []);
     $o = '<div style="margin:6px 0 4px;color:#333;"><strong>Stichwörter für die KI</strong> (nicht zu verwechseln mit dem Filter über der Mailliste, der Mails nur ausblendet): '
         . 'Wenn du dich entscheidest, Mails durch eine KI auswerten zu lassen, werden Mails nicht an die KI übermittelt (und daher auch nicht zusammengefasst), die eins oder mehrere der folgenden Stichworte enthalten – '
-        . 'im Absender, im Betreff, in der Empfängerzeile oder in dem Text, der übermittelt würde. Du siehst sie im Überblick mit dem Hinweis „bitte selbst ansehen“.</div>'
-        . '<div style="margin:0 0 4px;color:#666;font-size:12px;">Trennung mit Komma; Groß-/Kleinschreibung egal; gesucht wird am Wortanfang („Krankmeld“ trifft „Krankmeldung“); „@firma.de“ oder eine Adresse sperrt einen Absender; „Betreff:wort“ gilt nur im Betreff.'
+        . 'im Absender, im Betreff, in der Empfängerzeile oder in dem Text, der übermittelt würde. Du siehst sie im Überblick mit dem Hinweis „bitte selbst ansehen“.<br>'
+        . '<strong>Betreff:Stichwort</strong> – mit diesem Zusatz wird eine Mail nur dann nicht übermittelt, wenn der Begriff im <u>Betreff</u> steht (z. B. „Betreff:intern“ sperrt „Intern: Budget“, aber nicht eine Mail, in deren Text irgendwo „intern“ vorkommt). Ohne „Betreff:“ gilt ein Stichwort überall: im Absender, Betreff, in der Empfängerzeile und im Text.</div>'
+        . '<div style="margin:0 0 4px;color:#666;font-size:12px;">Trennung mit Komma; Groß-/Kleinschreibung egal; gesucht wird am Wortanfang („Krankmeld“ trifft „Krankmeldung“); „@firma.de“ oder eine Adresse sperrt einen Absender.'
         . ($sp['aendern'] ? '' : ' Die Standardliste des Admins gilt immer; hier kannst du sie nur ergänzen.') . '</div>';
     if (!$sp['aendern']) $o .= '<div style="margin:0 0 4px;color:#888;font-size:12px;">Standardliste: ' . $h(implode(', ', $sp['standard'])) . '</div>';
     $o .= '<textarea name="woerter" rows="5" style="width:100%;max-width:100%;box-sizing:border-box;padding:4px 6px;">' . $h($text) . '</textarea>';
