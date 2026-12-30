@@ -627,23 +627,43 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
     return $o;
 }
 
-/** Einklappbarer Bereich: eigene Stichwortliste (keine Übermittlung an die KI), mit Zurücksetzen auf die Standardliste */
-function mail_ki_woerter_html(string $csrf, string $fq): string {
+/** Erklärung und Eingabefeld der Stichwortliste (Mails, die nicht an die KI gehen). Wird auf der Einwilligungsseite und im Überblick verwendet. */
+function mail_ki_woerter_felder(): string {
     $pdo = $GLOBALS['pdo'] ?? null; $u = $GLOBALS['current_user'] ?? null;
     if (!$pdo || !$u) return '';
     $h = fn($s) => htmlspecialchars((string)$s);
     $sp = mail_ki_sperre($pdo, (int)$u['member_id']);
     $text = $sp['aendern'] ? implode(', ', $sp['woerter']) : implode(', ', $sp['eigen'] ?? []);
-    $o = '<details style="margin-top:10px;font-size:13px;"><summary style="cursor:pointer;color:#555;">Stichwörter: Mails, die nicht an die KI gehen</summary>'
-        . '<div style="margin:6px 0 0;color:#555;">Kommt eines dieser Wörter im Absender, Betreff oder in dem Text vor, der an die KI gehen würde, wird die Mail <u>nicht</u> übermittelt; du siehst sie im Überblick mit dem Hinweis „bitte selbst ansehen“. '
-        . 'Trennung mit Komma; „@firma.de“ oder eine Adresse sperrt einen Absender; „Betreff:wort“ gilt nur im Betreff.'
+    $o = '<div style="margin:6px 0 4px;color:#333;"><strong>Stichwörter für die KI</strong> (nicht zu verwechseln mit dem Filter über der Mailliste, der Mails nur ausblendet): '
+        . 'Wenn du dich entscheidest, Mails durch eine KI auswerten zu lassen, werden Mails nicht an die KI übermittelt (und daher auch nicht zusammengefasst), die eins oder mehrere der folgenden Stichworte enthalten – '
+        . 'im Absender, im Betreff, in der Empfängerzeile oder in dem Text, der übermittelt würde. Du siehst sie im Überblick mit dem Hinweis „bitte selbst ansehen“.</div>'
+        . '<div style="margin:0 0 4px;color:#666;font-size:12px;">Trennung mit Komma; Groß-/Kleinschreibung egal; gesucht wird am Wortanfang („Krankmeld“ trifft „Krankmeldung“); „@firma.de“ oder eine Adresse sperrt einen Absender; „Betreff:wort“ gilt nur im Betreff.'
         . ($sp['aendern'] ? '' : ' Die Standardliste des Admins gilt immer; hier kannst du sie nur ergänzen.') . '</div>';
-    if (!$sp['aendern']) $o .= '<div style="margin:4px 0 0;color:#888;">Standardliste: ' . $h(implode(', ', $sp['standard'])) . '</div>';
-    $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:6px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_woerter">'
-        . '<textarea name="woerter" rows="5" style="width:100%;max-width:100%;box-sizing:border-box;padding:4px 6px;">' . $h($text) . '</textarea>'
+    if (!$sp['aendern']) $o .= '<div style="margin:0 0 4px;color:#888;font-size:12px;">Standardliste: ' . $h(implode(', ', $sp['standard'])) . '</div>';
+    $o .= '<textarea name="woerter" rows="5" style="width:100%;max-width:100%;box-sizing:border-box;padding:4px 6px;">' . $h($text) . '</textarea>';
+    return $o;
+}
+
+/** Eingegebene Stichwörter übernehmen, wenn sie vom aktuell wirksamen Stand abweichen (Einwilligungsseite) */
+function mail_ki_woerter_uebernehmen($pdo, int $mid, string $text): void {
+    $sp = mail_ki_sperre($pdo, $mid);
+    $neu = mail_ki_woerter_teilen($text);
+    $alt = $sp['aendern'] ? $sp['woerter'] : ($sp['eigen'] ?? []);
+    if ($neu == $alt) return;
+    mail_ki_sperre_eigen_speichern($pdo, $mid, $text);
+}
+
+/** Einklappbarer Bereich im Überblick: Stichwortliste ändern, mit Zurücksetzen auf die Standardliste */
+function mail_ki_woerter_html(string $csrf, string $fq): string {
+    $pdo = $GLOBALS['pdo'] ?? null; $u = $GLOBALS['current_user'] ?? null;
+    if (!$pdo || !$u) return '';
+    $h = fn($s) => htmlspecialchars((string)$s);
+    $sp = mail_ki_sperre($pdo, (int)$u['member_id']);
+    return '<details style="margin-top:10px;font-size:13px;"><summary style="cursor:pointer;color:#555;">Stichwörter: Mails, die nicht an die KI gehen</summary>'
+        . '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:6px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_woerter">'
+        . mail_ki_woerter_felder()
         . '<div style="margin-top:4px;"><button type="submit" class="btn" style="padding:3px 12px;font-size:12px;">Speichern</button> '
         . '<button type="submit" name="aktion" value="ki_woerter_std" class="btn secondary" style="padding:3px 12px;font-size:12px;"' . ($sp['eigen'] === null ? ' disabled' : '') . '>Standardliste wiederherstellen</button></div></form></details>';
-    return $o;
 }
 
 // ------------------------------------------------------------- Einwilligung
@@ -697,8 +717,10 @@ function mail_ki_einwilligung_html(string $csrf, string $modus, string $fq): str
         . '<li>Die Teilnahme ist freiwillig. Du kannst die Einwilligung jederzeit im Überblick widerrufen und deine gespeicherten Kurzfassungen löschen lassen. Das Auswerten verändert dein Postfach nicht.</li>'
         . '<li><strong>Deine Zustimmung gilt für deine eigenen Daten.</strong> Absender und andere Personen in deinen Mails sind Dritte; für sie stützt sich der Verein auf sein berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO) und hat dazu eine Interessenabwägung dokumentiert. Sie können der Verarbeitung ihrer Daten widersprechen (Art. 21 DSGVO), bitte an die Datenschutz-Stelle des Vereins.</li>'
         . '<li>Bitte nutze die Funktion nur für dein eigenes Mensa-Postfach und wähle sie nicht für Mails, die erkennbar vertraulich sind (z. B. Gesundheit, Rechtsstreit, Personalangelegenheiten). Mails, die dein Filter ausblendet (Absender oder Stichwort im Betreff), werden nicht an die KI übermittelt.</li></ul>';
+    $o .= '<div style="border-top:1px solid #eee;margin-top:8px;padding-top:6px;">Bevor es losgeht, lege fest, welche Mails <u>nicht</u> an die KI gehen sollen. Die vorgeschlagene Standardliste kannst du hier ansehen und ändern; sie gilt, sobald du zustimmst, und lässt sich später im Überblick jederzeit anpassen oder auf den Standard zurücksetzen.</div>';
     $o .= '<form method="post" action="?tab=mail' . $h($fq) . '"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_zustimmen">'
-        . '<label style="font-weight:normal;"><input type="checkbox" name="einwilligung" value="1" required> Ich willige ein, dass meine neuen Mails wie beschrieben mit Hilfe einer KI ausgewertet werden.</label>'
+        . mail_ki_woerter_felder()
+        . '<label style="font-weight:normal;display:block;margin-top:10px;"><input type="checkbox" name="einwilligung" value="1" required> Ich willige ein, dass meine neuen Mails wie beschrieben mit Hilfe einer KI ausgewertet werden, sofern sie keines der obigen Stichworte enthalten.</label>'
         . '<p style="margin:8px 0 0;"><button type="submit" class="btn" style="padding:6px 14px;">Zustimmen und Überblick erstellen</button></p></form></div>';
     return $o;
 }

@@ -44,10 +44,11 @@ if ($ue_mail_an):
         [$mh, $mp] = mail_imap_ziel();
         $mc = mail_client($pdo);
         if ($mc->verbinden($mh, $mp) && $mc->anmelden((string)$current_user['membership_number'], $ue_mpw)) {
+            if (($ue_mf['fm'] ?? '') === 'nur') $ue_mf['fm'] = 'off';   // „nur diese zeigen“ gibt es nicht mehr
             $mw = $ue_mf['fm'] === 'off' ? [] : array_values(array_filter(array_map('trim', explode(',', (string)$ue_mf['f'])), 'strlen'));
             $ue_gesamt = $mc->inbox_oeffnen();
-            if ($ue_ki_ok) $ue_ki = mail_ki_cache_sicht($pdo, $mc, $ue_gesamt, $current_user, $mw, $ue_mf['fm'] !== 'nur');   // nur Zwischenspeicher, kein KI-Aufruf
-            else $ue_mliste = $mc->letzte($ue_gesamt, $ue_mx, $mw, $ue_mf['fm'] !== 'nur', !empty($ue_mf['u']), !empty($ue_mf['b']));
+            if ($ue_ki_ok) $ue_ki = mail_ki_cache_sicht($pdo, $mc, $ue_gesamt, $current_user, $mw, true);   // nur Zwischenspeicher, kein KI-Aufruf
+            else $ue_mliste = $mc->letzte($ue_gesamt, $ue_mx, $mw, true, !empty($ue_mf['u']), !empty($ue_mf['b']));
             $mc->schliessen();
         } else { $ue_mfehler = $mc->fehler ?: 'Postfach nicht erreichbar.'; }
     }

@@ -27,8 +27,9 @@ $ml_x = max(5, min(100, (int)($_GET['x'] ?? 20)));
 $ml_uid = (int)($_GET['uid'] ?? 0);
 // Filter nach Absender und Betreff: Vorgabe blendet Mailinglisten und Fehlermeldungen aus (leeres Feld = kein Filter)
 $ml_filter = isset($_GET['f']) ? trim(preg_replace('/\s*[\r\n]+\s*/', ', ', (string)$_GET['f'])) : mail_standardfilter($pdo);
-$ml_fm = (string)($_GET['fm'] ?? 'aus'); if (!in_array($ml_fm, ['aus', 'nur', 'off'], true)) $ml_fm = 'aus';   // aus = ausblenden (Vorgabe), nur = nur diese zeigen, off = Filter aus
-$ml_ausblenden = ($ml_fm !== 'nur');
+$ml_fm = (string)($_GET['fm'] ?? 'aus'); if ($ml_fm === 'nur') $ml_fm = 'off';   // frühere Einstellung „nur diese zeigen“ gibt es nicht mehr
+if (!in_array($ml_fm, ['aus', 'off'], true)) $ml_fm = 'aus';   // aus = ausblenden (Vorgabe), off = Filter aus
+$ml_ausblenden = true;
 $ml_ungelesen = !empty($_GET['u']);
 $ml_unbeantwortet = !empty($_GET['b']);
 if (!empty($_GET['fs'])) mail_filter_speichern($pdo, $ml_fmid, $ml_filter, $ml_fm, $ml_ungelesen, $ml_unbeantwortet, $ml_x);   // Klick auf "Filtern": dauerhaft merken
@@ -60,7 +61,7 @@ if ($ml_pw !== null) {
             $ml_akt = (string)($_POST['aktion'] ?? '');
             if ($ml_ki_modus !== '' && hash_equals($ml_csrf, (string)($_POST['csrf'] ?? ''))) {
                 $ml_mid = (int)$current_user['member_id'];
-                if ($ml_akt === 'ki_zustimmen' && !empty($_POST['einwilligung'])) { mail_ki_einwilligung_geben($pdo, $ml_mid, $ml_ki_modus); $ml_akt = 'ki_ueberblick'; }
+                if ($ml_akt === 'ki_zustimmen' && !empty($_POST['einwilligung'])) { mail_ki_woerter_uebernehmen($pdo, $ml_mid, (string)($_POST['woerter'] ?? '')); mail_ki_einwilligung_geben($pdo, $ml_mid, $ml_ki_modus); $ml_akt = 'ki_ueberblick'; }
                 if ($ml_akt === 'ki_widerruf') {
                     mail_ki_einwilligung_widerrufen($pdo, $ml_mid, !empty($_POST['loeschen']));
                     $ml_ki_meldung = 'Die Einwilligung ist widerrufen' . (!empty($_POST['loeschen']) ? ' und die gespeicherten Kurzfassungen sind gelöscht.' : '.');
@@ -158,13 +159,14 @@ if ($ml_pw !== null) {
             Als gelesen gilt nur, was im Mailprogramm geöffnet wurde – das Öffnen hier in KONA markiert eine Mail nicht als gelesen.
         </p>
     </details>
+    <style>@media (min-width:700px){textarea.ml-filter{height:2.2em;min-height:0;resize:none;overflow:hidden;white-space:nowrap}}</style>
     <form method="get" style="margin:0 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px;">
         <input type="hidden" name="tab" value="mail">
         <input type="hidden" name="fs" value="1">
-        <label style="display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0;font-weight:normal;flex:1 1 100%;min-width:0;">Absender/Betreff enthält (mehrere mit Komma)
-            <textarea name="f" rows="2" placeholder="mehrere mit Komma" style="width:100%;max-width:100%;box-sizing:border-box;padding:4px 6px;margin:0;resize:vertical;font:inherit;"><?= htmlspecialchars($ml_filter) ?></textarea></label>
+        <label style="display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0;font-weight:normal;flex:1 1 100%;min-width:0;"><span><strong>Filter:</strong> Mails <u>ausblenden</u>, deren Absender oder Betreff eines dieser Wörter enthält (z. B. Rundmails, Newsletter, Ankündigungen; mehrere mit Komma). Das betrifft nur diese Liste und den Überblick, nicht die Stichwörter für die KI.</span>
+            <textarea name="f" class="ml-filter" rows="2" placeholder="mehrere mit Komma" style="width:100%;max-width:100%;box-sizing:border-box;padding:4px 6px;margin:0;resize:vertical;font:inherit;"><?= htmlspecialchars($ml_filter) ?></textarea></label>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;">Letzte <select name="x" onchange="this.form.submit()" style="width:auto;padding:3px;margin:0;"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails</label>
-        <select name="fm" style="width:auto;padding:3px;margin:0;"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="nur"<?= $ml_fm === 'nur' ? ' selected' : '' ?>>→ nur diese zeigen</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
+        <select name="fm" style="width:auto;padding:3px;margin:0;"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="u" value="1" style="width:auto;margin:0;"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="b" value="1" style="width:auto;margin:0;"<?= $ml_unbeantwortet ? ' checked' : '' ?>> nur unbeantwortete</label>
         <button type="submit" class="btn" style="padding:4px 12px;width:auto;">Filtern</button>

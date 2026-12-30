@@ -3,9 +3,11 @@
 Die **Stichwortliste** bestimmt, welche Mails **nicht** an den KI-Dienst übermittelt werden (keine Zusammenfassung, Hinweis „bitte selbst ansehen“).
 Geprüft wird alles, was übermittelt würde: Absender, Betreff, Empfängerzeile und der gesamte übermittelte Textauszug.
 
+**Die Liste steht vor der Freigabe:** Auf der Einwilligungsseite sieht und ändert jedes Mitglied die Stichwörter, bevor es zustimmt; sie gilt ab der Zustimmung, es geht also keine Mail unkontrolliert an die KI.
+
 Der Admin pflegt die **Standardliste** (Admin → Mails → KI-Stichwortliste). Jedes Mitglied sieht sie im Mail-Tab unter *Überblick → Stichwörter*, kann sie
 für sich ändern und mit **„Standardliste wiederherstellen“** per Klick zurückholen. Mit dem Haken *„Mitglieder dürfen die Liste für sich ändern“* (Admin) lässt sich einstellen,
-ob eigene Listen die Standardliste ersetzen (Vorgabe) oder sie nur ergänzen. Der Standardfilter („Rundmails und Ankündigungen ausblenden“) ist davon getrennt.
+ob eigene Listen die Standardliste ersetzen (Vorgabe) oder sie nur ergänzen. Der **Filter** über der Mailliste („Mails ausblenden, deren Absender oder Betreff … enthält“, z. B. Rundmails und Ankündigungen) ist davon getrennt: Er blendet Mails nur aus (Optionen „ausblenden“ und „Filter aus“); ausgeblendete Mails werden auch nicht an die KI übermittelt.
 
 ## Schreibweise
 
