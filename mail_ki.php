@@ -24,10 +24,21 @@ const MAIL_KI_MAX_MAILS = 50;      // so viele offene Mails zeigt der Überblick
 const MAIL_KI_MAX_NEU = 15;        // so viele neue Mails werden je Klick ausgewertet (der Rest beim nächsten Klick)
 const MAIL_KI_MAX_ZEICHEN = 1200;  // je Mail nur der Anfang des Textes
 const MAIL_KI_KL_VERSION = 2;      // Fassung der Einordnung: bei Änderung werden noch nicht bearbeitete Einträge neu eingeordnet
-const MAIL_KI_GESPERRT_KURZ = 'Nicht von der KI ausgewertet (Absender oder Stichwort ist gesperrt): bitte selbst ansehen.';
+const MAIL_KI_GESPERRT_KURZ = 'Nicht von der KI ausgewertet (gesperrt';   // Anfang des Kurztexts; dahinter folgt „: Grund) – bitte selbst ansehen.“
 
-/** Vorschlag für sensible Stichwörter (Admin kann die Liste ändern; leer = keine Stichwort-Sperre). Gesucht wird ohne Beachtung der Groß-/Kleinschreibung in Betreff und Textanfang. */
-const MAIL_KI_SPERRE_WOERTER_VORGABE = 'Krankmeldung, krank, Diagnose, Arztbrief, Attest, Klinik, Krankenhaus, Operation, Therapie, Schwerbehinder, Depression, Reha, Todesfall, Trauer, Beerdigung, '
+/**
+ * Vorschlag für sensible Stichwörter (Admin kann die Liste ändern; leer = keine Stichwort-Sperre).
+ * Gesucht wird in Betreff und Textanfang (erste 400 Zeichen), ohne Beachtung der Groß-/Kleinschreibung, am Wortanfang:
+ * „Krankmeld“ trifft „Krankmeldung“, aber nicht „Schrankmeldung“. Kurze Einträge (bis 4 Zeichen) müssen als ganzes Wort stehen.
+ * Bewusst knapp gehalten, damit normale Mails weiter ausgewertet werden; allgemeine Wörter wie „vertraulich“ (Mailfußzeilen!) fehlen absichtlich.
+ */
+const MAIL_KI_SPERRE_WOERTER_VORGABE = 'Krankmeldung, Arbeitsunfähigkeit, Diagnose, Arztbrief, Schwerbehinder, Depression, Todesfall, '
+    . 'Rechtsanwalt, Abmahnung, Mahnbescheid, Strafanzeige, Staatsanwalt, Unterlassungserklärung, Ausschlussverfahren, '
+    . 'Kündigung, Lohnabrechnung, Personalakte, '
+    . 'Kontoauszug, Kreditkarte, Zugangsdaten, Steuernummer, Personalausweis, Geburtsurkunde, Datenschutzvorfall';
+
+/** Frühere, zu breite Vorgabe (führte dazu, dass fast keine Mail mehr ausgewertet wurde): wird, falls unverändert gespeichert, durch die aktuelle Vorgabe ersetzt. */
+const MAIL_KI_SPERRE_WOERTER_ALT = 'Krankmeldung, krank, Diagnose, Arztbrief, Attest, Klinik, Krankenhaus, Operation, Therapie, Schwerbehinder, Depression, Reha, Todesfall, Trauer, Beerdigung, '
     . 'Anwalt, Rechtsanwalt, Klage, Abmahnung, Mahnbescheid, Strafanzeige, Staatsanwalt, Gericht, Unterlassungserklärung, Ausschlussverfahren, '
     . 'Kündigung, Bewerbung, Gehalt, Lohnabrechnung, Arbeitszeugnis, Personalakte, '
     . 'Kontoauszug, Kreditkarte, IBAN, Passwort, Zugangsdaten, PIN, TAN, Steuernummer, Personalausweis, Geburtsurkunde, '
@@ -45,7 +56,10 @@ function mail_ki_sperre($pdo): array {
         return (string)$vorgabe;
     };
     $teile = fn(string $t): array => array_values(array_unique(array_filter(array_map(fn($x) => mb_strtolower(trim($x)), preg_split('/[,;\n\r]+/', $t)), fn($x) => mb_strlen($x) >= 3)));
-    return ['absender' => $teile($lese('mail_ki_sperre_absender', '')), 'woerter' => $teile($lese('mail_ki_sperre_woerter', MAIL_KI_SPERRE_WOERTER_VORGABE))];
+    $woerter = $teile($lese('mail_ki_sperre_woerter', MAIL_KI_SPERRE_WOERTER_VORGABE));
+    $alt = $teile(MAIL_KI_SPERRE_WOERTER_ALT);
+    if (!array_diff($woerter, $alt) && !array_diff($alt, $woerter)) $woerter = $teile(MAIL_KI_SPERRE_WOERTER_VORGABE);   // unveränderte alte Vorgabe
+    return ['absender' => $teile($lese('mail_ki_sperre_absender', '')), 'woerter' => $woerter];
 }
 
 /** Grund (Text) oder '' : Mail darf nicht an die KI. $von = roher From-Header, $betreff, $text = Textanfang */
@@ -54,13 +68,16 @@ function mail_ki_gesperrt(array $sp, string $von, string $betreff, string $text 
         $adr = mb_strtolower($m[0]); $dom = mb_strtolower($m[1]);
         foreach ($sp['absender'] as $e) {
             $e = ltrim($e, '*');
-            if (strpos($e, '@') > 0) { if ($adr === $e) return 'Absender'; }
-            else { $d = ltrim($e, '@'); if ($dom === $d || substr($dom, -strlen($d) - 1) === '.' . $d) return 'Absender'; }
+            if (strpos($e, '@') > 0) { if ($adr === $e) return 'Absender ' . $e; }
+            else { $d = ltrim($e, '@'); if ($dom === $d || substr($dom, -strlen($d) - 1) === '.' . $d) return 'Absender ' . $e; }
         }
     }
     if ($sp['woerter']) {
-        $h = mb_strtolower($betreff . "\n" . $text);
-        foreach ($sp['woerter'] as $w) if (mb_strpos($h, $w) !== false) return 'Stichwort';
+        $h = $betreff . "\n" . mb_substr($text, 0, 400);
+        foreach ($sp['woerter'] as $w) {
+            $re = '/(?<![\p{L}\p{N}])' . preg_quote($w, '/') . (mb_strlen($w) <= 4 ? '(?![\p{L}\p{N}])' : '') . '/iu';
+            if (preg_match($re, $h)) return 'Stichwort „' . $w . '“';
+        }
     }
     return '';
 }
@@ -240,7 +257,7 @@ function mail_ki_demo_einordnen(array $m): array {
 function mail_ki_sortieren(array $zeilen, string $modus, ?array $sperre = null): array {
     $alle_keys = array_column($zeilen, 'msgkey');
     if ($modus === 'live') {   // gesperrte Mails (Stichwort in Betreff/Kurzfassung oder bereits als gesperrt abgelegt) werden nicht an die KI gegeben; sie kommen ans Ende
-        $zeilen = array_values(array_filter($zeilen, fn($z) => ($z['kurz'] ?? '') !== MAIL_KI_GESPERRT_KURZ
+        $zeilen = array_values(array_filter($zeilen, fn($z) => strncmp((string)($z['kurz'] ?? ''), MAIL_KI_GESPERRT_KURZ, strlen(MAIL_KI_GESPERRT_KURZ)) !== 0
             && ($sperre === null || mail_ki_gesperrt($sperre, '', (string)$z['betreff'], (string)($z['kurz'] ?? '')) === '')));
     }
     if (count($zeilen) < 2) return [array_merge(array_column($zeilen, 'msgkey'), array_diff($alle_keys, array_column($zeilen, 'msgkey'))), '', ''];
@@ -375,8 +392,9 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
             $roh = $c->roh((int)$m['uid']);
             $ml = $roh !== null ? mail_lesen($roh) : [];
             $t = (string)($ml['text'] ?? '');
-            if ($modus === 'live' && mail_ki_gesperrt($sperre, (string)$m['from'], (string)($m['subject'] ?? ''), mb_substr($t, 0, MAIL_KI_MAX_ZEICHEN)) !== '') {
-                $gesperrt[$key] = $m;   // nichts davon verlässt den Server
+            $grund = $modus === 'live' ? mail_ki_gesperrt($sperre, (string)$m['from'], (string)($m['subject'] ?? ''), mb_substr($t, 0, MAIL_KI_MAX_ZEICHEN)) : '';
+            if ($grund !== '') {
+                $gesperrt[$key] = $m + ['grund' => $grund];   // nichts davon verlässt den Server
                 continue;
             }
             $liste[] = ['von' => trim(preg_replace('/\s*<[^>]*>/', '', $m['from'])) ?: $m['from'], 'betreff' => $m['subject'] ?: '(ohne Betreff)',
@@ -389,8 +407,9 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
                 $von = trim(preg_replace('/\s*<[^>]*>/', '', (string)$m['from'])) ?: (string)$m['from'];
                 $ts = strtotime((string)($m['date'] ?? '')); $dt = $ts ? date('Y-m-d H:i:s', $ts) : null;
                 $bt = ($m['subject'] ?? '') ?: '(ohne Betreff)';
-                $insg->execute([$mid, $key, mb_substr($von, 0, 160), mb_substr($bt, 0, 255), $dt, MAIL_KI_GESPERRT_KURZ]);
-                $bekannt[$key] = ['msgkey' => $key, 'absender' => $von, 'betreff' => $bt, 'mail_datum' => $dt, 'klasse' => 'antwort', 'kurz' => MAIL_KI_GESPERRT_KURZ, 'versteckt' => 0, 'todo_id' => null];
+                $kz = MAIL_KI_GESPERRT_KURZ . ': ' . $m['grund'] . ') – bitte selbst ansehen.';
+                $insg->execute([$mid, $key, mb_substr($von, 0, 160), mb_substr($bt, 0, 255), $dt, $kz]);
+                $bekannt[$key] = ['msgkey' => $key, 'absender' => $von, 'betreff' => $bt, 'mail_datum' => $dt, 'klasse' => 'antwort', 'kurz' => $kz, 'versteckt' => 0, 'todo_id' => null];
             }
         }
         if (!$liste) { $fehler = ''; $ein = []; }

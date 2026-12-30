@@ -2131,6 +2131,8 @@ if (isset($_POST['save_mail_config'])) {
         $sp_bereinigt = fn($t) => trim(preg_replace('/\s*[,;\r\n]+\s*/', ', ', trim((string)$t)), ', ');
         $sp_up->execute(['mail_ki_sperre_absender', $sp_bereinigt($_POST['mail_ki_sperre_absender'] ?? ''), 'Mails: KI-Sperrliste Absender (Adresse, @domain)']);
         $sp_up->execute(['mail_ki_sperre_woerter', !empty($_POST['mail_ki_sperre_vorgabe']) ? MAIL_KI_SPERRE_WOERTER_VORGABE : $sp_bereinigt($_POST['mail_ki_sperre_woerter'] ?? ''), 'Mails: KI-Sperrliste sensible Stichwörter']);
+        // gesperrt abgelegte Mails nach Listenänderung neu prüfen lassen (nicht die versteckten oder in ToDos übernommenen)
+        $pdo->exec("DELETE FROM svmail_ki WHERE kurz LIKE 'Nicht von der KI ausgewertet (gesperrt%' AND versteckt = 0 AND todo_id IS NULL");
         $success_message = 'Einstellungen für Mails gespeichert.';
     } catch (PDOException $e) {
         $error_message = "Fehler beim Speichern: " . $e->getMessage();
