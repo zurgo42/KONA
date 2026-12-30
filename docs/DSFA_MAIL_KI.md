@@ -32,7 +32,7 @@ Ehrenamtliche Aktive sollen ihre Vereinspost im Mensa-Postfach zuverlässig bear
 1. Das Mitglied hat in KONA dem Abruf seines Postfachs zugestimmt (Einwilligung „lesen“) und separat der KI-Nutzung.
 2. KONA liest Kopfzeilen per IMAP (verschlüsselte Verbindung) mit den Zugangsdaten des Mitglieds (das Passwort liegt nur verschlüsselt, der Schlüssel im Browser-Cookie des Mitglieds).
 3. Auf Klick („Jetzt einordnen“) werden **neue** Mails (höchstens 15 je Klick) ausgewertet.
-3a. **Sperrlisten:** Vorher prüft KONA jede Mail gegen zwei vom Admin gepflegte Listen (Admin → Mails → KI-Sperrlisten): *gesperrte Absender* (Adresse, `@domain` oder Domain, Subdomains eingeschlossen) und *sensible Stichwörter* (Suche am Wortanfang, Groß-/Kleinschreibung egal; gesucht in Betreff und den ersten 400 Zeichen des Textes). Die ausgelieferte Vorschlagsliste ist bewusst knapp gehalten (damit normale Mails weiter ausgewertet werden; allgemeine Wörter wie „vertraulich“ stehen nicht darin) und deckt Gesundheit und Trauer, Recht, Personal, Finanzen und Identitätsdaten sowie Vertraulichkeitsvermerke ab und kann vom Admin geändert werden. Trifft ein Eintrag zu, wird die Mail **nicht** an die KI übermittelt, sondern im Überblick mit dem Hinweis „Nicht von der KI ausgewertet … bitte selbst ansehen“ unter „Handlungsbedarf“ gezeigt; sie wird auch beim Sortieren nach Bedeutung nicht an die KI gegeben.
+3a. **Stichwortliste:** Vorher prüft KONA jede Mail gegen eine Liste sensibler Stichwörter, die der Admin pflegt (Admin → Mails → KI-Stichwortliste) und die jedes Mitglied für sich ändern oder per Klick auf die Standardliste zurücksetzen kann (Admin-Schalter: Ändern erlaubt oder nur Ergänzen). Geprüft wird **alles, was übermittelt würde**: Absender, Betreff, Empfängerzeile und der gesamte übermittelte Textauszug. Einträge können Wörter (Wortanfang, Groß-/Kleinschreibung egal), Absenderadressen oder Domains (`@firma.de`, mit Subdomains) sein; `Betreff:wort` gilt nur im Betreff. Fest vorgesehen sind „vertraulich“, „intern“ und „persönlich“ im Betreff. Die Standardliste ist bewusst knapp (Gesundheit, Personal, Finanzen/Identität; Vorschläge und Schreibweise in `docs/MAIL_KI_STICHWOERTER.md`). Trifft ein Eintrag zu, wird die Mail **nicht** an die KI übermittelt, sondern im Überblick mit dem auslösenden Eintrag und dem Hinweis „bitte selbst ansehen“ gezeigt; sie wird auch beim Sortieren nach Bedeutung nicht an die KI gegeben.
 4. KONA ersetzt Namen und Mailadressen durch Platzhalter (`[P1]`, `[M1]` …) und sendet je Mail Absender, Betreff, Empfängerzeile und die ersten 1200 Zeichen des Textes per HTTPS an den KI-Anbieter.
 5. Die Antwort (Klasse, Kurzfassung) wird zurückübersetzt und in KONA gespeichert: Absender, Betreff, Datum, Kurzfassung (Tabelle `svmail_ki`). Der Mailtext wird nicht gespeichert.
 6. Löschung: nach 45 Tagen bzw. wenn die Mail aus der Liste verschwindet (ausgenommen Mails mit angelegtem ToDo, solange es offen ist); sofort bei Widerruf der Einwilligung.
@@ -40,7 +40,7 @@ Ehrenamtliche Aktive sollen ihre Vereinspost im Mensa-Postfach zuverlässig bear
 ### 1.3 Daten und Betroffene
 - **Postfachinhaber (Mitglieder):** Zugangsdaten (verschlüsselt, nicht an den KI-Anbieter), Inhalte der eigenen Mails.
 - **Dritte** (Absender, Cc-Empfänger, in Mails genannte Personen): Name, Mailadresse (pseudonymisiert), Inhalt der Textanfänge; je nach Mail ggf. besondere Kategorien.
-- **Nicht** übermittelt: Anhänge, vollständige Texte, Passwörter, KONA-Stammdaten außer Namen für die Pseudonymisierung (bleiben auf dem Server), außerdem alle Mails, auf die die Sperrlisten zutreffen (gesperrte Absender, sensible Stichwörter).
+- **Nicht** übermittelt: Anhänge, vollständige Texte, Passwörter, KONA-Stammdaten außer Namen für die Pseudonymisierung (bleiben auf dem Server), außerdem alle Mails, auf die die Stichwortliste zutrifft (sensible Stichwörter, gesperrte Absender).
 
 ### 1.4 Beteiligte und Empfänger
 - Verein (Verantwortlicher), Betreiber des KONA-Servers `[Hoster, Standort, AVV]`.
@@ -60,7 +60,7 @@ Webanwendung KONA (PHP/MySQL) auf `[Server]`. KI-Zugang über `MAIL_KI_*` in der
 ## 2. Notwendigkeit und Verhältnismäßigkeit (lit. b)
 
 - **Zweckbindung:** Auswertung ausschließlich zur Postfachbearbeitung der/des Mitglieds; keine Weitergabe an andere Mitglieder, keine Auswertung durch den Verein (der Verein sieht nur Zählungen, keine Mailinhalte).
-- **Datenminimierung:** Auswahl auf Kopfzeilen und Textanfang (1200 Zeichen), höchstens 15 Mails je Klick, Pseudonymisierung, kein Speichern der Inhalte, Filter und **Sperrlisten (Absender, sensible Stichwörter, vom Admin gepflegt)** schließen Mails von der Übermittlung aus, bereits Ausgewertetes wird nicht erneut übermittelt. Die Stichwort-Sperre mindert insbesondere das Risiko, dass Gesundheits-, Rechts-, Personal- oder Finanzmails (Art. 9 und vergleichbar sensible Inhalte) beim Anbieter landen; Dritte können über die Absender-Sperre einzeln ausgenommen werden.
+- **Datenminimierung:** Auswahl auf Kopfzeilen und Textanfang (1200 Zeichen), höchstens 15 Mails je Klick, Pseudonymisierung, kein Speichern der Inhalte, Filter und die **Stichwortliste (Wörter, Absender, Betreff-Regel; Admin pflegt die Standardliste, Mitglieder können sie anpassen)** schließen Mails von der Übermittlung aus, bereits Ausgewertetes wird nicht erneut übermittelt. Die Stichwort-Sperre mindert insbesondere das Risiko, dass Gesundheits-, Rechts-, Personal- oder Finanzmails (Art. 9 und vergleichbar sensible Inhalte) beim Anbieter landen; Dritte können über die Absender-Sperre einzeln ausgenommen werden.
 - **Speicherbegrenzung:** 45 Tage, Löschung bei Widerruf.
 - **Transparenz:** Einwilligungstext nennt Anbieter, Modell, Standort, Pseudonymisierung samt Grenzen und die Rolle der Dritten. `[Datenschutzerklärung ergänzt: ja/nein]`
 - **Betroffenenrechte:** Auskunft über die gespeicherten Kurzfassungen über die KONA-Datenauskunft (Art. 15); Löschung/Widerruf selbst auslösbar; Widerspruch Dritter über `[Kontaktstelle]`.
@@ -77,7 +77,7 @@ Skala: Eintrittswahrscheinlichkeit (gering/mittel/hoch) × Schwere (gering/mitte
 | R1 | Unbefugter Zugriff auf Mailinhalte bei der Übermittlung | gering | hoch | HTTPS mit Zertifikatsprüfung; direkte Verbindung Server–Anbieter | gering |
 | R2 | Verwendung der Inhalte durch den Anbieter für eigene Zwecke/Training | gering `[vertraglich]` | mittel | AVV, Nicht-Training-Zusage, Pseudonymisierung | gering–mittel `[AVV prüfen]` |
 | R3 | Re-Identifizierung trotz Pseudonymisierung (Namen im Freitext, Signaturen, Kontext) | mittel | mittel | Platzhalter für Kopfzeilen, Mitglieder, Adressen; Kürzung auf 1200 Zeichen | mittel (nicht beseitigt) |
-| R4 | Verarbeitung besonderer Kategorien (Gesundheit u. Ä.) ohne Grundlage | gering–mittel | hoch | Hinweistext, Filter, Stichwort-Sperrliste (Gesundheit, Recht, Personal …), keine gezielte Verarbeitung, nur Textanfang | gering–mittel `[bewerten]` |
+| R4 | Verarbeitung besonderer Kategorien (Gesundheit u. Ä.) ohne Grundlage | gering–mittel | hoch | Hinweistext, Filter, Stichwortliste (Gesundheit, Personal, Finanzen; Betreff „vertraulich/intern/persönlich“), keine gezielte Verarbeitung, nur Textanfang | gering–mittel `[bewerten]` |
 | R5 | Drittlandübermittlung (Zugriff US-Behörden) | gering–mittel | mittel | `[DPF/SCC]`, Pseudonymisierung; EU-Anbieter möglich | `[bewerten]` |
 | R6 | Fehleinordnung (wichtige Mail als „Info“) → Nachteile für Absender/Mitglied | mittel | gering–mittel | Hinweis „kann Fehler enthalten“; Mails bleiben im Postfach; „Info“-Gruppe einsehbar | gering |
 | R7 | Missbrauch der Funktion durch Dritte mit Zugang zum Mitgliedskonto | gering | hoch | Einwilligung, Rechtevergabe, Mailpasswort nur verschlüsselt, Abmeldung löscht Schlüssel, Sendebegrenzung | gering |
@@ -89,15 +89,15 @@ Skala: Eintrittswahrscheinlichkeit (gering/mittel/hoch) × Schwere (gering/mitte
 
 ## 4. Abhilfemaßnahmen (lit. d)
 
-**Bereits umgesetzt:** Einwilligung je Zweck (lesen/KI) mit Widerruf; Auswertung nur auf Klick; Kürzung und Minimierung; Pseudonymisierung; HTTPS; verschlüsselte Zugangsdaten; Löschfristen; Rechtevergabe; Hinweistexte; Datenauskunft; Filter vor Übermittlung; Sperrlisten für Absender und sensible Stichwörter (Admin pflegt).
+**Bereits umgesetzt:** Einwilligung je Zweck (lesen/KI) mit Widerruf; Auswertung nur auf Klick; Kürzung und Minimierung; Pseudonymisierung; HTTPS; verschlüsselte Zugangsdaten; Löschfristen; Rechtevergabe; Hinweistexte; Datenauskunft; Filter vor Übermittlung; Stichwortliste (Admin pflegt die Standardliste, Mitglieder passen sie an).
 
 **Empfohlen / offen:**
 - [ ] AVV mit dem Anbieter abschließen/bestätigen (Art. 28), Nicht-Training und Aufbewahrungsfrist schriftlich festhalten
 - [ ] Grundlage für die Drittlandübermittlung dokumentieren; Alternative EU-Anbieter oder lokales Modell prüfen
 - [ ] Datenschutzerklärung und Verarbeitungsverzeichnis (Art. 30) ergänzen
-- [ ] Widerspruchsstelle benennen; Einträge Dritter, die nicht ausgewertet werden wollen, in die Sperrliste aufnehmen
-- [x] **Sperrliste für Absender/Domains** (Admin → Mails → KI-Sperrlisten): Mails dieser Absender werden nicht an die KI übermittelt und im Überblick als „bitte selbst ansehen“ gezeigt
-- [x] **Sensible Stichwörter** (Vorschlagsliste zu Gesundheit, Recht, Personal, Finanzen, Vertraulichkeit; vom Admin änderbar): Treffer in Betreff oder Textanfang verhindern die Übermittlung `[Liste fachlich prüfen und ergänzen]`
+- [ ] Widerspruchsstelle benennen; Einträge Dritter, die nicht ausgewertet werden wollen, in die Stichwortliste aufnehmen (Adresse oder `@domain`)
+- [x] **Stichwortliste** (Admin → Mails → KI-Stichwortliste; Wörter, Absenderadressen/Domains, `Betreff:`-Regel; Standardliste vom Admin gepflegt, per Klick wiederherstellbar): Treffer in Absender, Betreff, Empfängerzeile oder übermitteltem Text verhindern die Übermittlung `[Liste fachlich prüfen und ergänzen]`
+- [ ] **Entscheidung:** Dürfen Mitglieder die Standardliste verkürzen (Vorgabe) oder nur ergänzen? Wenn die Stichwortliste als Schutz Dritter tragend sein soll, „nur ergänzen“ wählen (Admin → Mails). Entscheidung und Begründung dokumentieren: `[…]`
 - [ ] Optional: Pseudonymisierung erweitern (weitere Namenslisten, Signaturen)
 - [ ] Nutzerinformation: Hinweis, die Funktion nicht für vertrauliche Mails zu nutzen (im Einwilligungstext enthalten)
 - [ ] Prüfung Fernmeldegeheimnis/TDDDG, falls der Verein Anbieter des Postfachs ist

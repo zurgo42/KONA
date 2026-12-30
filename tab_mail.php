@@ -64,11 +64,13 @@ if ($ml_pw !== null) {
                 if ($ml_akt === 'ki_widerruf') {
                     mail_ki_einwilligung_widerrufen($pdo, $ml_mid, !empty($_POST['loeschen']));
                     $ml_ki_meldung = 'Die Einwilligung ist widerrufen' . (!empty($_POST['loeschen']) ? ' und die gespeicherten Kurzfassungen sind gelöscht.' : '.');
-                } elseif (in_array($ml_akt, ['ki_ueberblick', 'ki_uebernehmen', 'ki_zustimmen'], true)) {
+                } elseif (in_array($ml_akt, ['ki_ueberblick', 'ki_uebernehmen', 'ki_zustimmen', 'ki_woerter', 'ki_woerter_std'], true)) {
                     if (!mail_ki_einwilligung_ok($pdo, $ml_mid)) {
                         $ml_ki_einw = true;
                     } else {
                         if ($ml_akt === 'ki_uebernehmen') $ml_ki_meldung = mail_ki_aktion($pdo, $current_user, $_POST);
+                        if ($ml_akt === 'ki_woerter') { mail_ki_sperre_eigen_speichern($pdo, $ml_mid, (string)($_POST['woerter'] ?? '')); $ml_ki_meldung = 'Deine Stichwörter sind gespeichert; bereits gesperrte Mails werden neu geprüft.'; }
+                        if ($ml_akt === 'ki_woerter_std') { mail_ki_sperre_eigen_loeschen($pdo, $ml_mid); $ml_ki_meldung = 'Es gilt wieder die Standardliste.'; }
                         $ml_ki_sort = !empty($_POST['sortieren']);
                         $ml_ki = mail_ki_ueberblick($pdo, $c, $current_user, $ml_woerter, $ml_ausblenden, $ml_ki_modus, $ml_ki_sort);
                     }

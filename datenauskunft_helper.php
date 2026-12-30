@@ -13,7 +13,7 @@ function da_tabellenname(string $t): string {
     static $n = [
         'svmembers' => 'Stammdaten (Mitglied in KONA)', 'berechtigte' => 'Stammdaten (Berechtigtenliste)',
         'svtodos' => 'ToDos / Aufgaben', 'svabsences' => 'Abwesenheiten', 'svnotifications' => 'Benachrichtigungen',
-        'svnotification_prefs' => 'Einstellungen zu Benachrichtigungen', 'svmail_notifications' => 'Benachrichtigungen per Mail',
+        'svnotification_prefs' => 'Einstellungen zu Benachrichtigungen', 'svmail_ki_woerter' => 'Eigene Stichwortliste für die Mail-KI', 'svmail_notifications' => 'Benachrichtigungen per Mail',
         'svagenda_comments' => 'Kommentare zu Tagesordnungspunkten', 'svagenda_live_comments' => 'Live-Kommentare in Sitzungen',
         'svagenda_post_comments' => 'Nachträgliche Kommentare zu Tagesordnungspunkten', 'svagenda_personal_notes' => 'Persönliche Notizen',
         'svagenda_items' => 'Tagesordnungspunkte (erstellt / als Referent)', 'svagenda_attachments' => 'Hochgeladene Anhänge',
