@@ -2125,14 +2125,13 @@ if (isset($_POST['save_mail_config'])) {
                        VALUES ('mail_demo', ?, 'boolean', 'Mails: Demo-Postfach mit Beispielmails', 'mail')
                        ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")
             ->execute([!empty($_POST['mail_demo']) ? '1' : '0']);
-        // KI-Sperrlisten (Absender, sensible Stichwörter)
+        // KI-Stichwortliste (Standard) und Erlaubnis zur persönlichen Änderung
         require_once __DIR__ . '/mail_ki.php';
-        $sp_up = $pdo->prepare("INSERT INTO svconfig (config_key, config_value, config_type, description, category) VALUES (?, ?, 'text', ?, 'mail') ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)");
-        $sp_bereinigt = fn($t) => trim(preg_replace('/\s*[,;\r\n]+\s*/', ', ', trim((string)$t)), ', ');
-        $sp_up->execute(['mail_ki_sperre_absender', $sp_bereinigt($_POST['mail_ki_sperre_absender'] ?? ''), 'Mails: KI-Sperrliste Absender (Adresse, @domain)']);
-        $sp_up->execute(['mail_ki_sperre_woerter', !empty($_POST['mail_ki_sperre_vorgabe']) ? MAIL_KI_SPERRE_WOERTER_VORGABE : $sp_bereinigt($_POST['mail_ki_sperre_woerter'] ?? ''), 'Mails: KI-Sperrliste sensible Stichwörter']);
-        // gesperrt abgelegte Mails nach Listenänderung neu prüfen lassen (nicht die versteckten oder in ToDos übernommenen)
-        $pdo->exec("DELETE FROM svmail_ki WHERE kurz LIKE 'Nicht von der KI ausgewertet (gesperrt%' AND versteckt = 0 AND todo_id IS NULL");
+        $sp_bereinigt = fn($t) => implode(', ', mail_ki_woerter_teilen((string)$t));
+        mail_ki_config_setzen($pdo, 'mail_ki_sperre_woerter', !empty($_POST['mail_ki_sperre_vorgabe']) ? $sp_bereinigt(MAIL_KI_SPERRE_WOERTER_VORGABE) : $sp_bereinigt($_POST['mail_ki_sperre_woerter'] ?? ''), 'Mails: KI-Stichwortliste (Standard)');
+        mail_ki_config_setzen($pdo, 'mail_ki_sperre_version', MAIL_KI_SPERRE_VERSION, 'Mails: Stand der KI-Stichwortvorgabe');
+        mail_ki_config_setzen($pdo, 'mail_ki_sperre_pers_aendern', !empty($_POST['mail_ki_sperre_pers_aendern']) ? '1' : '0', 'Mails: Mitglieder dürfen die Stichwortliste für sich ändern (1) oder nur ergänzen (0)');
+        mail_ki_gesperrte_neu_pruefen($pdo);   // gesperrt abgelegte Mails nach Listenänderung neu prüfen lassen
         $success_message = 'Einstellungen für Mails gespeichert.';
     } catch (PDOException $e) {
         $error_message = "Fehler beim Speichern: " . $e->getMessage();

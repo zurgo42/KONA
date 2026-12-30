@@ -1294,14 +1294,17 @@ body.dark-mode .init-danger-list {
                 </label>
                 <?php require_once __DIR__ . '/mail_ki.php'; $ki_sp = mail_ki_sperre($pdo); ?>
                 <div style="border-top:1px solid #ddd;padding-top:10px;">
-                    <strong>KI-Sperrlisten</strong> (Datenschutz): Mails, auf die ein Eintrag zutrifft, werden <u>nicht</u> an den KI-Dienst übermittelt. Sie erscheinen im Überblick mit dem Hinweis „bitte selbst ansehen“.
+                    <strong>KI-Stichwortliste</strong> (Datenschutz): Trifft ein Eintrag auf Absender, Betreff, Empfängerzeile oder den Text zu, der an den KI-Dienst gehen würde, wird die Mail <u>nicht</u> übermittelt. Sie erscheint im Überblick mit dem Hinweis „bitte selbst ansehen“.
+                    (Der Standardfilter oben blendet dagegen Rundmails und Ankündigungen von vornherein aus der Liste aus.)
                 </div>
-                <label>Gesperrte Absender (eine Adresse, <code>@domain.de</code> oder <code>domain.de</code> je Eintrag; Trennung mit Komma oder Zeilenumbruch)<br>
-                    <textarea name="mail_ki_sperre_absender" rows="3" style="width:100%;padding:6px;" placeholder="z. B. anwalt@kanzlei.de, @krankenkasse.de"><?= htmlspecialchars(implode(', ', $ki_sp['absender'])) ?></textarea>
+                <label>Standardliste (Komma oder Zeilenumbruch)<br>
+                    <textarea name="mail_ki_sperre_woerter" rows="7" style="width:100%;padding:6px;"><?= htmlspecialchars(implode(', ', $ki_sp['standard'])) ?></textarea>
+                    <small style="color:#888;">Groß-/Kleinschreibung egal. Gesucht wird am Wortanfang („Krankmeld“ trifft „Krankmeldung“); Einträge bis 4 Zeichen nur als ganzes Wort. Adresse oder <code>@firma.de</code> sperrt einen Absender (mit Subdomains). <code>Betreff:wort</code> gilt nur im Betreff (ganzes Wort, auch „interne“). Wenige, gezielte Begriffe wählen: je allgemeiner, desto weniger Mails werden ausgewertet. Weitere Vorschläge: docs/MAIL_KI_STICHWOERTER.md.
+                    <label style="display:inline;"><input type="checkbox" name="mail_ki_sperre_vorgabe" value="1"> Vorgabeliste wiederherstellen (überschreibt die Liste oben)</label></small>
                 </label>
-                <label>Sensible Stichwörter (kommen sie im Betreff oder in den ersten 400 Zeichen vor, geht die Mail nicht an die KI; Groß-/Kleinschreibung egal; gesucht wird am Wortanfang: „Krankmeld“ trifft „Krankmeldung“; Einträge bis 4 Zeichen nur als ganzes Wort. Wenige, gezielte Begriffe wählen: je allgemeiner das Wort, desto weniger Mails werden ausgewertet)<br>
-                    <textarea name="mail_ki_sperre_woerter" rows="7" style="width:100%;padding:6px;"><?= htmlspecialchars(implode(', ', $ki_sp['woerter'])) ?></textarea>
-                    <small style="color:#888;">Leer lassen = keine Stichwort-Sperre. <label style="display:inline;"><input type="checkbox" name="mail_ki_sperre_vorgabe" value="1"> Vorgabeliste wiederherstellen (überschreibt die Liste oben)</label></small>
+                <label style="display:flex;gap:8px;align-items:flex-start;">
+                    <input type="checkbox" name="mail_ki_sperre_pers_aendern" value="1"<?= $ki_sp['aendern'] ? ' checked' : '' ?>>
+                    <span>Mitglieder dürfen die Liste für sich ändern (Mail-Tab → Überblick → „Stichwörter“; mit Knopf „Standardliste wiederherstellen“). Ohne Haken gilt die Standardliste immer, eigene Einträge ergänzen sie nur.</span>
                 </label>
                 <label style="display:flex;gap:8px;align-items:flex-start;">
                     <input type="checkbox" name="mail_demo" value="1"<?= mail_demo_aktiv($pdo) ? ' checked' : '' ?>>

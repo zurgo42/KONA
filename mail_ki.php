@@ -27,57 +27,131 @@ const MAIL_KI_KL_VERSION = 2;      // Fassung der Einordnung: bei Änderung werd
 const MAIL_KI_GESPERRT_KURZ = 'Nicht von der KI ausgewertet (gesperrt';   // Anfang des Kurztexts; dahinter folgt „: Grund) – bitte selbst ansehen.“
 
 /**
- * Vorschlag für sensible Stichwörter (Admin kann die Liste ändern; leer = keine Stichwort-Sperre).
- * Gesucht wird in Betreff und Textanfang (erste 400 Zeichen), ohne Beachtung der Groß-/Kleinschreibung, am Wortanfang:
- * „Krankmeld“ trifft „Krankmeldung“, aber nicht „Schrankmeldung“. Kurze Einträge (bis 4 Zeichen) müssen als ganzes Wort stehen.
- * Bewusst knapp gehalten, damit normale Mails weiter ausgewertet werden; allgemeine Wörter wie „vertraulich“ (Mailfußzeilen!) fehlen absichtlich.
+ * Vorschlag für die Stichwortliste (Admin pflegt sie unter Admin → Mails; jedes Mitglied kann sie für sich ändern oder per Klick
+ * auf diesen Stand zurücksetzen, sofern der Admin das erlaubt). Trifft ein Eintrag auf Absender, Betreff, Empfängerzeile oder den
+ * Text zu, der an die KI gehen würde, wird die Mail nicht übermittelt (keine Zusammenfassung).
+ * Schreibweise: Groß-/Kleinschreibung egal; gesucht wird am Wortanfang („Krankmeld“ trifft „Krankmeldung“), Einträge bis 4 Zeichen nur als ganzes Wort;
+ * „@firma.de“ oder eine Adresse trifft den Absender (Subdomains eingeschlossen); „Betreff:wort“ gilt nur im Betreff (als ganzes Wort, auch „interne“, „persönliche“).
+ * Weitere Vorschläge zum Wiederholen stehen in docs/MAIL_KI_STICHWOERTER.md.
  */
-const MAIL_KI_SPERRE_WOERTER_VORGABE = 'Krankmeldung, Arbeitsunfähigkeit, Diagnose, Arztbrief, Schwerbehinder, Depression, Todesfall, '
-    . 'Rechtsanwalt, Abmahnung, Mahnbescheid, Strafanzeige, Staatsanwalt, Unterlassungserklärung, Ausschlussverfahren, '
+const MAIL_KI_SPERRE_WOERTER_VORGABE = 'Betreff:vertraulich, Betreff:intern, Betreff:persönlich, '
+    . 'Krankmeldung, Arbeitsunfähigkeit, Diagnose, Arztbrief, Schwerbehinder, Depression, Todesfall, '
     . 'Kündigung, Lohnabrechnung, Personalakte, '
     . 'Kontoauszug, Kreditkarte, Zugangsdaten, Steuernummer, Personalausweis, Geburtsurkunde, Datenschutzvorfall';
+const MAIL_KI_SPERRE_VERSION = '3';   // bei neuer Vorgabe erhöhen, die die gespeicherte Liste überschreiben soll
 
-/** Frühere, zu breite Vorgabe (führte dazu, dass fast keine Mail mehr ausgewertet wurde): wird, falls unverändert gespeichert, durch die aktuelle Vorgabe ersetzt. */
-const MAIL_KI_SPERRE_WOERTER_ALT = 'Krankmeldung, krank, Diagnose, Arztbrief, Attest, Klinik, Krankenhaus, Operation, Therapie, Schwerbehinder, Depression, Reha, Todesfall, Trauer, Beerdigung, '
-    . 'Anwalt, Rechtsanwalt, Klage, Abmahnung, Mahnbescheid, Strafanzeige, Staatsanwalt, Gericht, Unterlassungserklärung, Ausschlussverfahren, '
-    . 'Kündigung, Bewerbung, Gehalt, Lohnabrechnung, Arbeitszeugnis, Personalakte, '
-    . 'Kontoauszug, Kreditkarte, IBAN, Passwort, Zugangsdaten, PIN, TAN, Steuernummer, Personalausweis, Geburtsurkunde, '
-    . 'vertraulich, nicht weitergeben, Datenschutzvorfall, Testergebnis';
-
-/** Gespeicherte Sperrlisten: ['absender' => [...], 'woerter' => [...]] (Absender: Adresse, @domain oder domain; Admin → Mails) */
-function mail_ki_sperre($pdo): array {
-    $lese = function (string $key, ?string $vorgabe) use ($pdo): string {
-        try {
-            $st = $pdo->prepare("SELECT config_value FROM svconfig WHERE config_key = ?");
-            $st->execute([$key]);
-            $v = $st->fetchColumn();
-            if ($v !== false) return (string)$v;   // auch leer = bewusst keine Liste
-        } catch (Throwable $e) {}
-        return (string)$vorgabe;
-    };
-    $teile = fn(string $t): array => array_values(array_unique(array_filter(array_map(fn($x) => mb_strtolower(trim($x)), preg_split('/[,;\n\r]+/', $t)), fn($x) => mb_strlen($x) >= 3)));
-    $woerter = $teile($lese('mail_ki_sperre_woerter', MAIL_KI_SPERRE_WOERTER_VORGABE));
-    $alt = $teile(MAIL_KI_SPERRE_WOERTER_ALT);
-    if (!array_diff($woerter, $alt) && !array_diff($alt, $woerter)) $woerter = $teile(MAIL_KI_SPERRE_WOERTER_VORGABE);   // unveränderte alte Vorgabe
-    return ['absender' => $teile($lese('mail_ki_sperre_absender', '')), 'woerter' => $woerter];
+/** Liste aus Text (Komma, Semikolon, Zeilenumbruch) zu Einträgen: getrimmt, ohne Dubletten, mindestens 3 Zeichen. */
+function mail_ki_woerter_teilen(string $t): array {
+    return array_values(array_unique(array_filter(array_map('trim', preg_split('/[,;\n\r]+/', $t)), fn($x) => mb_strlen($x) >= 3)));
 }
 
-/** Grund (Text) oder '' : Mail darf nicht an die KI. $von = roher From-Header, $betreff, $text = Textanfang */
-function mail_ki_gesperrt(array $sp, string $von, string $betreff, string $text = ''): string {
-    if ($sp['absender'] && preg_match('/[\w.+\'-]+@([\w-]+(?:\.[\w-]+)+)/u', $von, $m)) {
-        $adr = mb_strtolower($m[0]); $dom = mb_strtolower($m[1]);
-        foreach ($sp['absender'] as $e) {
-            $e = ltrim($e, '*');
-            if (strpos($e, '@') > 0) { if ($adr === $e) return 'Absender ' . $e; }
-            else { $d = ltrim($e, '@'); if ($dom === $d || substr($dom, -strlen($d) - 1) === '.' . $d) return 'Absender ' . $e; }
-        }
+/** Eigene Tabelle für die persönlichen Stichwortlisten der Mitglieder (Datenauskunft findet sie über member_id) */
+function mail_ki_woerter_tabelle($pdo): void {
+    static $ok = false;
+    if ($ok) return;
+    $pdo->exec("CREATE TABLE IF NOT EXISTS svmail_ki_woerter (
+        member_id INT NOT NULL PRIMARY KEY,
+        woerter TEXT NOT NULL,
+        geaendert_am DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $ok = true;
+}
+
+function mail_ki_config_lesen($pdo, string $key): ?string {
+    try {
+        $st = $pdo->prepare("SELECT config_value FROM svconfig WHERE config_key = ?");
+        $st->execute([$key]);
+        $v = $st->fetchColumn();
+        return $v === false ? null : (string)$v;
+    } catch (Throwable $e) { return null; }
+}
+
+function mail_ki_config_setzen($pdo, string $key, string $wert, string $beschr): void {
+    $pdo->prepare("INSERT INTO svconfig (config_key, config_value, config_type, description, category) VALUES (?, ?, 'text', ?, 'mail') ON DUPLICATE KEY UPDATE config_value = VALUES(config_value)")
+        ->execute([$key, $wert, $beschr]);
+}
+
+/** Einmalig bei neuer Vorgabe: die gespeicherte Standardliste durch die aktuelle Vorgabe ersetzen (frühere Absender-Sperren werden angehängt). */
+function mail_ki_sperre_migrieren($pdo): void {
+    if (mail_ki_config_lesen($pdo, 'mail_ki_sperre_version') === MAIL_KI_SPERRE_VERSION) return;
+    try {
+        $abs = mail_ki_woerter_teilen((string)mail_ki_config_lesen($pdo, 'mail_ki_sperre_absender'));
+        mail_ki_config_setzen($pdo, 'mail_ki_sperre_woerter', implode(', ', array_merge(mail_ki_woerter_teilen(MAIL_KI_SPERRE_WOERTER_VORGABE), $abs)), 'Mails: KI-Stichwortliste (Standard)');
+        $pdo->exec("DELETE FROM svconfig WHERE config_key = 'mail_ki_sperre_absender'");
+        $pdo->exec("DELETE FROM svmail_ki WHERE kurz LIKE 'Nicht von der KI ausgewertet (gesperrt%' AND versteckt = 0 AND todo_id IS NULL");   // neu prüfen
+        mail_ki_config_setzen($pdo, 'mail_ki_sperre_version', MAIL_KI_SPERRE_VERSION, 'Mails: Stand der KI-Stichwortvorgabe');
+    } catch (Throwable $e) {}
+}
+
+/** Darf jedes Mitglied die Standardliste für sich ändern (1, Vorgabe) oder nur ergänzen (0)? */
+function mail_ki_sperre_aendern_erlaubt($pdo): bool {
+    return mail_ki_config_lesen($pdo, 'mail_ki_sperre_pers_aendern') !== '0';
+}
+
+/**
+ * Stichwortliste, die für ein Mitglied gilt: ['woerter' => wirksam, 'standard' => Admin-Liste, 'eigen' => persönliche Liste oder null, 'aendern' => bool]
+ * Ist Ändern erlaubt, ersetzt die eigene Liste die Standardliste; sonst wird sie nur ergänzt.
+ */
+function mail_ki_sperre($pdo, int $mid = 0): array {
+    mail_ki_sperre_migrieren($pdo);
+    $std = mail_ki_woerter_teilen((string)(mail_ki_config_lesen($pdo, 'mail_ki_sperre_woerter') ?? MAIL_KI_SPERRE_WOERTER_VORGABE));
+    $aendern = mail_ki_sperre_aendern_erlaubt($pdo);
+    $eigen = null;
+    if ($mid > 0) {
+        try {
+            mail_ki_woerter_tabelle($pdo);
+            $st = $pdo->prepare("SELECT woerter FROM svmail_ki_woerter WHERE member_id = ?");
+            $st->execute([$mid]);
+            $v = $st->fetchColumn();
+            if ($v !== false) $eigen = mail_ki_woerter_teilen((string)$v);
+        } catch (Throwable $e) {}
     }
-    if ($sp['woerter']) {
-        $h = $betreff . "\n" . mb_substr($text, 0, 400);
-        foreach ($sp['woerter'] as $w) {
-            $re = '/(?<![\p{L}\p{N}])' . preg_quote($w, '/') . (mb_strlen($w) <= 4 ? '(?![\p{L}\p{N}])' : '') . '/iu';
-            if (preg_match($re, $h)) return 'Stichwort „' . $w . '“';
+    $wirksam = $eigen === null ? $std : ($aendern ? $eigen : array_values(array_unique(array_merge($std, $eigen))));
+    return ['woerter' => $wirksam, 'standard' => $std, 'eigen' => $eigen, 'aendern' => $aendern];
+}
+
+/** Persönliche Liste speichern (leerer Text = bewusst keine Stichwörter, wenn Ändern erlaubt; sonst nur Ergänzungen) */
+function mail_ki_sperre_eigen_speichern($pdo, int $mid, string $text): void {
+    mail_ki_woerter_tabelle($pdo);
+    $pdo->prepare("INSERT INTO svmail_ki_woerter (member_id, woerter, geaendert_am) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE woerter = VALUES(woerter), geaendert_am = NOW()")
+        ->execute([$mid, implode(', ', mail_ki_woerter_teilen($text))]);
+    mail_ki_gesperrte_neu_pruefen($pdo, $mid);
+}
+
+/** Persönliche Liste verwerfen: es gilt wieder die Standardliste des Admins */
+function mail_ki_sperre_eigen_loeschen($pdo, int $mid): void {
+    mail_ki_woerter_tabelle($pdo);
+    $pdo->prepare("DELETE FROM svmail_ki_woerter WHERE member_id = ?")->execute([$mid]);
+    mail_ki_gesperrte_neu_pruefen($pdo, $mid);
+}
+
+/** Als gesperrt abgelegte Mails (außer versteckten/ToDo) beim nächsten Überblick neu prüfen lassen; $mid = 0: alle Mitglieder */
+function mail_ki_gesperrte_neu_pruefen($pdo, int $mid = 0): void {
+    $sql = "DELETE FROM svmail_ki WHERE kurz LIKE 'Nicht von der KI ausgewertet (gesperrt%' AND versteckt = 0 AND todo_id IS NULL" . ($mid > 0 ? " AND member_id = " . (int)$mid : '');
+    try { $pdo->exec($sql); } catch (Throwable $e) {}
+}
+
+/**
+ * Grund (Text) oder '' : Mail darf nicht an die KI. Geprüft wird alles, was übermittelt würde:
+ * $von = Absender (Name/Adresse), $betreff, $text (der Teil, der gesendet würde), $an = Empfängerzeile
+ */
+function mail_ki_gesperrt(array $sp, string $von, string $betreff, string $text = '', string $an = ''): string {
+    $heu = $von . "\n" . $betreff . "\n" . $an . "\n" . $text;
+    foreach ($sp['woerter'] as $w) {
+        $w = trim($w);
+        if (stripos($w, 'betreff:') === 0) {
+            $b = trim(substr($w, 8));
+            if ($b !== '' && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($b, '/') . '(?:e|er|en|es|em)?(?![\p{L}\p{N}])/iu', $betreff)) return 'Betreff enthält „' . $b . '“';
+            continue;
         }
+        $q = preg_quote($w, '/');
+        if ($w[0] === '@') $re = '/@(?:[\p{L}\p{N}-]+\.)*' . preg_quote(substr($w, 1), '/') . '(?![\p{L}\p{N}])/iu';   // Domain inkl. Subdomains
+        else {
+            $anfang = preg_match('/^[\p{L}\p{N}]/u', $w) ? '(?<![\p{L}\p{N}])' : '';
+            $ende = (mb_strlen($w) <= 4 || preg_match('/[@.]/', $w)) ? '(?![\p{L}\p{N}])' : '';
+            $re = '/' . $anfang . $q . $ende . '/iu';
+        }
+        if (preg_match($re, $heu)) return 'Stichwort „' . $w . '“';
     }
     return '';
 }
@@ -258,7 +332,7 @@ function mail_ki_sortieren(array $zeilen, string $modus, ?array $sperre = null):
     $alle_keys = array_column($zeilen, 'msgkey');
     if ($modus === 'live') {   // gesperrte Mails (Stichwort in Betreff/Kurzfassung oder bereits als gesperrt abgelegt) werden nicht an die KI gegeben; sie kommen ans Ende
         $zeilen = array_values(array_filter($zeilen, fn($z) => strncmp((string)($z['kurz'] ?? ''), MAIL_KI_GESPERRT_KURZ, strlen(MAIL_KI_GESPERRT_KURZ)) !== 0
-            && ($sperre === null || mail_ki_gesperrt($sperre, '', (string)$z['betreff'], (string)($z['kurz'] ?? '')) === '')));
+            && ($sperre === null || mail_ki_gesperrt($sperre, (string)($z['absender'] ?? ''), (string)$z['betreff'], (string)($z['kurz'] ?? '')) === '')));
     }
     if (count($zeilen) < 2) return [array_merge(array_column($zeilen, 'msgkey'), array_diff($alle_keys, array_column($zeilen, 'msgkey'))), '', ''];
     if ($modus !== 'live') {   // Demo: Punkte nach Stichwörtern und Wartezeit
@@ -387,18 +461,20 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
     $neu = array_slice($neu, 0, MAIL_KI_MAX_NEU, true);
     if ($neu) {
         $liste = []; $keys = []; $gesperrt = [];
-        $sperre = mail_ki_sperre($pdo);   // vom Admin gepflegte Sperrlisten (Absender, sensible Stichwörter)
+        $sperre = mail_ki_sperre($pdo, $mid);   // Stichwortliste (Standard des Admins bzw. eigene)
         foreach ($neu as $key => $m) {
             $roh = $c->roh((int)$m['uid']);
             $ml = $roh !== null ? mail_lesen($roh) : [];
             $t = (string)($ml['text'] ?? '');
-            $grund = $modus === 'live' ? mail_ki_gesperrt($sperre, (string)$m['from'], (string)($m['subject'] ?? ''), mb_substr($t, 0, MAIL_KI_MAX_ZEICHEN)) : '';
+            $an = mb_substr((string)($ml['to'] ?? ''), 0, 150);
+            $txt = mb_substr(trim(preg_replace("/\n{3,}/", "\n\n", $t)), 0, MAIL_KI_MAX_ZEICHEN);   // genau das, was an die KI ginge
+            $grund = $modus === 'live' ? mail_ki_gesperrt($sperre, (string)$m['from'], (string)($m['subject'] ?? ''), $txt, $an) : '';
             if ($grund !== '') {
                 $gesperrt[$key] = $m + ['grund' => $grund];   // nichts davon verlässt den Server
                 continue;
             }
             $liste[] = ['von' => trim(preg_replace('/\s*<[^>]*>/', '', $m['from'])) ?: $m['from'], 'betreff' => $m['subject'] ?: '(ohne Betreff)',
-                'datum' => $m['date'] ?? '', 'an' => mb_substr((string)($ml['to'] ?? ''), 0, 150), 'text' => mb_substr(trim(preg_replace("/\n{3,}/", "\n\n", $t)), 0, MAIL_KI_MAX_ZEICHEN), 'neu' => empty($m['gelesen'])];
+                'datum' => $m['date'] ?? '', 'an' => $an, 'text' => $txt, 'neu' => empty($m['gelesen'])];
             $keys[] = $key;
         }
         if ($gesperrt) {   // gesperrte Mails ohne KI als "bitte selbst ansehen" ablegen
@@ -453,7 +529,7 @@ function mail_ki_ueberblick($pdo, $c, array $user, array $woerter, bool $ausblen
         if (!empty($_SESSION['mail_ki_sort'][$hash])) {
             [$order, $begr] = $_SESSION['mail_ki_sort'][$hash];
         } else {
-            [$order, $begr, $fehler] = mail_ki_sortieren($res['gruppe1'], $modus, mail_ki_sperre($pdo));
+            [$order, $begr, $fehler] = mail_ki_sortieren($res['gruppe1'], $modus, $sperre ?? mail_ki_sperre($pdo, $mid));
             if ($fehler !== '') $res['fehler'] = $fehler; else $_SESSION['mail_ki_sort'] = [$hash => [$order, $begr]];
         }
         $pos = array_flip($order);
@@ -536,6 +612,7 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
     if ($u['neu_ausgewertet'] > 0) $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">' . $u['neu_ausgewertet'] . ' neue Mail' . ($u['neu_ausgewertet'] === 1 ? '' : 's') . ' ausgewertet; bereits Ausgewertetes wird nicht erneut bearbeitet.</p>';
     if ($u['rest'] > 0) $o .= '<p style="margin:4px 0 0;font-size:12px;color:#888;">Weitere ' . $u['rest'] . ' neue Mails folgen beim nächsten Klick auf „Überblick“.</p>';
     if ($modus === 'live') $o .= '<p style="margin:8px 0 0;font-size:12px;color:#888;">Von einer KI eingeordnet – bei Wichtigem bitte im Original nachlesen. Zur Einordnung werden Absender, Betreff und Anfang neuer Mails an ' . $h(mail_ki_anbieter()['firma']) . ' übermittelt.</p>';
+    $o .= mail_ki_woerter_html($csrf, $fq);
     $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:10px;font-size:12px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_widerruf">'
         . '<label style="font-weight:normal;margin-right:8px;"><input type="checkbox" name="loeschen" value="1" checked> gespeicherte Kurzfassungen mit löschen</label>'
         . '<button type="submit" class="btn secondary" style="padding:2px 10px;font-size:12px;">Einwilligung widerrufen</button></form>';
@@ -547,6 +624,25 @@ function mail_ki_html(array $u, string $csrf, string $modus, string $fq, bool $s
             . '<h3 style="margin:8px 0 2px;">' . $h($t['betreff']) . '</h3><div style="color:#555;font-size:13px;">Von: ' . $h($t['absender']) . ($t['datum'] ? ' · ' . $h($t['datum']) : '') . '</div>'
             . '<div style="white-space:pre-wrap;word-wrap:break-word;border-top:1px solid #eee;margin-top:8px;padding-top:8px;">' . $h($t['text'] !== '' ? $t['text'] : '(kein Textinhalt)') . '</div></div>';
     }
+    return $o;
+}
+
+/** Einklappbarer Bereich: eigene Stichwortliste (keine Übermittlung an die KI), mit Zurücksetzen auf die Standardliste */
+function mail_ki_woerter_html(string $csrf, string $fq): string {
+    $pdo = $GLOBALS['pdo'] ?? null; $u = $GLOBALS['current_user'] ?? null;
+    if (!$pdo || !$u) return '';
+    $h = fn($s) => htmlspecialchars((string)$s);
+    $sp = mail_ki_sperre($pdo, (int)$u['member_id']);
+    $text = $sp['aendern'] ? implode(', ', $sp['woerter']) : implode(', ', $sp['eigen'] ?? []);
+    $o = '<details style="margin-top:10px;font-size:13px;"><summary style="cursor:pointer;color:#555;">Stichwörter: Mails, die nicht an die KI gehen</summary>'
+        . '<div style="margin:6px 0 0;color:#555;">Kommt eines dieser Wörter im Absender, Betreff oder in dem Text vor, der an die KI gehen würde, wird die Mail <u>nicht</u> übermittelt; du siehst sie im Überblick mit dem Hinweis „bitte selbst ansehen“. '
+        . 'Trennung mit Komma; „@firma.de“ oder eine Adresse sperrt einen Absender; „Betreff:wort“ gilt nur im Betreff.'
+        . ($sp['aendern'] ? '' : ' Die Standardliste des Admins gilt immer; hier kannst du sie nur ergänzen.') . '</div>';
+    if (!$sp['aendern']) $o .= '<div style="margin:4px 0 0;color:#888;">Standardliste: ' . $h(implode(', ', $sp['standard'])) . '</div>';
+    $o .= '<form method="post" action="?tab=mail' . $h($fq) . '" style="margin-top:6px;"><input type="hidden" name="csrf" value="' . $h($csrf) . '"><input type="hidden" name="aktion" value="ki_woerter">'
+        . '<textarea name="woerter" rows="5" style="width:100%;max-width:100%;box-sizing:border-box;padding:4px 6px;">' . $h($text) . '</textarea>'
+        . '<div style="margin-top:4px;"><button type="submit" class="btn" style="padding:3px 12px;font-size:12px;">Speichern</button> '
+        . '<button type="submit" name="aktion" value="ki_woerter_std" class="btn secondary" style="padding:3px 12px;font-size:12px;"' . ($sp['eigen'] === null ? ' disabled' : '') . '>Standardliste wiederherstellen</button></div></form></details>';
     return $o;
 }
 
