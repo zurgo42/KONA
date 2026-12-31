@@ -381,6 +381,10 @@ function mail_post_verarbeiten(array $user, $pdo): string {
     if ($aktion === 'sperren') { mail_pw_vergessen(); header('Location: index.php?tab=mail'); exit; }
     if (in_array($aktion, ['zust_speichern', 'loeschen', 'senden'], true)) {   // verändernde Aktionen: erst nach Zustimmung (mail_schreiben.php), mit Weiterleitung
         [$ok, $text] = mail_schreib_aktion($pdo, $user, $aktion, $_POST);
+        if ($aktion === 'zust_speichern' && $ok) {   // Abruf zugestimmt, aber Postfach noch nicht geöffnet: auf das Passwort hinweisen
+            $offen = function_exists('mail_demo_aktiv') && mail_demo_aktiv($pdo) ? mail_demo_offen() : (mail_pw_holen() !== null);
+            if (!$offen) $text .= ' Bitte gib jetzt weiter unten dein Postfach-Passwort ein.';
+        }
         $_SESSION['mail_flash'] = [$ok, $text];
         $zur = (string)($_POST['zurueck'] ?? '');
         if (!preg_match('/^\?tab=mail(&[a-z]+=[^&\s]*)*$/', $zur)) $zur = '?tab=mail';

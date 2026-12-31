@@ -98,27 +98,28 @@ if ($ml_pw !== null) {
 <?php if ($ml_flash): ?><p style="background:<?= $ml_flash[0] ? '#e8f5e9;border-left:4px solid #2e7d32' : '#ffebee;border-left:4px solid #c62828' ?>;padding:8px 12px;font-size:13px;"><?= htmlspecialchars($ml_flash[1]) ?></p><?php endif; ?>
 
 <?php ob_start(); ?>
+<style>@media (min-width:700px){textarea.ml-filter{height:2.2em;min-height:0;resize:none;overflow:hidden;white-space:nowrap}}</style>
 <div style="max-width:760px;">
         <details style="margin:0 0 12px;font-size:14px;">
             <summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Filter: Mails ausblenden</summary>
             <form method="get" style="margin:6px 0 0;font-size:13px;">
-                <input type="hidden" name="tab" value="mail"><input type="hidden" name="fs" value="1">
+                <input type="hidden" name="tab" value="mail"><input type="hidden" name="fs" value="1"><input type="hidden" name="x" value="<?= (int)$ml_x ?>">
+                <?php if ($ml_ungelesen): ?><input type="hidden" name="u" value="1"><?php endif; ?><?php if ($ml_unbeantwortet): ?><input type="hidden" name="b" value="1"><?php endif; ?>
                 <div style="margin-bottom:4px;">Mails <u>ausblenden</u>, deren Absender oder Betreff eines dieser Wörter enthält (z. B. Rundmails, Newsletter, Ankündigungen; mehrere mit Komma). Das betrifft nur die Mailliste und den Überblick, nicht die Stichwörter für die KI.</div>
-                <textarea name="f" rows="2" style="width:100%;box-sizing:border-box;padding:4px 6px;font:inherit;"><?= htmlspecialchars($ml_filter) ?></textarea>
+                <textarea name="f" class="ml-filter" rows="2" placeholder="mehrere mit Komma" style="width:100%;box-sizing:border-box;padding:4px 6px;font:inherit;"><?= htmlspecialchars($ml_filter) ?></textarea>
                 <select name="fm" style="width:auto;padding:3px;"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
                 <button type="submit" class="btn" style="padding:4px 12px;width:auto;">Speichern</button>
+                <a href="?tab=mail&amp;x=<?= (int)$ml_x ?>&amp;fr=1" title="persönlichen Filter verwerfen" style="margin-left:8px;">Standardfilter</a>
             </form>
         </details>
-        <?php if ($ml_ki_modus !== '') {
-            echo mail_ki_woerter_html($ml_csrf, $ml_fq, false);
-            if ($ml_ki_meldung !== '') echo '<p style="background:#e8f5e9;border-left:4px solid #2e7d32;padding:8px 12px;font-size:13px;">' . htmlspecialchars($ml_ki_meldung) . '</p>';
-        } ?>
+        <?php if ($ml_ki_modus !== '' && !$ml_ki_einw) echo mail_ki_woerter_html($ml_csrf, $ml_fq, $ml_woerter_akt);
+        if ($ml_woerter_akt && $ml_ki_meldung !== '') { echo '<p style="background:#e8f5e9;border-left:4px solid #2e7d32;padding:8px 12px;font-size:13px;">' . htmlspecialchars($ml_ki_meldung) . '</p>'; $ml_ki_meldung = ''; } ?>
 </div>
 <?php $ml_akk_html = ob_get_clean(); ?>
 <?php if ($ml_lesen_ok): ?>
     <details<?= $ml_pw === null ? ' open' : '' ?> style="margin:0 0 10px;font-size:14px;">
         <summary style="cursor:pointer;color:#1565c0;font-weight:bold;">Meine Einwilligungen zum Postfach</summary>
-        <div style="background:white;padding:10px 16px;border-radius:6px;max-width:760px;margin-top:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><?= mail_zust_html($pdo, $current_user, $ml_csrf, $ml_zurueck, false) ?></div>
+        <div style="background:white;padding:10px 16px;border-radius:6px;max-width:760px;margin-top:6px;box-shadow:0 2px 4px rgba(0,0,0,0.1);"><?= mail_zust_html($pdo, $current_user, $ml_csrf, $ml_zurueck, false, $ml_pw === null) ?></div>
     </details>
 <?php endif; ?>
 <?php if (!$ml_lesen_ok): ?>
@@ -127,9 +128,10 @@ if ($ml_pw !== null) {
         <p style="font-size:14px;margin:6px 0;">Bitte entscheide, was KONA mit deinem Postfach tun darf. Ohne die erste Zustimmung bleibt das Postfach gesperrt.</p>
         <?= mail_zust_html($pdo, $current_user, $ml_csrf, '?tab=mail', true) ?>
     </div>
-    <div style="margin-top:12px;"><?= $ml_akk_html ?></div>
+<?php endif; ?>
+<?php if ($ml_mail === null) echo $ml_akk_html; ?>
+<?php if (!$ml_lesen_ok): ?>
 <?php elseif ($ml_pw === null): ?>
-    <?= $ml_akk_html ?>
     <div style="background:white;padding:20px;border-radius:8px;max-width:520px;box-shadow:0 2px 4px rgba(0,0,0,0.1);">
         <p>Gib einmal pro Sitzung das Passwort deines Mensa-Postfachs (<?= htmlspecialchars($ml_mnr) ?>) ein. Es wird nirgends im Klartext gespeichert: verschlüsselt in deiner Anmeldesitzung, der Schlüssel nur in deinem Browser (bis zu <?= (int)round(mail_pw_cookie_dauer() / 86400) ?> Tage; „Postfach sperren“ löscht beides sofort).<?= $ml_demo ? ' <strong>Demo:</strong> Das Passwort ist vorbelegt – ein Klick auf „Postfach öffnen“ genügt.' : '' ?></p>
         <form method="post" action="?tab=mail" autocomplete="off">
@@ -190,18 +192,14 @@ if ($ml_pw !== null) {
             Als gelesen gilt nur, was im Mailprogramm geöffnet wurde – das Öffnen hier in KONA markiert eine Mail nicht als gelesen.
         </p>
     </details>
-    <style>@media (min-width:700px){textarea.ml-filter{height:2.2em;min-height:0;resize:none;overflow:hidden;white-space:nowrap}}</style>
     <form method="get" style="margin:0 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:13px;">
         <input type="hidden" name="tab" value="mail">
         <input type="hidden" name="fs" value="1">
-        <label style="display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0;font-weight:normal;flex:1 1 100%;min-width:0;"><span><strong>Filter:</strong> Mails <u>ausblenden</u>, deren Absender oder Betreff eines dieser Wörter enthält (z. B. Rundmails, Newsletter, Ankündigungen; mehrere mit Komma). Das betrifft nur diese Liste und den Überblick, nicht die Stichwörter für die KI.</span>
-            <textarea name="f" class="ml-filter" rows="2" placeholder="mehrere mit Komma" style="width:100%;max-width:100%;box-sizing:border-box;padding:4px 6px;margin:0;resize:vertical;font:inherit;"><?= htmlspecialchars($ml_filter) ?></textarea></label>
+        <input type="hidden" name="f" value="<?= htmlspecialchars($ml_filter) ?>"><input type="hidden" name="fm" value="<?= htmlspecialchars($ml_fm) ?>">
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;">Letzte <select name="x" onchange="this.form.submit()" style="width:auto;padding:3px;margin:0;"><?php foreach ([10, 20, 50, 100] as $o): ?><option value="<?= $o ?>"<?= $o === $ml_x ? ' selected' : '' ?>><?= $o ?></option><?php endforeach; ?></select> Mails</label>
-        <select name="fm" style="width:auto;padding:3px;margin:0;"><option value="aus"<?= $ml_fm === 'aus' ? ' selected' : '' ?>>→ ausblenden</option><option value="off"<?= $ml_fm === 'off' ? ' selected' : '' ?>>→ Filter aus</option></select>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="u" value="1" style="width:auto;margin:0;"<?= $ml_ungelesen ? ' checked' : '' ?>> nur ungelesene</label>
         <label style="display:flex;align-items:center;gap:4px;margin:0;font-weight:normal;"><input type="checkbox" name="b" value="1" style="width:auto;margin:0;"<?= $ml_unbeantwortet ? ' checked' : '' ?>> nur unbeantwortete</label>
         <button type="submit" class="btn" style="padding:4px 12px;width:auto;">Filtern</button>
-        <a href="?tab=mail&amp;x=<?= $ml_x ?>&amp;fr=1" title="persönlichen Filter verwerfen">Standardfilter</a>
         <a href="?tab=mail&amp;x=<?= $ml_x . htmlspecialchars($ml_fq) ?>">🔄 aktualisieren</a>
     </form>
     <?php if ($ml_ki_modus === '' && !empty($current_user['is_admin'])): ?>
@@ -214,8 +212,7 @@ if ($ml_pw !== null) {
         <button type="submit" class="btn" style="padding:6px 14px;">✨ Überblick: ungelesene und noch nicht beantwortete Mails</button>
         <span style="font-size:12px;color:#666;margin-left:8px;"><?= $ml_ki_modus === 'demo' ? 'Demo: Einordnung simuliert, ohne KI-Dienst' : 'nur auf Klick; bereits Ausgewertetes wird nicht erneut an den KI-Dienst gesendet' ?></span>
     </form>
-    <?php if (!$ml_ki_einw) echo mail_ki_woerter_html($ml_csrf, $ml_fq, !mail_ki_einwilligung_ok($pdo, (int)$current_user['member_id']));
-          if ($ml_ki_einw) echo mail_ki_einwilligung_html($ml_csrf, $ml_ki_modus, $ml_fq);
+    <?php if ($ml_ki_einw) echo mail_ki_einwilligung_html($ml_csrf, $ml_ki_modus, $ml_fq);
           elseif ($ml_ki !== null) echo mail_ki_html($ml_ki, $ml_csrf, $ml_ki_modus, $ml_fq, $ml_ki_sort, $ml_ki_meldung);
           elseif ($ml_ki_meldung !== '') echo '<p style="background:#e8f5e9;border-left:4px solid #2e7d32;padding:8px 12px;font-size:13px;">' . htmlspecialchars($ml_ki_meldung) . '</p>'; ?>
     <?php endif; ?>
