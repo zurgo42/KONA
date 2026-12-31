@@ -128,7 +128,7 @@ function mail_zust_katalog($pdo, array $user): array {
 }
 
 /** Formular für die Einwilligungen. $erst = true: erste Abfrage (nichts vorbelegt), sonst "Meine Einwilligungen" mit aktuellem Stand */
-function mail_zust_html($pdo, array $user, string $csrf, string $zurueck, bool $erst): string {
+function mail_zust_html($pdo, array $user, string $csrf, string $zurueck, bool $erst, bool $pw_fehlt = false): string {
     $h = fn($s) => htmlspecialchars((string)$s);
     $mid = (int)($user['member_id'] ?? 0);
     $kat = mail_zust_katalog($pdo, $user);
@@ -140,7 +140,7 @@ function mail_zust_html($pdo, array $user, string $csrf, string $zurueck, bool $
             . '<div style="font-size:13px;color:#555;margin:2px 0 0 22px;">' . $h($erl) . ($d !== '' ? ' (zugestimmt am ' . $h($d) . ')' : '') . '</div></div>';
     }
     $o .= '<p style="font-size:12px;color:#777;margin:8px 0;">Die Zustimmungen sind freiwillig und jederzeit hier änderbar. Ohne Zustimmung zum Abruf bleibt das Postfach in KONA gesperrt; wer sie widerruft, löscht damit auch die gespeicherten KI-Kurzfassungen.</p>'
-        . '<button type="submit" class="btn btn-primary" style="padding:6px 16px;">' . ($erst ? 'Zustimmungen speichern und weiter' : 'Änderungen speichern') . '</button></form>';
+        . '<button type="submit" class="btn btn-primary" style="padding:6px 16px;">' . ($erst ? 'Zustimmungen speichern und weiter' : ($pw_fehlt ? 'Änderungen speichern und weiter unten dann Passwort eingeben' : 'Änderungen speichern')) . '</button></form>';
     return $o;
 }
 
