@@ -6,7 +6,8 @@
  * und in der Antwort der KI wieder zurückgesetzt. Die Zuordnung gilt nur für einen Aufruf, liegt nur im Arbeitsspeicher und wird nicht gespeichert.
  *
  * Ersetzt werden: Mailadressen (überall), die Namen aus den Kopfzeilen (Von/An: Vor- und Nachname, einzeln und zusammen),
- * der eigene Name sowie vollständige Namen („Vorname Nachname“ / „Nachname, Vorname“) und mehrteilige Nachnamen aller KONA-Mitglieder.
+ * der eigene Name sowie vollständige Namen („Vorname Nachname“ / „Nachname, Vorname“) und mehrteilige Nachnamen aller KONA-Mitglieder;
+ * außerdem alle Vornamen und Nachnamen der Mitglieder auch einzeln ([V1], [N1]; Schreibweise exakt oder in Großbuchstaben, Endung „s“ wird mitgenommen).
  * NICHT erkannt werden Namen anderer Personen, Firmen oder Orte im freien Text. Es ist daher eine Pseudonymisierung, keine Anonymisierung.
  */
 class MailPseudo {
@@ -15,6 +16,10 @@ class MailPseudo {
     private array $muster = [];     // [regex, token] (nach Länge sortiert)
     private bool $bereit = false;
     private array $namen_bekannt = [];   // [vorname, nachname] aller Mitglieder + eigener Name
+    private array $einzel = [];          // 'V|Anna' / 'N|Berger' => Platzhalter ([V1], [N1]): Vor- und Nachnamen aller Mitglieder, auch allein im Text
+    private array $einzel_tok = [];      // Platzhalter => Klartext
+    private ?string $einzel_re = null;   // gesammelter Suchausdruck (wird mit den Personen neu gebaut)
+    private array $einzel_map = [];      // gefundene Schreibweise (normal und GROSSBUCHSTABEN) => Platzhalter
 
     public function __construct(array $user = [], ?PDO $pdo = null) {
         $this->namen_bekannt = self::mitgliedernamen($pdo);
@@ -89,6 +94,29 @@ class MailPseudo {
         usort($alle, fn($a, $b) => mb_strlen($b[0]) <=> mb_strlen($a[0]));
         $this->muster = [];
         foreach ($alle as [$f, $t]) $this->muster[] = ['/(?<![\p{L}\p{N}])' . preg_quote($f, '/') . '(?![\p{L}\p{N}])/iu', $t];
+        // Vor- und Nachnamen aller Mitglieder auch einzeln ersetzen ([V1], [N1]) – im Alltag steht oft nur der Vorname. Schreibweise exakt (Groß-/Kleinschreibung beachten,
+        // damit „klein“ oder „lang“ als normale Wörter bleiben) oder in GROSSBUCHSTABEN; Endungen wie „Annas“ werden mitgenommen.
+        $belegt = [];
+        foreach ($alle as [$f]) $belegt[mb_strtolower($f)] = true;
+        $this->einzel_map = [];
+        foreach ($this->namen_bekannt as [$v, $n]) {
+            foreach ([['V', trim($v)], ['N', trim($n)]] as [$art, $name]) {
+                if (mb_strlen($name) < 3 || isset($belegt[mb_strtolower($name)])) continue;
+                $k = $art . '|' . $name;
+                if (!isset($this->einzel[$k])) {
+                    $tok = '[' . $art . (count(array_filter(array_keys($this->einzel), fn($x) => $x[0] === $art)) + 1) . ']';
+                    $this->einzel[$k] = $tok; $this->einzel_tok[$tok] = $name;
+                }
+                $this->einzel_map[$name] = $this->einzel[$k];
+                $this->einzel_map[mb_strtoupper($name)] = $this->einzel[$k];
+            }
+        }
+        $this->einzel_re = null;
+        if ($this->einzel_map) {
+            $formen = array_keys($this->einzel_map);
+            usort($formen, fn($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+            $this->einzel_re = '/(?<![\p{L}\p{N}])(' . implode('|', array_map(fn($x) => preg_quote($x, '/'), $formen)) . ')(s?)(?![\p{L}\p{N}])/u';
+        }
         $this->bereit = true;
     }
 
@@ -106,6 +134,7 @@ class MailPseudo {
         }
         if (!$this->bereit) $this->bauen();
         foreach ($this->muster as [$re, $t]) $text = preg_replace($re, $t, $text);
+        if ($this->einzel_re !== null) $text = preg_replace_callback($this->einzel_re, fn($m) => ($this->einzel_map[$m[1]] ?? $m[1]) . $m[2], $text);
         return $text;
     }
 
@@ -115,12 +144,13 @@ class MailPseudo {
         $karte = [];
         foreach ($this->personen as $t => $p) { $karte[$t] = $p['voll']; foreach ($p['einzeln'] as $k => $f) $karte[substr($t, 0, -1) . $k . ']'] = $f; }
         foreach ($this->adressen as $t => $a) $karte[$t] = $a;
+        foreach ($this->einzel_tok as $t => $a) $karte[$t] = $a;
         // [P1] ebenso in Schreibweisen wie "P1" oder "[p1]" erkennen
-        return preg_replace_callback('/\[?\b([PM])(\d{1,3})([vn])?\b\]?/i', function ($m) use ($karte) {
+        return preg_replace_callback('/\[?\b([PMVN])(\d{1,3})([vn])?\b\]?/i', function ($m) use ($karte) {
             $t = '[' . strtoupper($m[1]) . $m[2] . strtolower($m[3] ?? '') . ']';
             return $karte[$t] ?? $m[0];
         }, $text);
     }
 
-    public const HINWEIS = ' Platzhalter wie [P1], [P1v], [P1n] (Person bzw. Vor-/Nachname) oder [M1] (Mailadresse) ersetzen echte Namen und Adressen. Übernimm sie unverändert, wenn du jemanden nennst, und rate keine Namen.';
+    public const HINWEIS = ' Platzhalter wie [P1], [P1v], [P1n] (Person bzw. Vor-/Nachname), [V1] (Vorname), [N1] (Nachname) oder [M1] (Mailadresse) ersetzen echte Namen und Adressen. Übernimm sie unverändert, wenn du jemanden nennst, und rate keine Namen.';
 }
