@@ -3,7 +3,7 @@
 **Status: Entwurf, kein Rechtsrat.** Die Vorlage beschreibt, was KONA technisch tut, und ordnet es in das übliche Prüfschema ein. Bitte von der oder dem Datenschutzbeauftragten des Vereins bzw. einer Kanzlei prüfen, ergänzen und unterschreiben lassen. Stellen in `[eckigen Klammern]` sind vom Verein auszufüllen.
 
 ## 1. Zweck und Verfahren
-- Mitglieder können ihr Mensa-Postfach in KONA lesen. Optional (nur nach Einwilligung, nur auf Klick) ordnet eine KI neue, ungelesene oder unbeantwortete Mails: „Handlungsbedarf“ oder „Info“, dazu eine Kurzfassung von höchstens 15 Wörtern und auf Wunsch eine Reihenfolge nach Bedeutung.
+- Mitglieder können ihr Mensa-Postfach in KONA lesen. Optional (nur nach Einwilligung, nur auf Klick) ordnet eine KI neue, ungelesene oder unbeantwortete Mails: „Handlungsbedarf“ oder „Info“, dazu eine Kurzfassung von höchstens 30 Wörtern (etwa zwei Zeilen) und auf Wunsch eine Reihenfolge nach Bedeutung.
 - Übermittelt werden je Mail: Absender, Betreff, Empfängerzeile und die ersten 1200 Zeichen des Textes. Keine Anhänge, kein weiterer Verlauf.
 - **Pseudonymisierung vor der Übermittlung** (`mail_pseudo.php`): Mailadressen, die Namen aus den Kopfzeilen, der eigene Name und die vollständigen Namen aller KONA-Mitglieder werden durch Platzhalter ersetzt. Die Zuordnung liegt nur im Arbeitsspeicher eines Aufrufs. Nicht erkannt werden fremde Namen im Freitext; der Inhalt bleibt personenbezogen.
 - Gespeichert werden in KONA je Mail nur Absender, Betreff, Datum und die Kurzfassung (Tabelle `svmail_ki`), nicht der Text. Löschung nach 45 Tagen bzw. bei Widerruf der Einwilligung.
