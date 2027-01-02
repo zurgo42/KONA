@@ -302,7 +302,7 @@ function mail_ki_klassifizieren(array $mails, string $modus): array {
         . 'Für jede Mail: "klasse" = "antwort" NUR dann, wenn vom Empfänger persönlich eine Reaktion erwartet wird: direkte Frage an ihn, Bitte um Rückmeldung, Zu- oder Absage, Terminabstimmung, Aufgabe oder Beleg, den er liefern soll. '
         . '"klasse" = "info" bei allem anderen, besonders bei: Mitteilungen über Ergebnisse, Beschlüsse oder Entscheidungen, Protokollen, Newslettern, Ankündigungen, Rundmails und Beiträgen an viele Empfänger, Dank, Bestätigungen, automatischen Nachrichten. '
         . 'Richtet sich eine Mail an viele Personen und enthält keine ausdrückliche Bitte an genau diesen Empfänger, ist sie "info". Eine reine Mitteilung ohne Bitte ist immer "info". '
-        . '"kurz" = beschreibende Kurzfassung in höchstens 15 Wörtern, ohne Aufforderung. '
+        . '"kurz" = beschreibende Kurzfassung in höchstens 30 Wörtern (etwa zwei Zeilen), ohne Aufforderung; nenne das Wesentliche, nicht nur das Thema. '
         . 'Antworte ausschließlich mit einem JSON-Array: [{"nr":1,"klasse":"antwort","kurz":"..."}, ...].' . MAIL_KI_DATEN . MailPseudo::HINWEIS;
     [$text, $fehler] = mail_ki_api($system, "Ordne diese Mails ein:\n\n" . $block);
     if ($fehler !== '') return [[], $fehler];
